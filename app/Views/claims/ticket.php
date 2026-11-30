@@ -10,10 +10,12 @@
     <table style="width:100%;font-size:.95rem;border-collapse:collapse;">
         <tr><td class="text-muted" style="padding:.45rem 0;width:42%;">ID Tiket</td>
             <td style="padding:.45rem 0;"><code style="font-weight:700;"><?= e($claim['ticket_code']) ?></code></td></tr>
-        <tr><td class="text-muted" style="padding:.45rem 0;">Nama mahasiswa</td>
-            <td style="padding:.45rem 0;"><?= e($claim['student_name'] ?? $user['name']) ?></td></tr>
-        <tr><td class="text-muted" style="padding:.45rem 0;">NIM</td>
-            <td style="padding:.45rem 0;"><?= e($claim['student_nim'] ?? $user['nim'] ?? '-') ?></td></tr>
+        <tr><td class="text-muted" style="padding:.45rem 0;">Nama kelompok</td>
+            <td style="padding:.45rem 0;"><?= e($claim['group_name'] ?? $claim['student_name'] ?? $user['name']) ?></td></tr>
+        <?php if (!empty($claim['group_members'])): ?>
+        <tr><td class="text-muted" style="padding:.45rem 0;">Anggota</td>
+            <td style="padding:.45rem 0;"><?= e($claim['group_members']) ?></td></tr>
+        <?php endif; ?>
         <tr><td class="text-muted" style="padding:.45rem 0;">Semester</td>
             <td style="padding:.45rem 0;"><?= e($claim['semester_name'] ?? '-') ?><?= !empty($claim['academic_year']) ? ' · ' . e($claim['academic_year']) : '' ?></td></tr>
         <tr><td class="text-muted" style="padding:.45rem 0;">Nama proyek</td>

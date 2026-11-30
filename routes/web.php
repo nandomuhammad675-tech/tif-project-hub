@@ -25,26 +25,29 @@ $router->post('/projects/{id}/claim',  'ProjectController@claim', ['student']);
 $router->get('/projects/{id}/edit',    'ProjectController@edit',  ['student']);
 $router->post('/projects/{id}/update', 'ProjectController@update', ['student']);
 
-// Student - Project War / Klaim Tiket
+// Student - Project War / Klaim Proyek
 $router->get('/claims/select',  'ClaimController@select', ['student']);
 $router->post('/claims',        'ClaimController@store',  ['student']);
 $router->get('/claims/{id}',    'ClaimController@show',   ['student']);
 
 // Student - Wishlist
-$router->get('/wishlists',             'WishlistController@index',  ['student']);
-$router->post('/wishlists/{id}/add',   'WishlistController@add',    ['student']);
-$router->post('/wishlists/{id}/remove','WishlistController@remove', ['student']);
+$router->get('/wishlists',              'WishlistController@index',  ['student']);
+$router->post('/wishlists/{id}/add',    'WishlistController@add',    ['student']);
+$router->post('/wishlists/{id}/remove', 'WishlistController@remove', ['student']);
+$router->post('/wishlists/{id}/claim',  'WishlistController@claim',  ['student']);
 
 // Student - Profile
 $router->get('/profile', 'ProfileController@index', ['student']);
 $router->post('/profile/avatar', 'ProfileController@updateAvatar', ['student']);
 $router->post('/profile/avatar/remove', 'ProfileController@removeAvatar', ['student']);
 $router->get('/profile/edit', 'ProfileController@edit', ['student']);
+$router->post('/profile/group/name', 'ProfileController@updateGroupName', ['student']);
 $router->post('/profile/update', 'ProfileController@update', ['student']);
 $router->post('/profile/password', 'ProfileController@updatePassword', ['student']);
 $router->get('/profile/students/search', 'ProfileController@searchStudents', ['student']);
 $router->post('/profile/projects/{id}/members/add', 'ProfileController@addMember', ['student']);
 $router->post('/profile/projects/{id}/members/remove', 'ProfileController@removeMember', ['student']);
+$router->post('/profile/members/manual', 'ProfileController@addManualMember', ['student']);
 $router->post('/profile/projects/{id}/leave', 'ProfileController@leaveProject', ['student']);
 
 // Admin

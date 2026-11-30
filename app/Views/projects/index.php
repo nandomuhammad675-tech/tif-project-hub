@@ -290,10 +290,12 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
 
 <?php if (empty($projects)): ?>
 <div class="empty-state">
-    <div class="icon"><?= icon('search') ?></div>
-    <p>Belum ada proyek yang cocok dengan pencarianmu.<br>Coba ganti kata kunci atau hapus beberapa filter.</p>
+    <div class="icon"><?= icon($hasFilter ? 'search' : 'folder') ?></div>
     <?php if ($hasFilter): ?>
+    <p>Belum ada proyek yang cocok dengan pencarianmu.<br>Coba ganti kata kunci atau hapus beberapa filter.</p>
     <a href="/projects" class="btn btn-primary" style="margin-top:1rem;">Reset semua filter</a>
+    <?php else: ?>
+    <p><strong>Belum ada proyek tersedia.</strong><br>Proyek yang dibuka admin akan tampil di sini saat Project War dimulai.</p>
     <?php endif; ?>
 </div>
 <?php else: ?>

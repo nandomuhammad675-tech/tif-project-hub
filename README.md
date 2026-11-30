@@ -20,12 +20,13 @@ Konsep: **Marketplace Proyek + Sistem Tiket** (bukan CRUD kampus biasa).
 - Detail proyek + link GitHub & demo
 - Sistem tiket (buat, lihat, balas, timeline)
 - Profil + daftar proyek kelompok
-- **Project War**: klaim tiket proyek dari Beranda (satu tombol), tiket digital di Profil
+- **Project War**: klaim proyek dari Beranda (satu tombol), tiket klaim kelompok di Profil
+- Anggota kelompok dapat ditambahkan manual dengan nama, NIM, dan kelas tanpa akun login terpisah
 
 ### Admin
 - Dashboard statistik
 - CRUD Mahasiswa
-- CRUD Proyek (publish/unpublish, anggota kelompok)
+- CRUD Proyek (publish/unpublish, kategori semester per proyek atau semua semester, anggota kelompok)
 - **Upload foto proyek** (multi foto, drag & drop, preview, pilih cover, hapus foto, **atur urutan foto**)
 - Manajemen Tiket (ubah status, balas, catatan internal)
 - **Project War**: semester aktif, jadwal war, daftar tiket klaim, tinjau pelanggaran
@@ -51,7 +52,14 @@ mysql -u root -p tif_hub < database/migrations_war.sql
 > Jalankan hanya file tambahan yang dibutuhkan:
 > - `database/add_project_images.sql` -> tabel foto proyek
 > - `database/add_wishlists.sql` -> tabel wishlist (fitur Wishlist mahasiswa)
-> - `database/migrations_war.sql` -> tabel Project War / Klaim Tiket
+> - `database/migrations_war.sql` -> tabel Project War / Klaim Proyek
+
+> Untuk database Project War yang sudah aktif, backup database terlebih dahulu dan jalankan
+> `database/migrations_manual_group_members.sql` satu kali setelah migrasi akun kelompok.
+> Periksa `schema_migrations` sebelum menjalankan ulang karena migrasi ini memakai `ALTER TABLE`.
+> Untuk kategori semester proyek, backup database terlebih dahulu lalu jalankan
+> `database/migrations_project_all_semesters.sql` satu kali. Migrasi ini menambah pilihan
+> Semua Semester tanpa mengubah kategori proyek yang sudah ada.
 
 ### 2. Konfigurasi `.env`
 

@@ -162,6 +162,70 @@ $maxSem = 5;
         .ed-form, .ed-panel-head { padding-left: 1.1rem; padding-right: 1.1rem; }
         .ed-actions .btn { flex: 1; }
     }
+
+    /* ---------- Anggota Kelompok ---------- */
+    .mb-wrap { padding: 1.35rem 1.6rem 1.6rem; }
+    .mb-intro {
+        display: flex; align-items: flex-start; gap: .75rem;
+        padding: .9rem 1rem; margin-bottom: 1.1rem;
+        background: #f4fafc; border: 1px solid #d8ebf1; border-radius: 14px;
+        font-size: .82rem; color: var(--muted); line-height: 1.55;
+    }
+    .mb-intro .ico { width: 18px; height: 18px; flex: none; color: var(--primary); margin-top: .1rem; }
+    .mb-empty { text-align: center; padding: 2.4rem 1rem; border: 1.5px dashed var(--border); border-radius: 18px; background: #fbfdfe; }
+    .mb-empty .ico { width: 42px; height: 42px; color: var(--primary); margin-bottom: .6rem; }
+    .mb-empty h3 { font-size: 1.05rem; font-weight: 800; }
+    .mb-empty p { font-size: .86rem; color: var(--muted); margin: .25rem auto .9rem; max-width: 420px; }
+    .team-card {
+        background: #fbfdfe; border: 1.5px solid var(--border); border-radius: 18px;
+        box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 1rem;
+        transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease;
+    }
+    .team-card:last-child { margin-bottom: 0; }
+    .team-card:hover { box-shadow: 0 12px 28px rgba(3,121,146,.10); border-color: rgba(3,121,146,.3); transform: translateY(-2px); }
+    .team-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.05rem 1.25rem; background: var(--grad-soft); border-bottom: 1px solid var(--border); }
+    .team-kicker { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+    .team-kicker.is-lead { color: #b45309; }
+    .team-head h3 { font-size: 1.04rem; font-weight: 800; letter-spacing: -.2px; margin-top: .18rem; }
+    .team-name-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem .55rem; margin-top: .7rem; max-width: 430px; }
+    .team-name-form label { grid-column: 1 / -1; font-size: .75rem; font-weight: 700; color: var(--muted); }
+    .team-name-form input { min-width: 0; padding: .6rem .75rem; border: 1.5px solid var(--border); border-radius: 11px; font: inherit; font-size: .86rem; background: #fff; }
+    .team-name-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
+    .team-name-form button { white-space: nowrap; }
+    .team-count { flex: none; font-size: .75rem; font-weight: 800; color: var(--primary-dark); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: .26rem .8rem; }
+    .team-list { list-style: none; margin: 0; padding: .45rem .8rem; background: #fff; }
+    .team-row { display: flex; align-items: center; gap: .8rem; padding: .62rem .55rem; border-radius: 13px; transition: background .18s ease, transform .18s ease; }
+    .team-row + .team-row { border-top: 1px solid #eef4f7; }
+    .team-row:hover { background: #f4fafc; transform: translateX(3px); }
+    .team-av { width: 40px; height: 40px; border-radius: 13px; flex: none; display: grid; place-items: center; font-size: .82rem; font-weight: 800; color: var(--primary-dark); background: var(--primary-light); }
+    .team-av.is-lead { background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; box-shadow: 0 6px 14px rgba(245,158,11,.25); }
+    .team-info { flex: 1; min-width: 0; }
+    .team-info strong { display: block; font-size: .92rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .team-info strong em { font-style: normal; font-weight: 700; color: var(--primary); font-size: .78rem; }
+    .team-info small { display: block; font-size: .78rem; color: var(--muted); }
+    .team-role { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: .22rem .68rem; color: var(--primary-dark); background: var(--primary-light); }
+    .team-role.is-lead { color: #92400e; background: #fef3c7; }
+    .team-del button { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--muted); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
+    .team-del button:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.08); }
+    .team-del button .ico { width: 17px; height: 17px; }
+    .team-add { padding: 1rem 1.25rem 1.15rem; border-top: 1px dashed var(--border); background: #fbfdfe; }
+    .team-add h4 { font-size: .88rem; font-weight: 800; }
+    .team-add p { margin: .25rem 0 .75rem; font-size: .78rem; color: var(--muted); line-height: 1.5; }
+    .team-manual-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; align-items: end; }
+    .team-manual-form label { display: grid; gap: .3rem; font-size: .76rem; font-weight: 700; }
+    .team-manual-form input { width: 100%; min-width: 0; padding: .68rem .75rem; border: 1.5px solid var(--border); border-radius: 12px; font: inherit; font-size: .86rem; background: #fff; }
+    .team-manual-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
+    .team-manual-form button { grid-column: 1 / -1; justify-self: start; }
+    @media (max-width: 700px) { .team-manual-form { grid-template-columns: 1fr; } }
+    .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
+    .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+    .btn-leave:hover { background: #fee2e2; }
+    @media (max-width: 560px) {
+        .team-role { display: none; }
+        .mb-wrap { padding: 1.1rem; }
+        .team-name-form { grid-template-columns: 1fr; }
+        .team-name-form label { grid-column: auto; }
+    }
 </style>
 
 <a href="/profile" class="ed-back"><?= icon('arrow-left') ?> Kembali ke profil</a>
@@ -198,6 +262,9 @@ $maxSem = 5;
                 </button>
                 <button type="button" class="ed-tab <?= $tab === 'security' ? 'is-active' : '' ?>" data-tab="security" role="tab" aria-selected="<?= $tab === 'security' ? 'true' : 'false' ?>">
                     <?= icon('lock') ?><span>Keamanan<small>Ganti password</small></span>
+                </button>
+                <button type="button" class="ed-tab <?= $tab === 'members' ? 'is-active' : '' ?>" data-tab="members" role="tab" aria-selected="<?= $tab === 'members' ? 'true' : 'false' ?>">
+                    <?= icon('users') ?><span>Anggota Kelompok<small><?= (int) ($teamCnt ?? 0) ?> kelompok proyek</small></span>
                 </button>
             </nav>
         </div>
@@ -332,6 +399,117 @@ $maxSem = 5;
                     <button type="submit" class="btn btn-primary" id="save-security" disabled><?= icon('shield') ?> Ganti password</button>
                 </div>
             </form>
+        </section>
+
+        <!-- ---------- Anggota Kelompok ---------- -->
+        <section class="ed-card ed-panel" id="panel-members" <?= $tab === 'members' ? '' : 'hidden' ?>>
+            <div class="ed-panel-head">
+                <span class="ph-ico"><?= icon('users') ?></span>
+                <div>
+                    <h2>Anggota Kelompok</h2>
+                    <p>Cari mahasiswa berdasarkan nama atau NIM, lalu tambahkan ke kelompok proyekmu.</p>
+                </div>
+            </div>
+
+            <div class="mb-wrap">
+                <div class="mb-intro">
+                    <?= icon('shield') ?>
+                    <span>Hanya <strong>pengelola akun kelompok</strong> yang dapat menambah atau mengeluarkan anggota. Satu mahasiswa hanya boleh tergabung pada satu kelompok aktif, dan perubahan tersimpan permanen.</span>
+                </div>
+
+                <?php if (empty($teams)): ?>
+                <div class="mb-empty">
+                    <?= icon('users') ?>
+                    <h3>Belum ada kelompok proyek</h3>
+                    <p>Kelompok akan muncul di sini setelah kamu memiliki proyek dari Project War atau ditetapkan sebagai Ketua oleh admin.</p>
+                    <a href="/projects" class="btn btn-primary btn-sm"><?= icon('folder') ?> Jelajahi Proyek</a>
+                </div>
+                <?php else: ?>
+                    <?php foreach ($teams as $t):
+                        $isLead = ($t['role'] ?? '') === 'Ketua';
+                        $pid = (int) $t['id'];
+                    ?>
+                    <div class="team-card">
+                        <div class="team-head">
+                            <div>
+                                <span class="team-kicker<?= $isLead ? ' is-lead' : '' ?>"><?= $isLead ? icon('star') . ' Kamu adalah Ketua' : icon('user') . ' Kamu adalah Anggota' ?></span>
+                                <h3><?= e($t['title']) ?></h3>
+                                <?php if ($isLead): ?>
+                                <form class="team-name-form" method="POST" action="/profile/group/name">
+                                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                    <input type="hidden" name="_from" value="settings">
+                                    <label for="team-name-<?= $pid ?>">Ubah nama kelompok</label>
+                                    <input type="text" id="team-name-<?= $pid ?>" name="name" value="<?= e($t['title']) ?>" maxlength="150" required>
+                                    <button type="submit" class="btn btn-primary btn-sm">Simpan nama</button>
+                                </form>
+                                <?php endif; ?>
+                            </div>
+                            <span class="team-count"><?= count($t['members']) ?> anggota</span>
+                        </div>
+
+                        <ul class="team-list">
+                            <?php foreach ($t['members'] as $m):
+                                $isMe = (int) $m['id'] === (int) ($user['id'] ?? 0);
+                                $isK  = ($m['role_in_project'] ?? '') === 'Ketua';
+                                $meta = trim((string) ($m['nim'] ?? '') . (!empty($m['class']) ? ' · ' . $m['class'] : ''));
+                            ?>
+                            <li class="team-row">
+                                <span class="team-av<?= $isK ? ' is-lead' : '' ?>"><?= e(initials($m['name'])) ?></span>
+                                <span class="team-info">
+                                    <strong><?= e($m['name']) ?><?php if ($isMe): ?> <em>(Kamu)</em><?php endif; ?></strong>
+                                    <small><?= e($meta !== '' ? $meta : 'NIM belum diisi') ?></small>
+                                </span>
+                                <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
+                                <?php if ($isLead && !$isK): ?>
+                                <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
+                                      data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
+                                      data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger"
+                                      data-confirm-detail="<?= e($m['name']) ?>">
+                                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                    <input type="hidden" name="_from" value="settings">
+                                    <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
+                                    <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
+                                </form>
+                                <?php endif; ?>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+
+                        <?php if ($isLead): ?>
+                        <div class="team-add">
+                            <h4>Tambah anggota manual</h4>
+                            <p>Isi nama, NIM, dan kelas. Data ini tidak membuat akun/login baru.</p>
+                            <form class="team-manual-form" method="POST" action="/profile/members/manual">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="_from" value="settings">
+                                <label>Nama
+                                    <input type="text" name="name" minlength="3" maxlength="100" required autocomplete="off">
+                                </label>
+                                <label>NIM
+                                    <input type="text" name="nim" maxlength="20" required autocomplete="off">
+                                </label>
+                                <label>Kelas
+                                    <input type="text" name="class" maxlength="20" autocomplete="off">
+                                </label>
+                                <button type="submit" class="btn btn-primary btn-sm">Tambah anggota</button>
+                            </form>
+                        </div>
+                        <?php else: ?>
+                        <div class="team-foot">
+                            <span>Anggota kelompok dikelola oleh Ketua.</span>
+                            <form method="POST" action="/profile/projects/<?= $pid ?>/leave"
+                                  data-confirm="Kamu akan keluar dari kelompok ini dan tidak lagi tercatat sebagai anggota proyeknya."
+                                  data-confirm-title="Keluar dari kelompok?" data-confirm-ok="Ya, keluar" data-confirm-variant="danger">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="_from" value="settings">
+                                <button type="submit" class="btn btn-sm btn-leave">Keluar dari kelompok</button>
+                            </form>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
         </section>
     </div>
 </div>
@@ -520,11 +698,14 @@ $maxSem = 5;
             t.classList.toggle('is-active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        ['profile', 'security'].forEach(function (n) { $('panel-' + n).hidden = (n !== name); });
+        ['profile', 'security', 'members'].forEach(function (n) {
+            var panel = $('panel-' + n);
+            if (panel) panel.hidden = (n !== name);
+        });
         try { history.replaceState(null, '', '#' + name); } catch (e) {}
     }
     tabs.forEach(function (t) { t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); }); });
-    if (location.hash === '#security' || location.hash === '#profile') {
+    if (['#security', '#profile', '#members'].indexOf(location.hash) !== -1) {
         // hash hanya dipakai bila server tidak sedang menampilkan error di tab tertentu
         if (!document.querySelector('.fe-err')) showTab(location.hash.slice(1));
     }

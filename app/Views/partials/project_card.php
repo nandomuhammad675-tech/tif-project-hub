@@ -38,7 +38,7 @@ $imgCount = (int) ($p['image_count'] ?? 0);
                         <input type="hidden" name="_token" value="<?= e($opts['csrf'] ?? \App\Core\Session::getCsrfToken()) ?>">
                         <?php if (!empty($opts['back'])): ?><input type="hidden" name="_back" value="<?= e($opts['back']) ?>"><?php endif; ?>
                         <button type="submit" class="btn btn-outline btn-sm btn-block pc-wish-btn is-on">
-                            <span class="pc-star" aria-hidden="true">★</span> Sudah di Wishlist
+                            <span class="pc-star" aria-hidden="true"><?= icon('bookmark-check') ?></span> Sudah di Wishlist
                         </button>
                     </form>
                 <?php else: ?>
@@ -46,7 +46,7 @@ $imgCount = (int) ($p['image_count'] ?? 0);
                         <input type="hidden" name="_token" value="<?= e($opts['csrf'] ?? \App\Core\Session::getCsrfToken()) ?>">
                         <?php if (!empty($opts['back'])): ?><input type="hidden" name="_back" value="<?= e($opts['back']) ?>"><?php endif; ?>
                         <button type="submit" class="btn btn-outline btn-sm btn-block pc-wish-btn">
-                            <span class="pc-star" aria-hidden="true">☆</span> Tambah ke Wishlist
+                            <span class="pc-star" aria-hidden="true"><?= icon('bookmark') ?></span> Tambah ke Wishlist
                         </button>
                     </form>
                 <?php endif; ?>

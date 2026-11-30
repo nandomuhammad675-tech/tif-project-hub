@@ -8,13 +8,13 @@ class ClaimViolation extends Model
 {
     protected string $table = 'claim_violations';
 
-    public function log(int $userId, ?int $projectId, int $semesterId, string $reason): void
+    public function log(int $userId, int $groupId, ?int $projectId, int $semesterId, string $reason): void
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO claim_violations (user_id, project_id, semester_id, attempted_at, reason, status)
-             VALUES (?, ?, ?, NOW(), ?, \'pending\')'
+            'INSERT INTO claim_violations (user_id, group_id, project_id, semester_id, attempted_at, reason, status)
+             VALUES (?, ?, ?, ?, NOW(), ?, \'pending\')'
         );
-        $stmt->execute([$userId, $projectId, $semesterId, $reason]);
+        $stmt->execute([$userId, $groupId, $projectId, $semesterId, $reason]);
     }
 
     public function getAll(?string $status = null): array

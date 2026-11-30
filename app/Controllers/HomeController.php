@@ -25,7 +25,7 @@ class HomeController extends Controller
         $userClaim = null;
         $availableCount = 0;
         if ($war && !empty($war['active_semester_id'])) {
-            $userClaim = $claimModel->findByUserAndSemester((int) Auth::id(), (int) $war['active_semester_id']);
+            $userClaim = $claimModel->findByGroupAndSemester((int) Auth::groupId(), (int) $war['active_semester_id']);
             $availableCount = count($claimModel->getAvailableProjects((int) $war['active_semester_id']));
         }
 

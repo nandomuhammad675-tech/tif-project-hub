@@ -6,6 +6,7 @@ use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
 use App\Models\User;
+use App\Models\ProjectGroup;
 
 /**
  * Auth Controller
@@ -73,6 +74,16 @@ class AuthController extends Controller
             Session::flash('error', 'Email/NIM atau password salah.');
             Session::flash('old_email', $email);
             $this->redirect('/login');
+        }
+
+        if (($user['role'] ?? '') === 'mahasiswa') {
+            $group = (new ProjectGroup())->resolveLoginGroup((int) $user['id']);
+            if (!$group) {
+                Session::flash('error', 'Akun mahasiswa ini sudah menjadi anggota kelompok. Gunakan email dan password akun kelompok untuk login.');
+                Session::flash('old_email', $email);
+                $this->redirect('/login');
+            }
+            $user['group_id'] = (int) $group['id'];
         }
 
         Auth::login($user);

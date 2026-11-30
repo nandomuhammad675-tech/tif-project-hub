@@ -92,7 +92,7 @@ foreach ($projects as $item) {
         <div class="adm-head-ico"><?= icon('box') ?></div>
         <div>
             <h1>Kelola Proyek</h1>
-            <p>Atur daftar proyek katalog, dokumentasi foto, status publikasi, dan ketua kelompok.</p>
+            <p>Atur daftar proyek katalog, kategori semester, dokumentasi foto, dan status publikasi.</p>
         </div>
     </div>
     <div class="adm-head-actions">
@@ -154,7 +154,7 @@ foreach ($projects as $item) {
     <div class="adm-table-card" data-reveal="up" data-delay="0.16">
         <div class="apj-shown">
             <span>Menampilkan <strong id="prj-count"><?= $total ?></strong> dari <strong><?= $total ?></strong> proyek</span>
-            <span class="text-xs">Klik <strong>Edit</strong> untuk mengatur foto sampul, deskripsi, atau ketua kelompok.</span>
+            <span class="text-xs">Klik <strong>Edit</strong> untuk mengatur foto sampul, deskripsi, atau status publikasi.</span>
         </div>
         <div class="table-wrap">
             <table>

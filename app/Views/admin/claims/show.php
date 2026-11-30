@@ -77,6 +77,9 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
                 <div class="cd-row" data-reveal="soft"><span>Email</span><b><?= e($claim['student_email'] ?? '-') ?></b></div>
                 <div class="cd-row" data-reveal="soft"><span>Kelas</span><b><?= e($claim['student_class'] ?? '-') ?></b></div>
                 <div class="cd-row" data-reveal="soft"><span>Status akun</span><b><?= status_badge((string) ($claim['student_status'] ?? 'active')) ?></b></div>
+                <?php if (!empty($claim['group_members'])): ?>
+                <div class="cd-row" data-reveal="soft"><span>Anggota kelompok</span><b><?= e($claim['group_members']) ?></b></div>
+                <?php endif; ?>
             </div>
             <a href="/admin/students/<?= (int) $claim['user_id'] ?>" class="cd-link">Lihat profil mahasiswa →</a>
         </section>

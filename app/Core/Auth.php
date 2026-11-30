@@ -47,6 +47,7 @@ class Auth
             'class'    => Session::get('user_class'),
             'semester' => Session::get('user_semester'),
             'avatar'   => Session::get('user_avatar') ?: null,
+            'group_id' => Session::get('group_id'),
         ];
     }
 
@@ -56,6 +57,12 @@ class Auth
     public static function id(): ?int
     {
         return Session::get('user_id');
+    }
+
+    public static function groupId(): ?int
+    {
+        $groupId = Session::get('group_id');
+        return $groupId === null ? null : (int) $groupId;
     }
 
     /**
@@ -87,7 +94,19 @@ class Auth
      */
     public static function login(array $user): void
     {
+        Session::remove('user_id');
+        Session::remove('group_id');
+        Session::remove('user_nim');
+        Session::remove('user_name');
+        Session::remove('user_email');
+        Session::remove('user_role');
+        Session::remove('user_class');
+        Session::remove('user_semester');
+        Session::remove('user_avatar');
         Session::set('user_id', $user['id']);
+        if (($user['role'] ?? '') === 'mahasiswa' && !empty($user['group_id'])) {
+            Session::set('group_id', (int) $user['group_id']);
+        }
         Session::set('user_nim', $user['nim'] ?? null);
         Session::set('user_name', $user['name']);
         Session::set('user_email', $user['email']);

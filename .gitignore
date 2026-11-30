@@ -18,6 +18,9 @@
 *.log
 /logs/
 
+# Backup database & upload sebelum pembersihan data
+/database/backups/
+
 # IDE
 .idea/
 .vscode/

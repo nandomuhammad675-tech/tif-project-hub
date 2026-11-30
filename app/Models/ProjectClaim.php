@@ -9,17 +9,17 @@ class ProjectClaim extends Model
 {
     protected string $table = 'project_claims';
 
-    public function findByUserAndSemester(int $userId, int $semesterId): ?array
+    public function findByGroupAndSemester(int $groupId, int $semesterId): ?array
     {
         $sql = "SELECT pc.*, p.title AS project_title, p.slug AS project_slug,
                        s.name AS semester_name, s.code AS semester_code
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 JOIN semesters s ON s.id = pc.semester_id
-                WHERE pc.user_id = ? AND pc.semester_id = ? AND pc.status = 'claimed'
+                WHERE pc.group_id = ? AND pc.semester_id = ? AND pc.status = 'claimed'
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$userId, $semesterId]);
+        $stmt->execute([$groupId, $semesterId]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -29,12 +29,19 @@ class ProjectClaim extends Model
         $sql = "SELECT pc.*, p.title AS project_title, p.slug AS project_slug, p.course_name,
                        p.technologies, c.name AS category_name,
                        s.name AS semester_name, s.code AS semester_code, s.academic_year,
-                       u.name AS student_name, u.nim AS student_nim, u.email AS student_email
+                       u.name AS student_name, u.nim AS student_nim, pg.name AS group_name,
+                       (SELECT GROUP_CONCAT(COALESCE(pm.member_name, member.name)
+                                               ORDER BY pm.role_in_project = 'Ketua' DESC,
+                                                        COALESCE(pm.member_name, member.name) SEPARATOR ', ')
+                        FROM project_members pm
+                        LEFT JOIN users member ON member.id = pm.user_id
+                        WHERE pm.project_id = pc.project_id) AS group_members, u.email AS student_email
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 LEFT JOIN categories c ON c.id = p.category_id
                 JOIN semesters s ON s.id = pc.semester_id
                 JOIN users u ON u.id = pc.user_id
+                LEFT JOIN project_groups pg ON pg.id = pc.group_id
                 WHERE pc.ticket_code = ?
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
@@ -43,21 +50,28 @@ class ProjectClaim extends Model
         return $row ?: null;
     }
 
-    public function findOwnedByUser(int $claimId, int $userId): ?array
+    public function findOwnedByGroup(int $claimId, int $groupId): ?array
     {
         $sql = "SELECT pc.*, p.title AS project_title, p.slug AS project_slug, p.course_name,
                        p.technologies, c.name AS category_name,
                        s.name AS semester_name, s.code AS semester_code, s.academic_year,
-                       u.name AS student_name, u.nim AS student_nim
+                       u.name AS student_name, u.nim AS student_nim, pg.name AS group_name,
+                       (SELECT GROUP_CONCAT(COALESCE(pm.member_name, member.name)
+                                               ORDER BY pm.role_in_project = 'Ketua' DESC,
+                                                        COALESCE(pm.member_name, member.name) SEPARATOR ', ')
+                        FROM project_members pm
+                        LEFT JOIN users member ON member.id = pm.user_id
+                        WHERE pm.project_id = pc.project_id) AS group_members
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 LEFT JOIN categories c ON c.id = p.category_id
                 JOIN semesters s ON s.id = pc.semester_id
                 JOIN users u ON u.id = pc.user_id
-                WHERE pc.id = ? AND pc.user_id = ?
+                JOIN project_groups pg ON pg.id = pc.group_id
+                WHERE pc.id = ? AND pc.group_id = ?
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$claimId, $userId]);
+        $stmt->execute([$claimId, $groupId]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -69,12 +83,19 @@ class ProjectClaim extends Model
                        c.name AS category_name,
                        s.name AS semester_name,
                        u.name AS student_name, u.nim AS student_nim, u.email AS student_email,
-                       u.class AS student_class, u.avatar AS student_avatar, u.status AS student_status
+                       u.class AS student_class, u.avatar AS student_avatar, u.status AS student_status,
+                       pg.name AS group_name,
+                       (SELECT GROUP_CONCAT(COALESCE(pm.member_name, member.name)
+                                               ORDER BY COALESCE(pm.member_name, member.name) SEPARATOR ', ')
+                        FROM project_members pm
+                        LEFT JOIN users member ON member.id = pm.user_id
+                        WHERE pm.project_id = pc.project_id AND pm.role_in_project <> 'Ketua') AS group_members
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 LEFT JOIN categories c ON c.id = p.category_id
                 JOIN semesters s ON s.id = pc.semester_id
                 JOIN users u ON u.id = pc.user_id
+                LEFT JOIN project_groups pg ON pg.id = pc.group_id
                 WHERE pc.id = ?
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
@@ -83,17 +104,33 @@ class ProjectClaim extends Model
         return $row ?: null;
     }
 
-    public function getByUser(int $userId): array
+    public function getByGroup(int $groupId): array
     {
         $sql = "SELECT pc.*, p.title AS project_title, p.slug AS project_slug,
                        s.name AS semester_name, s.code AS semester_code, s.academic_year
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 JOIN semesters s ON s.id = pc.semester_id
-                WHERE pc.user_id = ?
+                WHERE pc.group_id = ?
                 ORDER BY pc.claimed_at DESC";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$userId]);
+        $stmt->execute([$groupId]);
+        return $stmt->fetchAll();
+    }
+
+    public function getProjectsByGroup(int $groupId): array
+    {
+        $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
+                       s.name AS semester_name, 'Pengelola' AS role_in_project,
+                       (SELECT COUNT(*) FROM project_group_members gm WHERE gm.group_id = pc.group_id) AS member_count
+                FROM project_claims pc
+                JOIN projects p ON p.id = pc.project_id AND p.is_published = 1
+                LEFT JOIN categories c ON c.id = p.category_id
+                LEFT JOIN semesters s ON s.id = pc.semester_id
+                WHERE pc.group_id = ? AND pc.status = 'claimed'
+                ORDER BY pc.claimed_at DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([$groupId]);
         return $stmt->fetchAll();
     }
 
@@ -106,10 +143,11 @@ class ProjectClaim extends Model
             $params[] = $semesterId;
         }
         $sql = "SELECT pc.*, p.title AS project_title, u.name AS student_name, u.nim AS student_nim,
-                       s.name AS semester_name, s.code AS semester_code
+                       s.name AS semester_name, s.code AS semester_code, pg.name AS group_name
                 FROM project_claims pc
                 JOIN projects p ON p.id = pc.project_id
                 JOIN users u ON u.id = pc.user_id
+                LEFT JOIN project_groups pg ON pg.id = pc.group_id
                 JOIN semesters s ON s.id = pc.semester_id
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY pc.claimed_at DESC";
@@ -130,12 +168,17 @@ class ProjectClaim extends Model
     public function getAvailableProjects(int $semesterId): array
     {
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
-                       s.name AS semester_name
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
                 LEFT JOIN semesters s ON s.id = p.semester_id
                 WHERE p.is_published = 1
                   AND COALESCE(p.is_claimable, 1) = 1
+                  AND (p.semester_id = ? OR p.is_all_semesters = 1)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM project_members pm
+                      WHERE pm.project_id = p.id
+                  )
                   AND NOT EXISTS (
                       SELECT 1 FROM project_claims pc
                       WHERE pc.project_id = p.id
@@ -144,7 +187,7 @@ class ProjectClaim extends Model
                   )
                 ORDER BY p.title ASC";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$semesterId]);
+        $stmt->execute([$semesterId, $semesterId]);
         return $stmt->fetchAll();
     }
 
@@ -165,7 +208,7 @@ class ProjectClaim extends Model
     /**
      * @return array{success:bool,message:string,ticket_code?:string,claim_id?:int}
      */
-    public function claim(int $projectId, int $userId): array
+    public function claim(int $projectId, int $userId, int $groupId): array
     {
         $violationModel = new ClaimViolation();
 
@@ -177,6 +220,22 @@ class ProjectClaim extends Model
             if (!$war) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Pengaturan war belum dikonfigurasi admin.'];
+            }
+
+            $stmt = $this->db->prepare(
+                "SELECT id, account_user_id, manager_user_id, status
+                 FROM project_groups WHERE id = ? FOR UPDATE"
+            );
+            $stmt->execute([$groupId]);
+            $group = $stmt->fetch();
+            if (
+                !$group
+                || $group['status'] !== 'active'
+                || (int) $group['account_user_id'] !== $userId
+                || (int) $group['manager_user_id'] !== $userId
+            ) {
+                $this->db->rollBack();
+                return ['success' => false, 'message' => 'Akun kelompok tidak valid untuk melakukan klaim.'];
             }
 
             $semesterId = (int) ($war['active_semester_id'] ?? 0);
@@ -201,15 +260,15 @@ class ProjectClaim extends Model
             }
 
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_claims WHERE user_id = ? AND semester_id = ? AND status = 'claimed' FOR UPDATE"
+                "SELECT id FROM project_claims WHERE group_id = ? AND semester_id = ? AND status = 'claimed' FOR UPDATE"
             );
-            $stmt->execute([$userId, $semesterId]);
+            $stmt->execute([$groupId, $semesterId]);
             if ($stmt->fetch()) {
-                $violationModel->log($userId, $projectId, $semesterId, 'Percobaan klaim kedua pada semester yang sama');
+                $violationModel->log($userId, $groupId, $projectId, $semesterId, 'Percobaan klaim kedua pada semester yang sama');
                 $this->db->commit();
                 return [
                     'success' => false,
-                    'message' => 'Batas klaim semester ini sudah digunakan. Setiap mahasiswa hanya boleh satu proyek per semester. Percobaan ini dicatat sebagai pelanggaran.',
+                    'message' => 'Batas klaim semester ini sudah digunakan. Setiap kelompok hanya boleh satu proyek per semester. Percobaan ini dicatat sebagai pelanggaran.',
                 ];
             }
 
@@ -226,42 +285,88 @@ class ProjectClaim extends Model
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Proyek ini tidak dibuka untuk klaim.'];
             }
+            if (empty($project['is_all_semesters']) && (int) ($project['semester_id'] ?? 0) !== $semesterId) {
+                $this->db->rollBack();
+                return ['success' => false, 'message' => 'Proyek tidak sesuai dengan semester aktif Project War.'];
+            }
 
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_claims WHERE project_id = ? AND semester_id = ? AND status = 'claimed' FOR UPDATE"
+                "SELECT group_id FROM project_claims
+                 WHERE project_id = ? AND status = 'claimed'
+                 LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$projectId, $semesterId]);
-            if ($stmt->fetch()) {
+            $stmt->execute([$projectId]);
+            $projectOwner = $stmt->fetchColumn();
+            if ($projectOwner !== false) {
                 $this->db->rollBack();
-                return ['success' => false, 'message' => 'Proyek ini sudah diklaim mahasiswa lain.'];
+                return ['success' => false, 'message' => (int) $projectOwner === $groupId
+                    ? 'Kelompokmu sudah memiliki proyek ini.'
+                    : 'Proyek ini sudah diklaim kelompok lain.'];
+            }
+
+            $stmt = $this->db->prepare('SELECT COUNT(*) FROM project_members WHERE project_id = ?');
+            $stmt->execute([$projectId]);
+            if ((int) $stmt->fetchColumn() > 0) {
+                $this->db->rollBack();
+                return ['success' => false, 'message' => 'Proyek ini sudah memiliki anggota dan tidak tersedia untuk diklaim.'];
+            }
+
+            $stmt = $this->db->prepare(
+                "SELECT COUNT(*)
+                 FROM project_group_members gm
+                 LEFT JOIN users u ON u.id = gm.student_user_id
+                 WHERE gm.group_id = ?
+                   AND (gm.student_user_id IS NULL OR u.status = 'active')"
+            );
+            $stmt->execute([$groupId]);
+            if ((int) $stmt->fetchColumn() === 0) {
+                $this->db->rollBack();
+                return ['success' => false, 'message' => 'Kelompok harus memiliki minimal satu anggota aktif.'];
             }
 
             $ticketCode = $this->generateTicketCode();
             $claimedAt = date('Y-m-d H:i:s');
 
             $stmt = $this->db->prepare(
-                'INSERT INTO project_claims (ticket_code, project_id, user_id, semester_id, claimed_at, status)
-                 VALUES (?, ?, ?, ?, ?, \'claimed\')'
+                'INSERT INTO project_claims (ticket_code, project_id, user_id, group_id, semester_id, claimed_at, status)
+                 VALUES (?, ?, ?, ?, ?, ?, \'claimed\')'
             );
-            $stmt->execute([$ticketCode, $projectId, $userId, $semesterId, $claimedAt]);
+            $stmt->execute([$ticketCode, $projectId, $userId, $groupId, $semesterId, $claimedAt]);
             $claimId = (int) $this->db->lastInsertId();
 
-            $stmt = $this->db->prepare(
-                'SELECT COUNT(*) FROM project_members WHERE project_id = ? AND user_id = ?'
+            $memberInsert = $this->db->prepare(
+                'INSERT INTO project_members
+                    (project_id, user_id, group_member_id, member_name, member_nim, member_class, role_in_project, created_at)
+                 SELECT ?, gm.student_user_id, gm.id,
+                        COALESCE(u.name, gm.member_name),
+                        COALESCE(u.nim, gm.member_nim),
+                        COALESCE(u.class, gm.member_class),
+                        CASE WHEN gm.role_in_group = \'Pengelola\' THEN \'Ketua\' ELSE \'Anggota\' END,
+                        NOW()
+                 FROM project_group_members gm
+                 LEFT JOIN users u ON u.id = gm.student_user_id
+                 WHERE gm.group_id = ?
+                   AND (gm.student_user_id IS NULL OR u.status = \'active\')'
             );
-            $stmt->execute([$projectId, $userId]);
-            if ((int) $stmt->fetchColumn() === 0) {
-                $stmt = $this->db->prepare(
-                    'INSERT INTO project_members (project_id, user_id, role_in_project, created_at) VALUES (?, ?, ?, NOW())'
-                );
-                $stmt->execute([$projectId, $userId, 'Ketua']);
-            }
+            $memberInsert->execute([$projectId, $groupId]);
 
-            $this->db->commit();
+            $stmt = $this->db->prepare(
+                'UPDATE project_groups SET active_project_id = ?, updated_at = NOW() WHERE id = ?'
+            );
+            $stmt->execute([$projectId, $groupId]);
+
+            $wishlist = $this->db->prepare(
+                'DELETE FROM wishlists WHERE group_id = ? AND project_id = ?'
+            );
+            $wishlist->execute([$groupId, $projectId]);
+
+            if ($this->db->inTransaction()) {
+                $this->db->commit();
+            }
 
             return [
                 'success'     => true,
-                'message'     => 'Klaim berhasil. Tiket digital Anda telah diterbitkan.',
+                'message'     => 'Klaim berhasil. Tiket proyek kelompok telah diterbitkan.',
                 'ticket_code' => $ticketCode,
                 'claim_id'    => $claimId,
             ];

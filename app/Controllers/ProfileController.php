@@ -4,13 +4,13 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Auth;
-use App\Core\Database;
 use App\Core\Session;
 use App\Helpers\ImageUploader;
 use App\Models\User;
 use App\Models\Project;
 use App\Models\ProjectClaim;
 use App\Models\WarSetting;
+use App\Models\ProjectGroup;
 
 class ProfileController extends Controller
 {
@@ -18,42 +18,19 @@ class ProfileController extends Controller
     {
         Auth::requireStudent();
         $user = Auth::user();
-
-        $db = Database::getInstance();
-        $stmt = $db->prepare(
-            "SELECT p.id, p.title, p.slug, p.short_desc, p.thumbnail, p.technologies, c.name AS category_name, c.icon AS category_icon,
-                    s.name AS semester_name, pm.role_in_project
-             FROM project_members pm
-             JOIN projects p ON p.id = pm.project_id AND p.is_published = 1
-             LEFT JOIN categories c ON c.id = p.category_id
-             LEFT JOIN semesters s ON s.id = p.semester_id
-             WHERE pm.user_id = ?
-             ORDER BY p.created_at DESC"
-        );
-        $stmt->execute([$user['id']]);
-        $myProjects = $stmt->fetchAll();
+        $groupId = (int) Auth::groupId();
 
         $claimModel = new ProjectClaim();
         $warModel = new WarSetting();
-        $claims = $claimModel->getByUser((int) $user['id']);
+        $claims = $claimModel->getByGroup($groupId);
+        $myProjects = $claimModel->getProjectsByGroup($groupId);
         $war = $warModel->current();
         $activeClaim = null;
         if ($war && !empty($war['active_semester_id'])) {
-            $activeClaim = $claimModel->findByUserAndSemester((int) $user['id'], (int) $war['active_semester_id']);
+            $activeClaim = $claimModel->findByGroupAndSemester($groupId, (int) $war['active_semester_id']);
         }
 
-        // Anggota tiap proyek (untuk panel "Kelompok Proyek")
-        $projectModel = new Project();
-        $teams = [];
-        foreach ($myProjects as $p) {
-            $teams[] = [
-                'id'      => (int) $p['id'],
-                'title'   => $p['title'],
-                'slug'    => $p['slug'],
-                'role'    => $p['role_in_project'],
-                'members' => $projectModel->getMembers((int) $p['id']),
-            ];
-        }
+        $teams = $this->teamsForUser($groupId);
 
         $this->view('student/profile', [
             'title'       => 'Profil Saya - TIF Hub',
@@ -64,6 +41,26 @@ class ProfileController extends Controller
             'activeClaim' => $activeClaim,
             'war'         => $war,
         ]);
+    }
+
+    /**
+     * Susun profil kelompok dan roster identitas mahasiswanya.
+     */
+    private function teamsForUser(int $groupId): array
+    {
+        $groupModel = new ProjectGroup();
+        $group = $groupModel->findActive($groupId);
+        if (!$group) {
+            return [];
+        }
+
+        return [[
+            'id'      => $groupId,
+            'title'   => (string) $group['name'],
+            'slug'    => '',
+            'role'    => 'Ketua',
+            'members' => $groupModel->members($groupId),
+        ]];
     }
 
     /**
@@ -135,15 +132,18 @@ class ProfileController extends Controller
         $old    = Session::flash('old');
         $errors = Session::flash('field_errors');
         $tab    = Session::flash('tab');
+        $teams  = $this->teamsForUser((int) Auth::groupId());
 
         $this->view('student/profile_edit', [
-            'title'  => 'Edit Profil - TIF Hub',
-            'user'   => $user,
-            'row'    => $row,
-            'old'    => is_array($old) ? $old : [],
-            'errors' => is_array($errors) ? $errors : [],
-            'tab'    => in_array($tab, ['profile', 'security'], true) ? $tab : 'profile',
-            'csrf'   => Session::getCsrfToken(),
+            'title'   => 'Edit Profil - TIF Hub',
+            'user'    => $user,
+            'row'     => $row,
+            'old'     => is_array($old) ? $old : [],
+            'errors'  => is_array($errors) ? $errors : [],
+            'tab'     => in_array($tab, ['profile', 'security', 'members'], true) ? $tab : 'profile',
+            'teams'   => $teams,
+            'teamCnt' => count($teams),
+            'csrf'    => Session::getCsrfToken(),
         ]);
     }
 
@@ -299,17 +299,40 @@ class ProfileController extends Controller
     }
 
     // ------------------------------------------------------------
-    // Kelompok proyek: Ketua menambah / mengeluarkan anggota
+    // Kelompok akun bersama: pengelola menambah / mengeluarkan identitas anggota
     // ------------------------------------------------------------
 
+    public function updateGroupName(): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $groupId = (int) Auth::groupId();
+        if ($groupId <= 0) {
+            $this->teamResult(false, 'Profil kelompok tidak tersedia.');
+        }
+
+        $name = $this->input('name', '');
+        $res = (new ProjectGroup())->renameGroup(
+            $groupId,
+            (int) Auth::id(),
+            is_string($name) ? $name : ''
+        );
+        $this->teamResult($res['success'], $res['message']);
+    }
+
     /**
-     * Cari mahasiswa yang belum punya proyek (JSON, khusus Ketua)
+     * Cari mahasiswa aktif yang belum menjadi anggota kelompok lain.
      */
     public function searchStudents(): void
     {
         Auth::requireStudent();
 
-        if (!(new Project())->isLeaderOfAny((int) Auth::id())) {
+        $groupId = (int) Auth::groupId();
+        $group = (new ProjectGroup())->findActive($groupId);
+        if (!$group || (int) $group['account_user_id'] !== (int) Auth::id()) {
             $this->json(['results' => []], 403);
         }
 
@@ -318,7 +341,7 @@ class ProfileController extends Controller
             $this->json(['results' => []]);
         }
 
-        $rows = (new User())->searchAvailableStudents($q, 8);
+        $rows = (new ProjectGroup())->searchAvailableStudents($q, $groupId, 8);
         $this->json(['results' => array_map(fn($r) => [
             'id'    => (int) $r['id'],
             'name'  => (string) $r['name'],
@@ -334,13 +357,37 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $projectId = (int) $id;
-        $projectModel = new Project();
-        if (!$projectModel->isLeader($projectId, (int) Auth::id())) {
-            $this->teamResult(false, 'Hanya Ketua yang bisa menambah anggota kelompok.');
+        $groupId = (int) Auth::groupId();
+        if ($groupId <= 0) {
+            $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $res = $projectModel->addMember($projectId, (int) $this->input('user_id', 0));
+        $res = (new ProjectGroup())->addMember($groupId, (int) Auth::id(), (int) $this->input('user_id', 0));
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function addManualMember(): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $groupId = (int) Auth::groupId();
+        if ($groupId <= 0) {
+            $this->teamResult(false, 'Profil kelompok tidak tersedia.');
+        }
+
+        $name = $this->input('name', '');
+        $nim = $this->input('nim', '');
+        $class = $this->input('class', '');
+        $res = (new ProjectGroup())->addManualMember(
+            $groupId,
+            (int) Auth::id(),
+            is_string($name) ? $name : '',
+            is_string($nim) ? $nim : '',
+            is_string($class) ? $class : ''
+        );
         $this->teamResult($res['success'], $res['message']);
     }
 
@@ -351,13 +398,16 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $projectId = (int) $id;
-        $projectModel = new Project();
-        if (!$projectModel->isLeader($projectId, (int) Auth::id())) {
-            $this->teamResult(false, 'Hanya Ketua yang bisa mengeluarkan anggota.');
+        $groupId = (int) Auth::groupId();
+        if ($groupId <= 0) {
+            $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $res = $projectModel->removeMember($projectId, (int) $this->input('user_id', 0));
+        $res = (new ProjectGroup())->removeMember(
+            $groupId,
+            (int) Auth::id(),
+            (int) $this->input('membership_id', 0)
+        );
         $this->teamResult($res['success'], $res['message']);
     }
 
@@ -385,7 +435,8 @@ class ProfileController extends Controller
     private function teamResult(bool $ok, string $message): void
     {
         Session::flash($ok ? 'success' : 'error', $message);
-        $this->redirect('/profile#kelompok');
+        $from = (string) $this->input('_from', '');
+        $this->redirect($from === 'settings' ? '/profile/edit#members' : '/profile#kelompok');
     }
 
     /** Pesan error lalu kembali ke halaman profil */

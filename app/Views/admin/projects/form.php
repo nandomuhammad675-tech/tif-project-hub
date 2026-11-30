@@ -4,27 +4,6 @@ $limits = \App\Helpers\ImageUploader::limits();
 $fmtMb = fn(int $b): string => $b >= 1048576 ? rtrim(rtrim(number_format($b / 1048576, 1), '0'), '.') . ' MB' : round($b / 1024) . ' KB';
 $hasCover = false;
 foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; break; } }
-$assigned = $assigned ?? [];
-$memberIds = array_map('intval', $members ?? []);   // Ketua selalu urutan pertama
-$leaderId  = $memberIds[0] ?? null;
-$otherNames = [];
-foreach ($students ?? [] as $st) {
-    $sid = (int) $st['id'];
-    if (in_array($sid, $memberIds, true) && $sid !== $leaderId) {
-        $otherNames[] = (string) $st['name'];
-    }
-}
-$mpData = [
-    'students' => array_map(fn($st) => [
-        'id'    => (int) $st['id'],
-        'name'  => (string) $st['name'],
-        'nim'   => (string) ($st['nim'] ?? ''),
-        'class' => (string) ($st['class'] ?? ''),
-        'busy'  => $assigned[(int) $st['id']] ?? null,
-    ], $students ?? []),
-    'leader' => $leaderId,
-    'others' => $otherNames,
-];
 ?>
 <style>
     .mp-full { grid-column: 1 / -1; }
@@ -212,7 +191,7 @@ $mpData = [
         <div class="adm-head-ico"><?= icon($project ? 'pencil' : 'plus') ?></div>
         <div>
             <h1><?= $project ? 'Edit' : 'Tambah' ?> Proyek</h1>
-            <p><?= $project ? 'Perbarui detail informasi, foto sampul, dan ketua kelompok proyek.' : 'Lengkapi 5 langkah berikut lalu publikasikan ke katalog mahasiswa.' ?></p>
+            <p><?= $project ? 'Perbarui detail informasi, foto sampul, semester, dan status publikasi proyek.' : 'Lengkapi 5 langkah berikut lalu publikasikan ke katalog mahasiswa.' ?></p>
         </div>
     </div>
     <?php if ($project): ?>
@@ -230,7 +209,7 @@ $mpData = [
     <a href="#pf-step-2" class="pf-step"><span class="pf-step-n">2</span> Galeri Foto</a>
     <a href="#pf-step-3" class="pf-step"><span class="pf-step-n">3</span> Akademik</a>
     <a href="#pf-step-4" class="pf-step"><span class="pf-step-n">4</span> Teknologi &amp; Tautan</a>
-    <a href="#pf-step-5" class="pf-step"><span class="pf-step-n">5</span> Ketua &amp; Publikasi</a>
+    <a href="#pf-step-5" class="pf-step"><span class="pf-step-n">5</span> Publikasi</a>
 </nav>
 
 <form method="POST" enctype="multipart/form-data" action="<?= $project ? '/admin/projects/' . (int) $project['id'] : '/admin/projects' ?>">
@@ -311,13 +290,15 @@ $mpData = [
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Semester</label>
-                    <select name="semester_id" class="form-control" data-dd>
-                        <option value="">Pilih semester</option>
+                    <label for="project-semester">Semester Proyek</label>
+                    <select id="project-semester" name="semester_id" class="form-control" data-dd required>
+                        <option value="">Pilih semester proyek</option>
                         <?php foreach ($semesters as $s): ?>
-                        <option value="<?= (int) $s['id'] ?>" <?= ($project['semester_id'] ?? '') == $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
+                        <option value="<?= (int) $s['id'] ?>" <?= (string) $selectedSemester === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
                         <?php endforeach; ?>
+                        <option value="all" <?= $selectedSemester === 'all' ? 'selected' : '' ?>>Semua Semester</option>
                     </select>
+                    <span class="form-hint">Pilih satu kategori semester, atau Semua Semester jika proyek ini berlaku untuk seluruh semester.</span>
                 </div>
                 <div class="form-group">
                     <label>Mata Kuliah</label>
@@ -345,42 +326,8 @@ $mpData = [
         </div>
 
         <div class="form-section" id="pf-step-5">
-            <h3><span class="step">5</span> Ketua &amp; Publikasi</h3>
+            <h3><span class="step">5</span> Publikasi</h3>
             <div class="form-grid">
-                <div class="form-group mp-full">
-                    <label>Ketua Kelompok</label>
-                    <div class="mp" id="mp">
-                        <div class="mp-step">
-                            <div class="mp-title"><span class="mp-num">1</span><div><b>Ketua yang dipilih</b><small>Satu mahasiswa yang bertanggung jawab atas proyek ini.</small></div></div>
-                            <div class="mp-chosen" id="mp-chosen" aria-live="polite"></div>
-                            <div class="mp-others" id="mp-others" hidden></div>
-                            <div class="mp-warn" id="mp-warn" hidden></div>
-                        </div>
-                        <div class="mp-pick">
-                            <div class="mp-title"><span class="mp-num">2</span><div><b>Pilih dari daftar</b><small>Cari namanya, lalu klik tombol <em>Pilih</em>.</small></div><span class="mp-pill" id="mp-total"></span></div>
-                            <div class="mp-search">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-                                <input type="search" id="mp-q" placeholder="Ketik nama, NIM, atau kelas…" autocomplete="off" aria-label="Cari mahasiswa">
-                            </div>
-                            <div class="mp-list" id="mp-list" role="list"></div>
-                            <button type="button" class="mp-toggle" id="mp-toggle" hidden></button>
-                        </div>
-                        <div class="mp-foot">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                            <span>Proyek akan otomatis muncul di profil Ketua. Anggota kelompok ditambahkan sendiri oleh Ketua lewat halaman Profil.</span>
-                        </div>
-                    </div>
-                    <div id="mp-inputs"></div>
-                    <script type="application/json" id="mp-data"><?= json_encode($mpData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
-                    <noscript>
-                        <select name="leader_id" class="form-control">
-                            <option value="">— Belum ada Ketua —</option>
-                            <?php foreach ($students as $s): if (isset($assigned[(int) $s['id']])) continue; ?>
-                            <option value="<?= (int) $s['id'] ?>" <?= ((int) $s['id'] === (int) ($mpData['leader'] ?? 0)) ? 'selected' : '' ?>><?= e($s['name']) ?> (<?= e($s['nim']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
-                    </noscript>
-                </div>
                 <div class="form-group">
                     <label>Status Publikasi</label>
                     <select name="is_published" class="form-control" data-dd>
@@ -579,9 +526,6 @@ $mpData = [
 
     function renderInputs() {
         inputsEl.textContent = '';
-        var i = document.createElement('input');
-        i.type = 'hidden'; i.name = 'leader_id'; i.value = leader ? leader : '';
-        inputsEl.appendChild(i);
     }
 
     function render() { renderList(); renderChosen(); renderInputs(); }

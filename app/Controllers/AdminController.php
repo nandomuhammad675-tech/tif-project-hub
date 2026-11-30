@@ -16,6 +16,24 @@ use App\Helpers\ImageUploader;
 
 class AdminController extends Controller
 {
+    private function projectSemesterSelection(): ?array
+    {
+        $value = $this->input('semester_id', '');
+        if ($value === 'all') {
+            return ['semester_id' => null, 'is_all_semesters' => 1];
+        }
+        if (!is_string($value) && !is_int($value)) {
+            return null;
+        }
+
+        $semesterId = filter_var($value, FILTER_VALIDATE_INT);
+        if ($semesterId === false || $semesterId <= 0 || !(new Semester())->isValidId($semesterId)) {
+            return null;
+        }
+
+        return ['semester_id' => $semesterId, 'is_all_semesters' => 0];
+    }
+
     public function profile(): void
     {
         Auth::requireAdmin();
@@ -429,6 +447,12 @@ class AdminController extends Controller
     public function projectCreate(): void
     {
         Auth::requireAdmin();
+        $activeWar = (new WarSetting())->current();
+        $activeSemesterId = (int) ($activeWar['active_semester_id'] ?? 0);
+        $activeSemester = null;
+        if ($activeSemesterId > 0) {
+            $activeSemester = (new Semester())->find($activeSemesterId);
+        }
         $this->view('admin/projects/form', [
             'title'      => 'Tambah Proyek - TIF Hub',
             'user'       => Auth::user(),
@@ -437,6 +461,7 @@ class AdminController extends Controller
             'members'    => [],
             'categories' => (new Category())->forProjects(),
             'semesters'  => (new Semester())->allOrdered(),
+            'selectedSemester' => (string) ($activeSemester['id'] ?? ''),
             'students'   => (new User())->getStudents(),
             'assigned'   => (new Project())->getAssignedStudentMap(),
             'csrf'       => Session::getCsrfToken(),
@@ -451,9 +476,9 @@ class AdminController extends Controller
             $this->backWithError('Token tidak valid.');
         }
 
-        $semesterId = (int) $this->input('semester_id', 0) ?: null;
-        if ($semesterId !== null && !(new Semester())->isValidId($semesterId)) {
-            Session::flash('error', 'Semester hanya tersedia untuk Semester 1 sampai Semester 5.');
+        $semesterSelection = $this->projectSemesterSelection();
+        if ($semesterSelection === null) {
+            Session::flash('error', 'Pilih semester proyek yang valid atau Semua Semester.');
             $this->redirect('/admin/projects/create');
         }
 
@@ -463,7 +488,8 @@ class AdminController extends Controller
             'description'   => trim($this->input('description', '')),
             'short_desc'    => trim($this->input('short_desc', '')),
             'category_id'   => (int) $this->input('category_id', 0) ?: null,
-            'semester_id'   => $semesterId,
+            'semester_id'   => $semesterSelection['semester_id'],
+            'is_all_semesters' => $semesterSelection['is_all_semesters'],
             'course_name'   => trim($this->input('course_name', '')),
             'technologies'  => trim($this->input('technologies', '')),
             'github_url'    => trim($this->input('github_url', '')),
@@ -478,15 +504,6 @@ class AdminController extends Controller
         }
 
         $id = $projectModel->createProject($data);
-
-        // Admin hanya menetapkan Ketua; anggota lain ditambahkan Ketua dari halaman profilnya
-        $leaderId = (int) $this->input('leader_id', 0);
-        if ($leaderId > 0) {
-            $res = $projectModel->setLeader($id, $leaderId);
-            if (!$res['success']) {
-                Session::flash('error', 'Proyek tersimpan, tetapi Ketua belum ditetapkan: ' . $res['message']);
-            }
-        }
 
         $uploaded = $this->handleImageUpload($projectModel, $id);
         // Foto pertama yang diunggah otomatis menjadi cover.
@@ -509,7 +526,15 @@ class AdminController extends Controller
         }
 
         $members = $projectModel->getMembers((int) $id);
-        $memberIds = array_column($members, 'id');
+        $memberIds = [];
+        foreach ($members as $member) {
+            if ($member['id'] !== null && $member['removed_at'] === null) {
+                $memberIds[] = (int) $member['id'];
+            }
+        }
+        $selectedSemester = !empty($project['is_all_semesters'])
+            ? 'all'
+            : (string) ($project['semester_id'] ?? '');
 
         $this->view('admin/projects/form', [
             'title'      => 'Edit Proyek - TIF Hub',
@@ -519,6 +544,7 @@ class AdminController extends Controller
             'members'    => $memberIds,
             'categories' => (new Category())->forProjects(),
             'semesters'  => (new Semester())->allOrdered(),
+            'selectedSemester' => $selectedSemester,
             'students'   => (new User())->getStudents(),
             'assigned'   => $projectModel->getAssignedStudentMap((int) $id),
             'csrf'       => Session::getCsrfToken(),
@@ -539,9 +565,9 @@ class AdminController extends Controller
             $this->redirect('/admin/projects');
         }
 
-        $semesterId = (int) $this->input('semester_id', 0) ?: null;
-        if ($semesterId !== null && !(new Semester())->isValidId($semesterId)) {
-            Session::flash('error', 'Semester hanya tersedia untuk Semester 1 sampai Semester 5.');
+        $semesterSelection = $this->projectSemesterSelection();
+        if ($semesterSelection === null) {
+            Session::flash('error', 'Pilih semester proyek yang valid atau Semua Semester.');
             $this->redirect('/admin/projects/' . (int) $id . '/edit');
         }
 
@@ -550,7 +576,8 @@ class AdminController extends Controller
             'description'   => trim($this->input('description', '')),
             'short_desc'    => trim($this->input('short_desc', '')),
             'category_id'   => (int) $this->input('category_id', 0) ?: null,
-            'semester_id'   => $semesterId,
+            'semester_id'   => $semesterSelection['semester_id'],
+            'is_all_semesters' => $semesterSelection['is_all_semesters'],
             'course_name'   => trim($this->input('course_name', '')),
             'technologies'  => trim($this->input('technologies', '')),
             'github_url'    => trim($this->input('github_url', '')),
@@ -560,20 +587,6 @@ class AdminController extends Controller
         ];
 
         $projectModel->update((int) $id, $data);
-
-        // null = field tidak dikirim (jangan ubah anggota); '' = admin mengosongkan Ketua
-        $leaderRaw = $this->input('leader_id', null);
-        if ($leaderRaw !== null) {
-            $leaderId = (int) $leaderRaw;
-            if ($leaderId > 0) {
-                $res = $projectModel->setLeader((int) $id, $leaderId);
-                if (!$res['success']) {
-                    Session::flash('error', 'Proyek diperbarui, tetapi Ketua tidak diubah: ' . $res['message']);
-                }
-            } else {
-                $projectModel->releaseAllMembers((int) $id);
-            }
-        }
 
         // Foto: hapus yang dicentang, tambah baru, lalu atur cover
         $projectModel->deleteImages((int) $id, (array) ($this->input('delete_images', []) ?: []));
@@ -613,6 +626,8 @@ class AdminController extends Controller
         $semesterId = (int) ($war['active_semester_id'] ?? ((new Semester())->allOrdered()[0]['id'] ?? 1));
         $claimedCount = $semesterId ? $claimModel->countClaimedInSemester($semesterId) : 0;
         $availableCount = $semesterId ? count($claimModel->getAvailableProjects($semesterId)) : 0;
+        $semesters = (new Semester())->allOrdered();
+        $activeSemesterId = (int) ($war['active_semester_id'] ?? 0);
 
         $this->view('admin/war/index', [
             'title'          => 'Project War - Admin',
@@ -621,6 +636,8 @@ class AdminController extends Controller
             'warStatus'      => $warModel->statusLabel($war),
             'claimedCount'   => $claimedCount,
             'availableCount' => $availableCount,
+            'semesters'      => $semesters,
+            'activeSemesterId' => $activeSemesterId,
             'csrf'           => Session::getCsrfToken(),
         ]);
     }
@@ -639,9 +656,12 @@ class AdminController extends Controller
         $ends = $ends !== '' ? str_replace('T', ' ', $ends) . (strlen($ends) === 16 ? ':00' : '') : null;
 
         $warModel = new WarSetting();
-        $current = $warModel->current();
-        $defaultSemesterId = (int) ((new Semester())->allOrdered()[0]['id'] ?? 1);
-        $activeSemesterId = (int) ($current['active_semester_id'] ?? $defaultSemesterId) ?: $defaultSemesterId;
+        $semesterModel = new Semester();
+        $activeSemesterId = (int) $this->input('active_semester_id', 0);
+        if ($activeSemesterId <= 0 || !$semesterModel->isValidId($activeSemesterId)) {
+            $this->backWithError('Semester aktif wajib dipilih dan harus valid.');
+            return;
+        }
 
         $data = [
             'is_open'            => (int) $this->input('is_open', 0),

@@ -44,7 +44,7 @@ class Project extends Model
             $params[] = $filters['category_id'];
         }
         if (!empty($filters['semester_id'])) {
-            $where[] = 'p.semester_id = ?';
+            $where[] = '(p.semester_id = ? OR p.is_all_semesters = 1)';
             $params[] = $filters['semester_id'];
         }
         if (!empty($filters['course'])) {
@@ -71,7 +71,8 @@ class Project extends Model
         };
 
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug,
-                       s.name AS semester_name, s.code AS semester_code,
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
+                       s.code AS semester_code,
                        (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
@@ -100,7 +101,7 @@ class Project extends Model
             $params[] = $filters['category_id'];
         }
         if (!empty($filters['semester_id'])) {
-            $where[] = 'p.semester_id = ?';
+            $where[] = '(p.semester_id = ? OR p.is_all_semesters = 1)';
             $params[] = $filters['semester_id'];
         }
         if (!empty($filters['course'])) {
@@ -128,7 +129,8 @@ class Project extends Model
     public function findBySlug(string $slug): ?array
     {
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
-                       s.name AS semester_name, s.code AS semester_code,
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
+                       s.code AS semester_code,
                        (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
@@ -144,7 +146,7 @@ class Project extends Model
     public function findWithDetails(int $id): ?array
     {
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
-                       s.name AS semester_name,
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                        (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
@@ -157,14 +159,14 @@ class Project extends Model
         return $row ?: null;
     }
 
-    public function hasActiveClaim(int $projectId, int $userId, int $semesterId): bool
+    public function hasActiveClaim(int $projectId, int $groupId, int $semesterId): bool
     {
         $stmt = $this->db->prepare(
             "SELECT id FROM project_claims
-             WHERE project_id = ? AND user_id = ? AND semester_id = ? AND status = 'claimed'
+             WHERE project_id = ? AND group_id = ? AND semester_id = ? AND status = 'claimed'
              LIMIT 1"
         );
-        $stmt->execute([$projectId, $userId, $semesterId]);
+        $stmt->execute([$projectId, $groupId, $semesterId]);
         return (bool) $stmt->fetch();
     }
 
@@ -174,10 +176,10 @@ class Project extends Model
      */
     public function getAssignedStudentMap(?int $excludeProjectId = null): array
     {
-        $sql = 'SELECT pm.user_id, p.title FROM project_members pm JOIN projects p ON p.id = pm.project_id';
+        $sql = 'SELECT pm.user_id, p.title FROM project_members pm JOIN projects p ON p.id = pm.project_id WHERE pm.user_id IS NOT NULL AND pm.removed_at IS NULL';
         $params = [];
         if ($excludeProjectId) {
-            $sql .= ' WHERE pm.project_id != ?';
+            $sql .= ' AND pm.project_id != ?';
             $params[] = $excludeProjectId;
         }
         $stmt = $this->db->prepare($sql);
@@ -191,11 +193,17 @@ class Project extends Model
 
     public function getMembers(int $projectId): array
     {
-        $sql = "SELECT u.id, u.name, u.nim, u.class, pm.role_in_project
+        $sql = "SELECT u.id, pm.group_member_id,
+                       COALESCE(u.name, pm.member_name, gm.member_name) AS name,
+                       COALESCE(u.nim, pm.member_nim, gm.member_nim) AS nim,
+                       COALESCE(u.class, pm.member_class, gm.member_class) AS class,
+                       pm.role_in_project, pm.removed_at
                 FROM project_members pm
-                JOIN users u ON u.id = pm.user_id
+                LEFT JOIN users u ON u.id = pm.user_id
+                LEFT JOIN project_group_members gm ON gm.id = pm.group_member_id
                 WHERE pm.project_id = ?
-                ORDER BY pm.role_in_project = 'Ketua' DESC, u.name ASC";
+                ORDER BY pm.role_in_project = 'Ketua' DESC,
+                         COALESCE(u.name, pm.member_name, gm.member_name) ASC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$projectId]);
         return $stmt->fetchAll();
@@ -231,7 +239,7 @@ class Project extends Model
     {
         $sql = "SELECT s.id, s.name, s.code, COUNT(p.id) AS total
                 FROM semesters s
-                LEFT JOIN projects p ON p.semester_id = s.id AND p.is_published = 1
+                LEFT JOIN projects p ON (p.semester_id = s.id OR p.is_all_semesters = 1) AND p.is_published = 1
                 WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
                 GROUP BY s.id
                 ORDER BY s.id ASC";
@@ -277,7 +285,7 @@ class Project extends Model
         return $this->db->query(
             "SELECT s.id, s.name, COUNT(p.id) AS total
              FROM semesters s
-             LEFT JOIN projects p ON p.semester_id = s.id
+             LEFT JOIN projects p ON (p.semester_id = s.id OR p.is_all_semesters = 1)
              WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
              GROUP BY s.id, s.name
              ORDER BY s.id ASC"
@@ -290,7 +298,8 @@ class Project extends Model
     public function getRecentWithLeader(int $limit = 6): array
     {
         return $this->db->query(
-            "SELECT p.*, c.name AS category_name, s.name AS semester_name,
+            "SELECT p.*, c.name AS category_name,
+                    CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                     (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count,
                     (SELECT u.name FROM project_members pm JOIN users u ON u.id = pm.user_id
                       WHERE pm.project_id = p.id AND pm.role_in_project = 'Ketua' LIMIT 1) AS leader_name,
@@ -305,7 +314,8 @@ class Project extends Model
 
     public function getAllAdmin(): array
     {
-        $sql = "SELECT p.*, c.name AS category_name, s.name AS semester_name,
+        $sql = "SELECT p.*, c.name AS category_name,
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                        (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count,
                        (SELECT COUNT(*) FROM project_images pi WHERE pi.project_id = p.id) AS image_count
                 FROM projects p
@@ -338,7 +348,7 @@ class Project extends Model
      */
     public function userHasProject(int $userId): bool
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM project_members WHERE user_id = ?');
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM project_members WHERE user_id = ? AND removed_at IS NULL');
         $stmt->execute([$userId]);
         return (int) $stmt->fetchColumn() > 0;
     }
@@ -349,12 +359,13 @@ class Project extends Model
     public function getUserProject(int $userId): ?array
     {
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
-                       s.name AS semester_name, pm.role_in_project
+                       CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
+                       pm.role_in_project
                 FROM project_members pm
                 JOIN projects p ON p.id = pm.project_id
                 LEFT JOIN categories c ON c.id = p.category_id
                 LEFT JOIN semesters s ON s.id = p.semester_id
-                WHERE pm.user_id = ?
+                WHERE pm.user_id = ? AND pm.removed_at IS NULL
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$userId]);
@@ -416,7 +427,9 @@ class Project extends Model
 
     public function isMember(int $projectId, int $userId): bool
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM project_members WHERE project_id = ? AND user_id = ?');
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM project_members WHERE project_id = ? AND user_id = ? AND removed_at IS NULL'
+        );
         $stmt->execute([$projectId, $userId]);
         return (int) $stmt->fetchColumn() > 0;
     }
@@ -445,6 +458,9 @@ class Project extends Model
         if (!$u) {
             return ['success' => false, 'message' => 'Mahasiswa tidak ditemukan.'];
         }
+        if ($this->isMember($projectId, $userId)) {
+            return ['success' => false, 'message' => $u['name'] . ' sudah menjadi anggota kelompok ini.'];
+        }
         if ($this->userHasProject($userId)) {
             return ['success' => false, 'message' => $u['name'] . ' sudah tergabung di proyek lain.'];
         }
@@ -463,7 +479,10 @@ class Project extends Model
      */
     public function removeMember(int $projectId, int $userId): array
     {
-        $stmt = $this->db->prepare('SELECT role_in_project FROM project_members WHERE project_id = ? AND user_id = ?');
+        $stmt = $this->db->prepare(
+            'SELECT role_in_project FROM project_members
+             WHERE project_id = ? AND user_id = ? AND removed_at IS NULL'
+        );
         $stmt->execute([$projectId, $userId]);
         $row = $stmt->fetch();
         if (!$row) {
@@ -534,7 +553,8 @@ class Project extends Model
         foreach ($userIds as $uid) {
             if (!$uid) continue;
             $stmt = $this->db->prepare(
-                'SELECT project_id FROM project_members WHERE user_id = ? AND project_id != ? LIMIT 1'
+                'SELECT project_id FROM project_members
+                 WHERE user_id = ? AND project_id != ? AND removed_at IS NULL LIMIT 1'
             );
             $stmt->execute([$uid, $projectId]);
             if ($stmt->fetch()) {

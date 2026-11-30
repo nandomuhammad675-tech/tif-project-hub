@@ -37,7 +37,7 @@ class ProjectController extends Controller
             return false;
         }
 
-        return $this->projectModel->hasActiveClaim($projectId, (int) Auth::id(), $semesterId);
+        return $this->projectModel->hasActiveClaim($projectId, (int) Auth::groupId(), $semesterId);
     }
 
     private function inputString(string $key): string
@@ -99,8 +99,10 @@ class ProjectController extends Controller
         $total = $this->projectModel->countPublished($filters);
         $totalPages = max(1, (int) ceil($total / $perPage));
 
-        $userProject = $this->projectModel->getUserProject((int) Auth::id());
-        $wishlistIds = (new Wishlist())->getProjectIdsByUser((int) Auth::id());
+        $groupId = (int) Auth::groupId();
+        $userProjects = (new ProjectClaim())->getProjectsByGroup($groupId);
+        $userProject = $userProjects[0] ?? null;
+        $wishlistIds = (new Wishlist())->getProjectIdsByGroup($groupId);
 
         $this->view('projects/index', [
             'title'       => 'Katalog Proyek - TIF Hub',
@@ -134,7 +136,7 @@ class ProjectController extends Controller
         $members = $this->projectModel->getMembers((int) $project['id']);
 
         $wishlistModel = new Wishlist();
-        $isWishlisted = $wishlistModel->isWishlisted((int) Auth::id(), (int) $project['id']);
+        $isWishlisted = $wishlistModel->isWishlisted((int) Auth::groupId(), (int) $project['id']);
 
         // Cek hak edit berdasarkan klaim yang sah
         $canEdit = $this->validateClaimOwnership((int)$project['id']);
@@ -155,8 +157,32 @@ class ProjectController extends Controller
     public function claim(string $id): void
     {
         Auth::requireStudent();
-        Session::flash('info', 'Klaim tiket hanya dapat dilakukan dari tombol KLAIM TIKET SEKARANG di Beranda.');
-        $this->redirect('/');
+
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+            $this->redirect('/projects');
+            return;
+        }
+
+        $projectId = (int) $id;
+        $project = $this->projectModel->find($projectId);
+        $back = $project ? '/projects/' . $project['slug'] : '/projects';
+
+        // Aturan klaim tetap diputuskan server di ProjectClaim::claim().
+        $result = (new ProjectClaim())->claim($projectId, (int) Auth::id(), (int) Auth::groupId());
+
+        if (!empty($result['success'])) {
+            Session::flash('success', $result['message']);
+            if (!empty($result['claim_id'])) {
+                $this->redirect('/claims/' . (int) $result['claim_id']);
+                return;
+            }
+            $this->redirect('/profile');
+            return;
+        }
+
+        Session::flash('error', $result['message'] ?? 'Klaim proyek gagal. Silakan coba lagi.');
+        $this->redirect($back);
     }
 
     public function edit(string $id): void

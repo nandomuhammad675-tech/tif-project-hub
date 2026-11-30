@@ -25,11 +25,11 @@ class ClaimController extends Controller
 
         $war = $this->warModel->current();
         $warActive = $this->warModel->isWarActive($war);
-        $userId = (int) Auth::id();
+        $groupId = (int) Auth::groupId();
 
         $userClaim = null;
         if ($war && !empty($war['active_semester_id'])) {
-            $userClaim = $this->claimModel->findByUserAndSemester($userId, (int) $war['active_semester_id']);
+            $userClaim = $this->claimModel->findByGroupAndSemester($groupId, (int) $war['active_semester_id']);
         }
 
         if ($userClaim) {
@@ -47,7 +47,7 @@ class ClaimController extends Controller
         $projects = $this->claimModel->getAvailableProjects((int) $war['active_semester_id']);
 
         $this->view('claims/select', [
-            'title'    => 'Pilih Proyek - Klaim Tiket',
+            'title'    => 'Pilih Proyek - Klaim Proyek',
             'user'     => Auth::user(),
             'war'      => $war,
             'projects' => $projects,
@@ -71,7 +71,7 @@ class ClaimController extends Controller
             return;
         }
 
-        $result = $this->claimModel->claim($projectId, (int) Auth::id());
+        $result = $this->claimModel->claim($projectId, (int) Auth::id(), (int) Auth::groupId());
 
         if ($result['success']) {
             Session::flash('success', $result['message']);
@@ -91,7 +91,7 @@ class ClaimController extends Controller
     {
         Auth::requireStudent();
 
-        $claim = $this->claimModel->findOwnedByUser((int) $id, (int) Auth::id());
+        $claim = $this->claimModel->findOwnedByGroup((int) $id, (int) Auth::groupId());
         if (!$claim) {
             http_response_code(404);
             echo 'Tiket tidak ditemukan.';

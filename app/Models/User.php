@@ -71,7 +71,10 @@ class User extends Model
         $stmt = $this->db->prepare(
             "SELECT id, nim, name, class FROM users
              WHERE role = 'mahasiswa' AND status = 'active'
-               AND id NOT IN (SELECT user_id FROM project_members)
+               AND NOT EXISTS (
+                   SELECT 1 FROM project_members pm
+                   WHERE pm.user_id = users.id AND pm.removed_at IS NULL
+               )
                AND (name LIKE ? OR nim LIKE ?)
              ORDER BY name ASC
              LIMIT " . (int) $limit
@@ -104,7 +107,7 @@ class User extends Model
             "SELECT COUNT(DISTINCT pm.user_id)
              FROM project_members pm
              JOIN users u ON u.id = pm.user_id
-             WHERE u.role = 'mahasiswa'"
+             WHERE u.role = 'mahasiswa' AND pm.removed_at IS NULL"
         )->fetchColumn();
     }
 
@@ -112,7 +115,7 @@ class User extends Model
     {
         return $this->db->query(
             "SELECT u.id, u.name, u.nim, u.class, u.semester, u.avatar, u.created_at,
-                    (SELECT COUNT(*) FROM project_members pm WHERE pm.user_id = u.id) AS has_project
+                    (SELECT COUNT(*) FROM project_members pm                     WHERE pm.user_id = u.id AND pm.removed_at IS NULL) AS has_project
              FROM users u
              WHERE u.role = 'mahasiswa'
              ORDER BY u.created_at DESC, u.id DESC

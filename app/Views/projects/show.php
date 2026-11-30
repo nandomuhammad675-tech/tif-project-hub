@@ -420,7 +420,7 @@ $imgCount  = count($imageUrls);
                         ?>
                         <span class="member-chip<?= $isLeader ? ' is-leader' : '' ?>">
                             <span class="avatar"><?= e(initials($m['name'])) ?></span>
-                            <?= e($m['name']) ?> · <?= e($m['role_in_project']) ?>
+                            <?= e($m['name']) ?> · <?= e($m['role_in_project']) ?><?= !empty($m['removed_at']) ? ' · Mantan anggota' : '' ?>
                         </span>
                         <?php endforeach; ?>
                     </span>
@@ -438,13 +438,13 @@ $imgCount  = count($imageUrls);
                 <?php elseif ($isTaken): ?>
                     <div class="pd-claim-strip is-taken">
                         <span class="pd-claim-info"><?= icon('lock') ?> Sudah diklaim / dikerjakan</span>
-                        <span class="pd-claim-note">Klaim tiket hanya lewat Beranda</span>
+                        <span class="pd-claim-note">Klaim proyek lewat Beranda atau Wishlist saat periode War dibuka</span>
                     </div>
                 <?php else: ?>
                     <div class="pd-claim-strip is-open">
                         <div>
-                            <div class="pd-claim-info">🎯 Proyek tersedia untuk diklaim</div>
-                            <span class="pd-claim-note">Klaim tiket hanya lewat Beranda saat War dibuka</span>
+                            <div class="pd-claim-info"><?= icon('ticket') ?> Proyek tersedia untuk diklaim</div>
+                            <span class="pd-claim-note">Klaim proyek lewat Beranda atau Wishlist saat periode War dibuka</span>
                         </div>
                         <form method="POST" action="/projects/<?= (int)$project['id'] ?>/claim" data-confirm="Kamu hanya boleh mengerjakan satu proyek." data-confirm-title="Ambil proyek ini?" data-confirm-ok="Ya, ambil" data-confirm-detail="<?= e($project['title']) ?>">
                             <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">
@@ -464,12 +464,12 @@ $imgCount  = count($imageUrls);
                     <?php if ($isWishlisted): ?>
                         <form method="POST" action="/wishlists/<?= (int)$project['id'] ?>/remove" data-confirm="Proyek ini akan dihapus dari daftar wishlist kamu." data-confirm-title="Hapus dari wishlist?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger" data-confirm-detail="<?= e($project['title']) ?>">
                             <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">
-                            <button type="submit" class="btn btn-outline pd-wish-on"><span class="pd-star">★</span> Sudah di Wishlist</button>
+                            <button type="submit" class="btn btn-outline pd-wish-on"><span class="pd-star"><?= icon('bookmark-check') ?></span> Sudah di Wishlist</button>
                         </form>
                     <?php else: ?>
                         <form method="POST" action="/wishlists/<?= (int)$project['id'] ?>/add">
                             <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">
-                            <button type="submit" class="btn btn-outline pd-wish-btn"><span class="pd-star">☆</span> Tambah ke Wishlist</button>
+                            <button type="submit" class="btn btn-outline pd-wish-btn"><span class="pd-star"><?= icon('bookmark') ?></span> Tambah ke Wishlist</button>
                         </form>
                     <?php endif; ?>
                 </div>

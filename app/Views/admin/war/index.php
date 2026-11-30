@@ -5,6 +5,8 @@
  * @var int        $claimedCount
  * @var int        $availableCount
  * @var string     $csrf
+ * @var array      $semesters
+ * @var int        $activeSemesterId
  */
 $statusMap = [
     'active'    => ['Sedang berlangsung', 'is-active'],
@@ -128,7 +130,7 @@ $isOpen    = !empty($war['is_open']);
 <div class="wr-head page-head">
     <div>
         <h1>Project War</h1>
-        <p>Atur kapan mahasiswa boleh mengklaim tiket proyek.</p>
+        <p>Atur semester aktif, jadwal, dan periode klaim proyek.</p>
     </div>
     <span class="wr-pill <?= e($statusCls) ?>"><span class="dot"></span><?= e($statusLabel) ?></span>
 </div>
@@ -155,9 +157,25 @@ $isOpen    = !empty($war['is_open']);
     <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
     <div class="wr-card" data-reveal="up">
-        <!-- 1. Buka / tutup -->
+        <!-- Semester aktif -->
         <section class="wr-step" data-reveal="soft">
             <span class="n">1</span>
+            <div class="body">
+                <h2>Semester aktif</h2>
+                <p class="hint">Semester ini otomatis digunakan untuk semua proyek baru dan validasi klaim Project War.</p>
+                <select name="active_semester_id" class="form-control" required>
+                    <?php foreach ($semesters as $semester): ?>
+                    <option value="<?= (int) $semester['id'] ?>" <?= (int) $semester['id'] === (int) $activeSemesterId ? 'selected' : '' ?>>
+                        <?= e($semester['name']) ?><?= !empty($semester['academic_year']) ? ' - ' . e($semester['academic_year']) : '' ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </section>
+
+        <!-- 1. Buka / tutup -->
+        <section class="wr-step" data-reveal="soft">
+            <span class="n">2</span>
             <div class="body">
                 <h2>Buka war</h2>
                 <p class="hint">Saklar utama. Kalau mati, tombol klaim terkunci walaupun jadwal sudah diisi.</p>
@@ -170,9 +188,9 @@ $isOpen    = !empty($war['is_open']);
             </div>
         </section>
 
-        <!-- 2. Jadwal -->
+        <!-- 3. Jadwal -->
         <section class="wr-step" data-reveal="soft">
-            <span class="n">2</span>
+            <span class="n">3</span>
             <div class="body">
                 <h2>Jadwal war</h2>
                 <p class="hint">Kosongkan salah satunya kalau tidak ingin membatasi waktu mulai atau berakhir.</p>
@@ -372,7 +390,7 @@ $isOpen    = !empty($war['is_open']);
         openLbl.textContent = open ? 'War dibuka' : 'War ditutup';
 
         var label, cls, note;
-        if (!open) { label = 'Ditutup'; cls = ''; note = 'Mahasiswa belum bisa mengklaim tiket. Nyalakan saklar "Buka war" untuk memulai.'; }
+        if (!open) { label = 'Ditutup'; cls = ''; note = 'Kelompok belum bisa mengklaim proyek. Nyalakan saklar "Buka war" untuk memulai.'; }
         else if (s && now < s) { label = 'Terjadwal'; cls = 'is-scheduled'; note = 'War akan dimulai ' + span(s - now) + ' lagi. Tombol klaim aktif otomatis saat waktunya tiba.'; }
         else if (e && now > e) { label = 'Selesai'; cls = ''; note = 'Waktu berakhir sudah lewat, jadi klaim ditutup. Ubah jadwal untuk membuka kembali.'; }
         else { label = 'Sedang berlangsung'; cls = 'is-active'; note = e ? 'Mahasiswa bisa klaim sekarang. War berakhir ' + span(e - now) + ' lagi.' : 'Mahasiswa bisa klaim sekarang. Tidak ada batas waktu berakhir.'; }

@@ -321,27 +321,9 @@ $teamCnt     = count($teams ?? []);
     .team-del button { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--muted); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
     .team-del button:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.08); }
     .team-del button .ico { width: 17px; height: 17px; }
-    .team-add { padding: 1rem 1.25rem 1.15rem; border-top: 1px dashed var(--border); background: #fbfdfe; }
-    .team-add > label { display: block; font-size: .84rem; font-weight: 800; margin-bottom: .5rem; }
-    .team-search { position: relative; }
-    .team-search svg { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
-    .team-search input { width: 100%; padding: .72rem 1rem .72rem 2.7rem; border: 1.5px solid var(--border); border-radius: 13px; font: inherit; font-size: .9rem; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
-    .team-search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
-    .team-results { margin-top: .6rem; display: grid; gap: .35rem; }
-    .team-results[hidden] { display: none; }
-    .team-res { display: flex; align-items: center; gap: .75rem; width: 100%; text-align: left; font: inherit; padding: .55rem .65rem; border: 1px solid var(--border); border-radius: 14px; background: #fff; cursor: pointer; animation: tmIn .22s ease both; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
-    .team-res:hover { border-color: var(--primary); background: var(--primary-light); transform: translateX(3px); }
-    .team-res:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-    .team-res .team-av { width: 36px; height: 36px; border-radius: 12px; font-size: .78rem; }
-    .team-res .team-info strong { font-size: .88rem; }
-    .team-res .go { flex: none; display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 800; color: #fff; background: var(--grad); border-radius: 999px; padding: .3rem .8rem; }
-    .team-res .go svg { width: 14px; height: 14px; }
-    .team-msg { padding: .8rem .9rem; font-size: .84rem; color: var(--muted); text-align: center; background: #fff; border: 1px dashed var(--border); border-radius: 14px; }
-    .team-hint { display: block; margin-top: .55rem; font-size: .76rem; color: var(--muted); }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
-    @keyframes tmIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
     /* ---------- Keyframes animasi profil ---------- */
     @media (prefers-reduced-motion: no-preference) {
@@ -370,7 +352,7 @@ $teamCnt     = count($teams ?? []);
         .pf-ticket .t-side { width: 100%; justify-content: space-between; }
     }
     @media (prefers-reduced-motion: reduce) {
-        .crop-dialog, .team-res, .pf-panel.is-switching { animation: none; }
+        .crop-dialog, .pf-panel.is-switching { animation: none; }
         .pf-card, .pf-stat, .pf-ticket, .team-card, .pf-cam, .pf-avatar img, .pf-tab { transition: none; }
     }
 </style>
@@ -488,7 +470,7 @@ $teamCnt     = count($teams ?? []);
                 <div class="empty-state">
                     <div class="icon"><?= icon('ticket') ?></div>
                     <p><strong>Belum ada tiket proyek.</strong></p>
-                    <p class="text-sm">Klaim tiketmu lewat tombol <strong>KLAIM TIKETMU SEKARANG!</strong> di Beranda saat Project War dibuka.</p>
+                    <p class="text-sm">Klaim proyek kelompok lewat tombol <strong>KLAIM PROYEK SEKARANG!</strong> di Beranda saat Project War dibuka.</p>
                     <a href="/#klaim-tiket" class="btn btn-primary btn-sm" style="margin-top:1rem;">Ke Beranda</a>
                 </div>
                 <?php else: ?>
@@ -551,15 +533,16 @@ $teamCnt     = count($teams ?? []);
                         <span class="pf-sec-ico"><?= icon('users') ?></span>
                         <div>
                             <h2>Kelompok Proyek <span class="count"><?= (int) $teamCnt ?></span></h2>
-                            <p>Ketua kelompok dapat menambah atau mengelola anggota tim di sini.</p>
+                            <p>Daftar anggota kelompok bersama dan proyek yang mereka klaim.</p>
                         </div>
                     </div>
+                    <a href="/profile/edit#members" class="btn btn-outline btn-sm"><?= icon('users') ?> Kelola Anggota</a>
                 </div>
                 <?php foreach ($teams as $t):
                     $isLead = ($t['role'] ?? '') === 'Ketua';
                     $pid = (int) $t['id'];
                 ?>
-                <div class="team-card" data-project="<?= $pid ?>" data-token="<?= e($csrf) ?>" data-lead="<?= $isLead ? '1' : '0' ?>">
+                <div class="team-card">
                     <div class="team-head">
                         <div>
                             <span class="team-kicker<?= $isLead ? ' is-lead' : '' ?>"><?= $isLead ? '👑 Kamu adalah Ketua' : '👥 Kamu adalah Anggota' ?></span>
@@ -586,7 +569,7 @@ $teamCnt     = count($teams ?? []);
                                   data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
                                   data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger">
                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                                <input type="hidden" name="user_id" value="<?= (int) $m['id'] ?>">
+                                <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
                                 <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
                             </form>
                             <?php endif; ?>
@@ -594,17 +577,7 @@ $teamCnt     = count($teams ?? []);
                         <?php endforeach; ?>
                     </ul>
 
-                    <?php if ($isLead): ?>
-                    <div class="team-add">
-                        <label for="ts-<?= $pid ?>">Tambah anggota kelompok</label>
-                        <div class="team-search">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-                            <input type="search" id="ts-<?= $pid ?>" placeholder="Ketik nama atau NIM mahasiswa…" autocomplete="off">
-                        </div>
-                        <div class="team-results" hidden aria-live="polite"></div>
-                        <small class="team-hint">Hanya mahasiswa yang belum punya proyek yang muncul di sini.</small>
-                    </div>
-                    <?php else: ?>
+                    <?php if (!$isLead): ?>
                     <div class="team-foot">
                         <span>Anggota kelompok dikelola oleh Ketua.</span>
                         <form method="POST" action="/profile/projects/<?= $pid ?>/leave"
@@ -921,95 +894,5 @@ $teamCnt     = count($teams ?? []);
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
         });
     }
-})();
-</script>
-
-<script>
-(function () {
-    var cards = document.querySelectorAll('.team-card[data-lead="1"]');
-    if (!cards.length) return;
-
-    function el(tag, cls, text) {
-        var n = document.createElement(tag);
-        if (cls) n.className = cls;
-        if (text != null) n.textContent = text;
-        return n;
-    }
-    function initials(name) {
-        return String(name).trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
-    }
-
-    cards.forEach(function (card) {
-        var input = card.querySelector('.team-search input');
-        var box = card.querySelector('.team-results');
-        var projectId = card.getAttribute('data-project');
-        var token = card.getAttribute('data-token');
-        var timer = null, ctrl = null;
-
-        function show(node) { box.textContent = ''; box.appendChild(node); box.hidden = false; }
-        function message(text) { show(el('div', 'team-msg', text)); }
-
-        function submitAdd(userId) {
-            var f = document.createElement('form');
-            f.method = 'POST';
-            f.action = '/profile/projects/' + projectId + '/members/add';
-            [['_token', token], ['user_id', userId]].forEach(function (p) {
-                var i = document.createElement('input');
-                i.type = 'hidden'; i.name = p[0]; i.value = p[1];
-                f.appendChild(i);
-            });
-            document.body.appendChild(f);
-            f.submit();
-        }
-
-        function render(rows) {
-            if (!rows.length) { message('Tidak ada mahasiswa tersedia dengan kata kunci itu.'); return; }
-            box.textContent = '';
-            rows.forEach(function (r) {
-                var b = el('button', 'team-res');
-                b.type = 'button';
-                b.appendChild(el('span', 'team-av', initials(r.name)));
-                var info = el('span', 'team-info');
-                info.appendChild(el('strong', '', r.name));
-                info.appendChild(el('small', '', [r.nim, r.class].filter(Boolean).join(' · ')));
-                b.appendChild(info);
-                var go = el('span', 'go');
-                go.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-                go.appendChild(document.createTextNode('Tambah'));
-                b.appendChild(go);
-                b.addEventListener('click', function () { b.disabled = true; submitAdd(r.id); });
-                box.appendChild(b);
-            });
-            box.hidden = false;
-        }
-
-        function search() {
-            var q = input.value.trim();
-            if (q.length < 2) { box.hidden = true; box.textContent = ''; return; }
-            if (ctrl) ctrl.abort();
-            ctrl = ('AbortController' in window) ? new AbortController() : null;
-            message('Mencari…');
-            fetch('/profile/students/search?q=' + encodeURIComponent(q), {
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' },
-                signal: ctrl ? ctrl.signal : undefined
-            }).then(function (r) {
-                if (!r.ok) throw new Error('http');
-                return r.json();
-            }).then(function (d) {
-                if (input.value.trim() !== q) return;
-                render(d.results || []);
-            }).catch(function (e) {
-                if (e && e.name === 'AbortError') return;
-                message('Gagal memuat daftar mahasiswa. Coba lagi.');
-            });
-        }
-
-        input.addEventListener('input', function () {
-            clearTimeout(timer);
-            timer = setTimeout(search, 250);
-        });
-        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-    });
 })();
 </script>

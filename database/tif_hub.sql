@@ -91,6 +91,7 @@ CREATE TABLE `projects` (
   `thumbnail` varchar(255) DEFAULT NULL,
   `category_id` int(10) UNSIGNED DEFAULT NULL,
   `semester_id` int(10) UNSIGNED DEFAULT NULL,
+  `is_all_semesters` tinyint(1) NOT NULL DEFAULT 0,
   `course_name` varchar(150) DEFAULT NULL,
   `academic_year` varchar(20) DEFAULT NULL,
   `technologies` varchar(500) DEFAULT NULL,

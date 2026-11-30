@@ -1,6 +1,6 @@
 <?php
 /**
- * Halaman pilih proyek untuk klaim tiket.
+ * Halaman pilih proyek untuk klaim proyek.
  * @var array $war
  * @var array $projects
  * @var string $csrf
