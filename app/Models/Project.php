@@ -232,6 +232,7 @@ class Project extends Model
         $sql = "SELECT s.id, s.name, s.code, COUNT(p.id) AS total
                 FROM semesters s
                 LEFT JOIN projects p ON p.semester_id = s.id AND p.is_published = 1
+                WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
                 GROUP BY s.id
                 ORDER BY s.id ASC";
         return $this->db->query($sql)->fetchAll();
@@ -277,6 +278,7 @@ class Project extends Model
             "SELECT s.id, s.name, COUNT(p.id) AS total
              FROM semesters s
              LEFT JOIN projects p ON p.semester_id = s.id
+             WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
              GROUP BY s.id, s.name
              ORDER BY s.id ASC"
         )->fetchAll();

@@ -50,8 +50,11 @@ $router->post('/profile/projects/{id}/leave', 'ProfileController@leaveProject', 
 // Admin
 $router->get('/admin', 'AdminController@dashboard', ['admin']);
 $router->get('/admin/profile', 'AdminController@profile', ['admin']);
+$router->get('/admin/profile/password', 'AdminController@profilePasswordPage', ['admin']);
+$router->get('/admin/profile/avatar', 'AdminController@profileAvatarPage', ['admin']);
 $router->get('/admin/profile/edit', 'AdminController@profileEdit', ['admin']);
 $router->post('/admin/profile/update', 'AdminController@profileUpdate', ['admin']);
+$router->post('/admin/profile/password', 'AdminController@profilePasswordUpdate', ['admin']);
 $router->post('/admin/profile/avatar', 'AdminController@profileAvatarUpdate', ['admin']);
 $router->post('/admin/profile/avatar/remove', 'AdminController@profileAvatarRemove', ['admin']);
 

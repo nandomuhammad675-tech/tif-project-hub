@@ -100,6 +100,7 @@ class ProjectController extends Controller
         $totalPages = max(1, (int) ceil($total / $perPage));
 
         $userProject = $this->projectModel->getUserProject((int) Auth::id());
+        $wishlistIds = (new Wishlist())->getProjectIdsByUser((int) Auth::id());
 
         $this->view('projects/index', [
             'title'       => 'Katalog Proyek - TIF Hub',
@@ -113,6 +114,8 @@ class ProjectController extends Controller
             'totalPages'  => $totalPages,
             'total'       => $total,
             'userProject' => $userProject,
+            'wishlistIds' => $wishlistIds,
+            'csrf'        => Session::getCsrfToken(),
         ]);
     }
 

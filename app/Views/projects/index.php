@@ -9,6 +9,8 @@
  * @var int        $totalPages
  * @var int        $total
  * @var array|null $userProject
+ * @var array|null $wishlistIds
+ * @var string|null $csrf
  */
 
 // Bangun URL katalog dengan mempertahankan filter lain (dipakai chip & tombol)
@@ -168,6 +170,30 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
     .dd-native { display: none !important; }
     @media (prefers-reduced-motion: reduce) { .dd-menu, .dd-chev { transition: none; } }
 
+    /* ---------- Tombol wishlist di kartu proyek ---------- */
+    .project-card .actions { display: grid; gap: .48rem; }
+    .pc-wish-form { margin: 0; }
+    .pc-wish-btn {
+        gap: .4rem; font-weight: 700; color: var(--primary-dark);
+        background: #f8fbfd; border-color: var(--border);
+        transition: transform .18s ease, background .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease;
+    }
+    .pc-wish-btn:hover {
+        background: #fffbeb; border-color: #fcd34d; color: #b45309;
+        box-shadow: 0 6px 14px rgba(245,158,11,.14);
+    }
+    .pc-wish-btn .pc-star {
+        display: inline-block; font-size: .95rem; line-height: 1;
+        transition: transform .35s cubic-bezier(.34,1.56,.64,1), color .2s ease;
+    }
+    .pc-wish-btn:hover .pc-star { transform: scale(1.3) rotate(72deg); color: #f59e0b; }
+    .pc-wish-btn.is-on {
+        background: #fff5f5; border-color: #fecaca; color: #dc2626;
+    }
+    .pc-wish-btn.is-on .pc-star { color: #f59e0b; }
+    .pc-wish-btn.is-on:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+    @media (prefers-reduced-motion: reduce) { .pc-wish-btn, .pc-wish-btn .pc-star { transition: none; } }
+
     @media (max-width: 768px) {
         .fp-grid { grid-template-columns: 1fr; }
         .chip-row.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .35rem; scrollbar-width: thin; }
@@ -271,8 +297,21 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
     <?php endif; ?>
 </div>
 <?php else: ?>
+<?php
+$wishlistSet = array_flip($wishlistIds ?? []);
+$currentBack = $_SERVER['REQUEST_URI'] ?? '/projects';
+$csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
+?>
 <div class="project-grid">
-    <?php foreach ($projects as $p) { $opts = []; include __DIR__ . '/../partials/project_card.php'; } ?>
+    <?php foreach ($projects as $p) {
+        $opts = [
+            'show_wishlist' => true,
+            'wishlisted'    => isset($wishlistSet[(int) $p['id']]),
+            'csrf'          => $csrfToken,
+            'back'          => $currentBack,
+        ];
+        include __DIR__ . '/../partials/project_card.php';
+    } ?>
 </div>
 
 <?php if ($totalPages > 1): ?>
@@ -398,5 +437,27 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
     document.addEventListener('mousedown', function (e) { if (!e.target.closest('.dd')) closeAll(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
     window.addEventListener('pageshow', function () { closeAll(); });
+})();
+
+/* Pertahankan posisi scroll saat toggle wishlist dari katalog */
+(function () {
+    var KEY = 'tif_catalog_scroll';
+    var here = location.pathname + location.search;
+    try {
+        var raw = sessionStorage.getItem(KEY);
+        if (raw) {
+            sessionStorage.removeItem(KEY);
+            var saved = JSON.parse(raw);
+            if (saved && saved.path === here && typeof saved.y === 'number') {
+                requestAnimationFrame(function () { window.scrollTo(0, saved.y); });
+            }
+        }
+    } catch (e) {}
+    document.addEventListener('submit', function (e) {
+        if (e.defaultPrevented) return;
+        var f = e.target;
+        if (!f || !f.classList || !f.classList.contains('pc-wish-form')) return;
+        try { sessionStorage.setItem(KEY, JSON.stringify({ path: here, y: window.scrollY })); } catch (err) {}
+    });
 })();
 </script>

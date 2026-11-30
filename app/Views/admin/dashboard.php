@@ -154,7 +154,7 @@ $semLabel = function (string $name): string {
     .dsh-go .dsh-bar .fill::after { animation: dshSheen 2.6s ease-in-out 1.4s 1; }
 
     /* kolom semester */
-    .dsh-cols { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .55rem; align-items: end; height: 220px; padding-top: 1.6rem; }
+    .dsh-cols { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; align-items: end; height: 220px; padding-top: 1.6rem; }
     .dsh-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .45rem; position: relative; }
     .dsh-col b { font-size: .8rem; font-weight: 800; color: var(--primary-dark); opacity: 0; transition: opacity .4s ease calc(var(--i) * .08s + .9s); }
     .dsh-go .dsh-col b { opacity: 1; }
@@ -245,7 +245,7 @@ $semLabel = function (string $name): string {
                 <span>
                     <small>Project War</small>
                     <strong><?= e($warLabel) ?></strong>
-                    <em><?= $warSem ? 'Untuk ' . e($warSem) : 'Belum ada semester dipilih' ?><?= $warWin ? ' · ' . e($warWin) : '' ?></em>
+                    <em>Semua semester<?= $warWin ? ' · ' . e($warWin) : '' ?></em>
                 </span>
             </a>
         </div>
@@ -315,7 +315,7 @@ $semLabel = function (string $name): string {
             <div class="dsh-empty">Belum ada data semester.</div>
             <?php else: ?>
             <div class="dsh-cols">
-                <?php foreach (array_slice($bySemester, 0, 8) as $i => $r):
+                <?php foreach (array_slice($bySemester, 0, 5) as $i => $r):
                     $n = (int) $r['total'];
                     $h = $n > 0 ? max(10, round($n / $maxSem * 100)) : 4;
                 ?>

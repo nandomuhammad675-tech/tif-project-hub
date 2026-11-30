@@ -26,9 +26,10 @@ class AdminController extends Controller
         }
 
         $this->view('admin/profile', [
-            'title'  => 'Profil Administrator - TIF Hub',
-            'user'   => Auth::user(),
-            'row'    => $row,
+            'title' => 'Profil Administrator - TIF Hub',
+            'user'  => Auth::user(),
+            'row'   => $row,
+            'csrf'  => Session::getCsrfToken(),
         ]);
     }
 
@@ -43,12 +44,20 @@ class AdminController extends Controller
 
         $old = Session::flash('old');
         $errors = Session::flash('field_errors');
+        $flashTab = Session::flash('tab');
+        $queryTab = (string) $this->query('tab', '');
+        $tab = is_string($flashTab) && $flashTab !== '' ? $flashTab : $queryTab;
+        if (!in_array($tab, ['profile', 'security', 'avatar'], true)) {
+            $tab = 'profile';
+        }
+
         $this->view('admin/profile_edit', [
             'title'  => 'Edit Profil Administrator - TIF Hub',
             'user'   => Auth::user(),
             'row'    => $row,
             'old'    => is_array($old) ? $old : [],
             'errors' => is_array($errors) ? $errors : [],
+            'tab'    => $tab,
             'csrf'   => Session::getCsrfToken(),
         ]);
     }
@@ -57,7 +66,7 @@ class AdminController extends Controller
     {
         Auth::requireAdmin();
         if (!$this->validateCsrf()) {
-            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.', '/admin/profile/edit');
         }
 
         $userId = (int) Auth::id();
@@ -89,6 +98,7 @@ class AdminController extends Controller
             Session::flash('error', 'Periksa kembali isian profil.');
             Session::flash('field_errors', $errors);
             Session::flash('old', ['name' => $name, 'email' => $email]);
+            Session::flash('tab', 'profile');
             $this->redirect('/admin/profile/edit');
         }
 
@@ -102,19 +112,77 @@ class AdminController extends Controller
         $this->redirectWithSuccess('/admin/profile', 'Biodata administrator berhasil diperbarui.');
     }
 
+    public function profilePasswordUpdate(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.', '/admin/profile/password');
+        }
+
+        $userId = (int) Auth::id();
+        $userModel = new User();
+        $row = $userModel->find($userId);
+        if (!$row) {
+            $this->profileError('Akun administrator tidak ditemukan.', '/admin/profile/password');
+        }
+
+        $currentPassword = (string) $this->input('current_password', '');
+        $newPassword = (string) $this->input('new_password', '');
+        $confirmPassword = (string) $this->input('new_password_confirmation', '');
+        $errors = [];
+
+        if ($currentPassword === '') {
+            $errors['current_password'] = 'Kata sandi saat ini wajib diisi.';
+        } elseif (!$userModel->verifyPassword($currentPassword, $row['password'] ?? '')) {
+            $errors['current_password'] = 'Kata sandi saat ini tidak cocok.';
+        }
+
+        if ($newPassword === '') {
+            $errors['new_password'] = 'Kata sandi baru wajib diisi.';
+        } elseif (mb_strlen($newPassword) < 6) {
+            $errors['new_password'] = 'Kata sandi baru minimal 6 karakter.';
+        } elseif (mb_strlen($newPassword) > 255) {
+            $errors['new_password'] = 'Kata sandi baru terlalu panjang.';
+        } elseif ($currentPassword !== '' && hash_equals($currentPassword, $newPassword)) {
+            $errors['new_password'] = 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
+        }
+
+        if ($confirmPassword === '') {
+            $errors['new_password_confirmation'] = 'Konfirmasi kata sandi baru wajib diisi.';
+        } elseif ($newPassword !== $confirmPassword) {
+            $errors['new_password_confirmation'] = 'Konfirmasi kata sandi tidak cocok dengan kata sandi baru.';
+        }
+
+        if ($errors) {
+            Session::flash('error', 'Periksa kembali isian ubah kata sandi.');
+            Session::flash('field_errors', $errors);
+            Session::flash('tab', 'security');
+            $this->redirect('/admin/profile/password');
+        }
+
+        $userModel->update($userId, [
+            'password' => $userModel->hashPassword($newPassword),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        session_regenerate_id(true);
+
+        $this->redirectWithSuccess('/admin/profile', 'Kata sandi administrator berhasil diperbarui.');
+    }
+
     public function profileAvatarUpdate(): void
     {
         Auth::requireAdmin();
+        $returnTo = $this->avatarReturnTarget('/admin/profile/avatar');
         if (empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-            $this->profileError('Ukuran foto melebihi batas server. Gunakan foto yang lebih kecil.');
+            $this->profileError('Ukuran foto melebihi batas server. Gunakan foto yang lebih kecil.', $returnTo);
         }
         if (!$this->validateCsrf()) {
-            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.', $returnTo);
         }
 
         $result = ImageUploader::saveAvatar('avatar');
         if ($result['error'] !== null) {
-            $this->profileError($result['error']);
+            $this->profileError($result['error'], $returnTo);
         }
 
         $userId = (int) Auth::id();
@@ -123,14 +191,15 @@ class AdminController extends Controller
         $userModel->update($userId, ['avatar' => $result['filename'], 'updated_at' => date('Y-m-d H:i:s')]);
         ImageUploader::deleteAvatar($old);
         Session::set('user_avatar', $result['filename']);
-        $this->redirectWithSuccess('/admin/profile/edit', 'Foto profil berhasil diperbarui.');
+        $this->redirectWithSuccess($returnTo, 'Foto profil berhasil diperbarui.');
     }
 
     public function profileAvatarRemove(): void
     {
         Auth::requireAdmin();
+        $returnTo = $this->avatarReturnTarget('/admin/profile/avatar');
         if (!$this->validateCsrf()) {
-            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+            $this->profileError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.', $returnTo);
         }
 
         $userId = (int) Auth::id();
@@ -139,14 +208,62 @@ class AdminController extends Controller
         $userModel->update($userId, ['avatar' => null, 'updated_at' => date('Y-m-d H:i:s')]);
         ImageUploader::deleteAvatar($old);
         Session::set('user_avatar', '');
-        $this->redirectWithSuccess('/admin/profile/edit', 'Foto profil berhasil dihapus.');
+        $this->redirectWithSuccess($returnTo, 'Foto profil berhasil dihapus.');
     }
 
-    private function profileError(string $message): void
+    private function avatarReturnTarget(string $default = '/admin/profile/edit'): string
+    {
+        $target = (string) $this->input('_redirect', $default);
+        return in_array($target, ['/admin/profile', '/admin/profile/edit', '/admin/profile/password', '/admin/profile/avatar'], true)
+            ? $target
+            : $default;
+    }
+
+    private function profileError(string $message, string $redirectTo = '/admin/profile/edit'): void
     {
         Session::flash('error', $message);
-        $this->redirect('/admin/profile/edit');
+        $this->redirect($redirectTo);
     }
+
+    public function profilePasswordPage(): void
+    {
+        Auth::requireAdmin();
+        $row = (new User())->find((int) Auth::id());
+        if (!$row) {
+            Session::flash('error', 'Profil administrator tidak ditemukan.');
+            $this->redirect('/admin/profile');
+        }
+        $errors = Session::flash('field_errors');
+        $this->view('admin/profile_password', [
+            'title'  => 'Ubah Kata Sandi - Admin - TIF Hub',
+            'user'   => Auth::user(),
+            'row'    => $row,
+            'old'    => [],
+            'errors' => is_array($errors) ? $errors : [],
+            'tab'    => 'security',
+            'csrf'   => Session::getCsrfToken(),
+        ]);
+    }
+
+    public function profileAvatarPage(): void
+    {
+        Auth::requireAdmin();
+        $row = (new User())->find((int) Auth::id());
+        if (!$row) {
+            Session::flash('error', 'Profil administrator tidak ditemukan.');
+            $this->redirect('/admin/profile');
+        }
+        $this->view('admin/profile_avatar', [
+            'title'  => 'Foto Profil - Admin - TIF Hub',
+            'user'   => Auth::user(),
+            'row'    => $row,
+            'old'    => [],
+            'errors' => [],
+            'tab'    => 'avatar',
+            'csrf'   => Session::getCsrfToken(),
+        ]);
+    }
+
 
     public function dashboard(): void
     {
@@ -334,13 +451,19 @@ class AdminController extends Controller
             $this->backWithError('Token tidak valid.');
         }
 
+        $semesterId = (int) $this->input('semester_id', 0) ?: null;
+        if ($semesterId !== null && !(new Semester())->isValidId($semesterId)) {
+            Session::flash('error', 'Semester hanya tersedia untuk Semester 1 sampai Semester 5.');
+            $this->redirect('/admin/projects/create');
+        }
+
         $projectModel = new Project();
         $data = [
             'title'         => trim($this->input('title', '')),
             'description'   => trim($this->input('description', '')),
             'short_desc'    => trim($this->input('short_desc', '')),
             'category_id'   => (int) $this->input('category_id', 0) ?: null,
-            'semester_id'   => (int) $this->input('semester_id', 0) ?: null,
+            'semester_id'   => $semesterId,
             'course_name'   => trim($this->input('course_name', '')),
             'technologies'  => trim($this->input('technologies', '')),
             'github_url'    => trim($this->input('github_url', '')),
@@ -416,12 +539,18 @@ class AdminController extends Controller
             $this->redirect('/admin/projects');
         }
 
+        $semesterId = (int) $this->input('semester_id', 0) ?: null;
+        if ($semesterId !== null && !(new Semester())->isValidId($semesterId)) {
+            Session::flash('error', 'Semester hanya tersedia untuk Semester 1 sampai Semester 5.');
+            $this->redirect('/admin/projects/' . (int) $id . '/edit');
+        }
+
         $data = [
             'title'         => trim($this->input('title', '')),
             'description'   => trim($this->input('description', '')),
             'short_desc'    => trim($this->input('short_desc', '')),
             'category_id'   => (int) $this->input('category_id', 0) ?: null,
-            'semester_id'   => (int) $this->input('semester_id', 0) ?: null,
+            'semester_id'   => $semesterId,
             'course_name'   => trim($this->input('course_name', '')),
             'technologies'  => trim($this->input('technologies', '')),
             'github_url'    => trim($this->input('github_url', '')),
@@ -481,16 +610,15 @@ class AdminController extends Controller
         $warModel = new WarSetting();
         $claimModel = new ProjectClaim();
         $war = $warModel->current();
-        $semesterId = $war['active_semester_id'] ?? null;
-        $claimedCount = $semesterId ? $claimModel->countClaimedInSemester((int) $semesterId) : 0;
-        $availableCount = $semesterId ? count($claimModel->getAvailableProjects((int) $semesterId)) : 0;
+        $semesterId = (int) ($war['active_semester_id'] ?? ((new Semester())->allOrdered()[0]['id'] ?? 1));
+        $claimedCount = $semesterId ? $claimModel->countClaimedInSemester($semesterId) : 0;
+        $availableCount = $semesterId ? count($claimModel->getAvailableProjects($semesterId)) : 0;
 
         $this->view('admin/war/index', [
             'title'          => 'Project War - Admin',
             'user'           => Auth::user(),
             'war'            => $war,
             'warStatus'      => $warModel->statusLabel($war),
-            'semesters'      => (new Semester())->allOrdered(),
             'claimedCount'   => $claimedCount,
             'availableCount' => $availableCount,
             'csrf'           => Session::getCsrfToken(),
@@ -510,11 +638,16 @@ class AdminController extends Controller
         $starts = $starts !== '' ? str_replace('T', ' ', $starts) . (strlen($starts) === 16 ? ':00' : '') : null;
         $ends = $ends !== '' ? str_replace('T', ' ', $ends) . (strlen($ends) === 16 ? ':00' : '') : null;
 
+        $warModel = new WarSetting();
+        $current = $warModel->current();
+        $defaultSemesterId = (int) ((new Semester())->allOrdered()[0]['id'] ?? 1);
+        $activeSemesterId = (int) ($current['active_semester_id'] ?? $defaultSemesterId) ?: $defaultSemesterId;
+
         $data = [
             'is_open'            => (int) $this->input('is_open', 0),
             'starts_at'          => $starts,
             'ends_at'            => $ends,
-            'active_semester_id' => (int) $this->input('active_semester_id', 0) ?: null,
+            'active_semester_id' => $activeSemesterId,
         ];
 
         // Validasi jadwal
@@ -526,12 +659,8 @@ class AdminController extends Controller
             $this->backWithError('Waktu berakhir harus setelah waktu mulai.');
             return;
         }
-        if ($data['is_open'] && !$data['active_semester_id']) {
-            $this->backWithError('Pilih semester aktif sebelum membuka war.');
-            return;
-        }
 
-        (new WarSetting())->updateSettings($data, (int) Auth::id());
+        $warModel->updateSettings($data, (int) Auth::id());
         Session::flash('success', 'Pengaturan Project War disimpan.');
         $this->redirect('/admin/war');
     }

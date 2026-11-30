@@ -32,8 +32,6 @@ class HomeController extends Controller
         $this->view('student/home', [
             'title'           => 'TIF Hub - Beranda',
             'user'            => Auth::user(),
-            'latestProjects'  => $projectModel->getLatest(6),
-            'popularProjects' => $projectModel->getPopular(6),
             'categories'      => $projectModel->getByCategory(),
             'semesters'       => $projectModel->getBySemester(),
             'war'             => $war,

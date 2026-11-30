@@ -185,7 +185,7 @@
                     <div class="form-group">
                         <label for="semester">Semester</label>
                         <select id="semester" name="semester">
-                            <?php for ($i = 1; $i <= 8; $i++): ?>
+                            <?php for ($i = 1; $i <= 5; $i++): ?>
                             <option value="<?= $i ?>" <?= ($old['semester'] ?? 1) == $i ? 'selected' : '' ?>><?= $i ?></option>
                             <?php endfor; ?>
                         </select>

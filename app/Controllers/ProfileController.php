@@ -21,7 +21,7 @@ class ProfileController extends Controller
 
         $db = Database::getInstance();
         $stmt = $db->prepare(
-            "SELECT p.id, p.title, p.slug, p.short_desc, p.technologies, c.name AS category_name, c.icon AS category_icon,
+            "SELECT p.id, p.title, p.slug, p.short_desc, p.thumbnail, p.technologies, c.name AS category_name, c.icon AS category_icon,
                     s.name AS semester_name, pm.role_in_project
              FROM project_members pm
              JOIN projects p ON p.id = pm.project_id AND p.is_published = 1
@@ -209,8 +209,8 @@ class ProfileController extends Controller
             $errors['class'] = 'Kelas hanya boleh huruf, angka, spasi, atau tanda minus (maks. 20 karakter).';
         }
 
-        if ($semester < 1 || $semester > 14) {
-            $errors['semester'] = 'Semester harus antara 1 sampai 14.';
+        if ($semester < 1 || $semester > 5) {
+            $errors['semester'] = 'Semester harus antara 1 sampai 5.';
         }
 
         if ($errors) {

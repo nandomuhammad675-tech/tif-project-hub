@@ -3,6 +3,7 @@
  * @var array      $user
  * @var array      $myProjects
  * @var array      $claims
+ * @var array      $teams
  * @var array|null $activeClaim
  * @var array|null $war
  */
@@ -13,96 +14,253 @@ $avatarUrl   = ImageUploader::avatarUrl($user['avatar'] ?? null);
 $maxBytes    = ImageUploader::avatarMaxBytes();
 $maxMb       = round($maxBytes / 1048576, 1);
 $csrf        = Session::getCsrfToken();
-$projectCnt  = count($myProjects);
-$ticketCnt   = count($claims);
+$projectCnt  = count($myProjects ?? []);
+$ticketCnt   = count($claims ?? []);
+$teamCnt     = count($teams ?? []);
 ?>
 <style>
-    .pf-head { margin-bottom: 1.6rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-    .pf-head h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -.5px; }
-    .pf-head p { color: var(--muted); margin-top: .2rem; }
+    /* =====================================================================
+       Halaman Profil Mahasiswa (scoped ke .pf-shell)
+       ===================================================================== */
+    .pf-shell { position: relative; isolation: isolate; }
+    .pf-bg { position: absolute; inset: -30px -24px auto -24px; height: 540px; overflow: hidden; pointer-events: none; z-index: -1; }
+    .pf-bg i { position: absolute; border-radius: 50%; filter: blur(64px); opacity: .5; }
+    .pf-bg i:nth-child(1) { width: 340px; height: 340px; left: -60px; top: 20px; background: radial-gradient(circle, rgba(41,156,184,.5), transparent 70%); }
+    .pf-bg i:nth-child(2) { width: 400px; height: 400px; right: -80px; top: -40px; background: radial-gradient(circle, rgba(3,121,146,.38), transparent 70%); }
+    .pf-bg i:nth-child(3) { width: 250px; height: 250px; left: 46%; top: 260px; background: radial-gradient(circle, rgba(94,200,220,.42), transparent 70%); }
 
-    .pf-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-    .pf-side { position: sticky; top: 92px; }
+    /* ---------- Header halaman ---------- */
+    .pf-head {
+        margin-bottom: 1.5rem;
+        display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    }
+    .pf-head h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -.5px; line-height: 1.2; }
+    .pf-head p { color: var(--muted); margin-top: .25rem; font-size: .92rem; }
+    .pf-head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .pf-live-pill {
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .42rem .85rem; border-radius: 999px;
+        background: rgba(255,255,255,.9); border: 1px solid var(--border);
+        box-shadow: var(--shadow-sm); font-size: .78rem; font-weight: 700; color: #047857;
+    }
+    .pf-live-pill i {
+        width: 8px; height: 8px; border-radius: 50%; background: #10b981;
+        box-shadow: 0 0 0 0 rgba(16,185,129,.6);
+    }
 
-    /* ---------- Kartu profil ---------- */
-    .pf-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; }
-    .pf-cover { height: 112px; background: var(--grad); position: relative; overflow: hidden; }
-    .pf-cover::before, .pf-cover::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
-    .pf-cover::before { width: 150px; height: 150px; right: -40px; top: -60px; }
-    .pf-cover::after { width: 80px; height: 80px; left: 30px; bottom: -40px; }
-    .pf-body { padding: 0 1.5rem 1.5rem; text-align: center; }
+    /* ---------- Layout 2 kolom ---------- */
+    .pf-layout { display: grid; grid-template-columns: 356px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+    .pf-side { position: sticky; top: 90px; }
 
-    .pf-avatar-wrap { position: relative; width: 112px; height: 112px; margin: -56px auto 0; }
+    /* ---------- Kartu Profil Kiri ---------- */
+    .pf-card {
+        position: relative; background: var(--card);
+        border: 1.5px solid var(--border); border-radius: 24px;
+        box-shadow: var(--shadow); overflow: hidden;
+        --mx: 50%; --my: 50%;
+        background-image: radial-gradient(320px circle at var(--mx) var(--my), rgba(41,156,184,.08), transparent 65%);
+        transition: box-shadow .3s ease, border-color .3s ease;
+    }
+    .pf-card:hover { box-shadow: 0 18px 42px rgba(3,121,146,.14); border-color: rgba(3,121,146,.28); }
+    .pf-cover {
+        height: 118px; position: relative; overflow: hidden;
+        background: linear-gradient(135deg, #024c5d 0%, #037992 52%, #1fa0bd 100%);
+        background-size: 200% 200%;
+    }
+    .pf-cover::before, .pf-cover::after {
+        content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.14); pointer-events: none;
+    }
+    .pf-cover::before { width: 160px; height: 160px; right: -45px; top: -65px; }
+    .pf-cover::after { width: 92px; height: 92px; left: 22px; bottom: -46px; }
+    .pf-cover-shine {
+        position: absolute; top: 0; bottom: 0; left: -60%; width: 42%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent);
+        transform: skewX(-20deg); pointer-events: none;
+    }
+    .pf-body { padding: 0 1.4rem 1.45rem; text-align: center; }
+
+    .pf-avatar-wrap { position: relative; width: 116px; height: 116px; margin: -58px auto 0; z-index: 2; }
+    .pf-avatar-ring {
+        position: absolute; inset: -4px; border-radius: 50%;
+        background: conic-gradient(from 0deg, #5ec8dc, #037992, #299cb8, #5ec8dc);
+        opacity: .65; filter: blur(.5px); transition: opacity .3s ease, transform .5s ease;
+    }
+    .pf-avatar-wrap:hover .pf-avatar-ring { opacity: 1; }
     .pf-avatar {
-        width: 112px; height: 112px; border-radius: 50%; overflow: hidden;
+        position: relative; width: 116px; height: 116px; border-radius: 50%; overflow: hidden;
         border: 5px solid #fff; background: var(--grad); color: #fff;
         display: grid; place-items: center; font-size: 2.2rem; font-weight: 800;
-        box-shadow: 0 8px 24px rgba(2,37,51,.18);
+        box-shadow: 0 10px 28px rgba(2,37,51,.22);
     }
-    .pf-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pf-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease; }
+    .pf-avatar-wrap:hover .pf-avatar img { transform: scale(1.06); }
     .pf-cam {
-        position: absolute; right: 2px; bottom: 4px; width: 36px; height: 36px; border-radius: 50%;
+        position: absolute; right: 2px; bottom: 4px; z-index: 3; width: 38px; height: 38px; border-radius: 50%;
         display: grid; place-items: center; cursor: pointer;
         background: var(--primary); color: #fff; border: 3px solid #fff;
-        box-shadow: 0 4px 12px rgba(3,121,146,.35); transition: transform .15s ease, background .15s ease;
+        box-shadow: 0 6px 16px rgba(3,121,146,.38);
+        transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .2s ease;
     }
-    .pf-cam:hover, .pf-cam:focus-visible { transform: scale(1.1); background: var(--primary-dark); outline: none; }
+    .pf-cam:hover, .pf-cam:focus-visible { transform: scale(1.15) rotate(-8deg); background: var(--primary-dark); outline: none; }
     .pf-cam svg { width: 17px; height: 17px; }
 
-    .pf-actions { display: flex; justify-content: center; gap: .5rem; margin-top: .9rem; }
     .pf-actions[hidden], .pf-error[hidden] { display: none; }
     .pf-error { margin: .75rem 0 0; font-size: .82rem; font-weight: 600; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: .5rem .75rem; }
-    .pf-name { font-size: 1.3rem; font-weight: 800; margin-top: .9rem; letter-spacing: -.3px; }
-    .pf-email { color: var(--muted); font-size: .88rem; margin: .15rem 0 .7rem; word-break: break-all; }
-    .pf-hint { font-size: .75rem; color: var(--muted); margin-top: .7rem; }
-    .pf-remove { background: none; border: 0; cursor: pointer; font: inherit; font-size: .78rem; font-weight: 700; color: #b91c1c; padding: .25rem .5rem; margin-top: .75rem; }
-    .pf-remove:hover { text-decoration: underline; }
-
-    .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 1.2rem 0; }
-    .pf-stat { background: linear-gradient(180deg, #f4fafc, #e9f4f8); border: 1px solid #dcecf2; border-radius: 14px; padding: .8rem .4rem; transition: transform .18s ease, box-shadow .18s ease; }
-    .pf-stat:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(3,121,146,.14); }
-    .pf-stat b { display: block; font-size: 1.35rem; font-weight: 800; color: var(--primary-dark); line-height: 1.1; }
-    .pf-stat span { font-size: .72rem; font-weight: 600; color: var(--muted); }
-
-    .pf-info { margin: 0; text-align: left; border-top: 1px dashed var(--border); padding-top: .4rem; }
-    .pf-info div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid #eef4f7; font-size: .88rem; }
-    .pf-info dt { display: flex; align-items: center; gap: .55rem; }
-    .pf-info dt .ico { width: 16px; height: 16px; color: var(--primary); opacity: .85; }
-    .pf-status { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: #047857; background: #d1fae5; border-radius: 999px; padding: .15rem .65rem; }
-    .pf-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.25); }
-    .pf-edit-btn { margin-top: 1.1rem; }
-    .pf-edit-btn .ico { width: 16px; height: 16px; }
-    .pf-info div:last-child { border-bottom: 0; }
-    .pf-info dt { color: var(--muted); font-weight: 600; }
-    .pf-info dd { margin: 0; font-weight: 700; text-align: right; }
-
-    /* ---------- Konten kanan ---------- */
-    .pf-section { margin-bottom: 2rem; }
-    .pf-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-    .pf-section-head h2 { font-size: 1.2rem; font-weight: 800; letter-spacing: -.3px; display: flex; align-items: center; gap: .6rem; }
-    .pf-section-head h2 .count { font-size: .75rem; font-weight: 800; background: var(--primary-light); color: var(--primary-dark); border-radius: 999px; padding: .15rem .6rem; }
-
-    .pf-ticket {
-        display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-        background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-        box-shadow: var(--shadow-sm); padding: 1rem 1.15rem; margin-bottom: .8rem;
-        position: relative; transition: transform .15s ease, box-shadow .15s ease;
+    .pf-name { font-size: 1.26rem; font-weight: 800; margin-top: .85rem; letter-spacing: -.3px; line-height: 1.25; }
+    .pf-email { color: var(--muted); font-size: .84rem; margin: .2rem 0 .65rem; overflow-wrap: anywhere; }
+    .pf-prodi-badge {
+        display: inline-flex; align-items: center; gap: .38rem;
+        padding: .28rem .78rem; border-radius: 999px;
+        font-size: .74rem; font-weight: 700;
+        background: var(--primary-light); color: var(--primary-dark);
     }
-    .pf-ticket::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--primary); }
-    .pf-ticket:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-    .pf-ticket .t-ico { width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--primary-light); color: var(--primary); }
+    .pf-prodi-badge .ico { width: 13px; height: 13px; color: var(--primary); }
+
+    /* Statistik mini interaktif */
+    .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .55rem; margin: 1.15rem 0; }
+    .pf-stat {
+        position: relative; overflow: hidden; cursor: pointer; border: 1px solid #d9eaf0;
+        background: linear-gradient(180deg, #f7fbfd, #ebf5f9);
+        border-radius: 16px; padding: .82rem .4rem; font: inherit;
+        transition: transform .24s cubic-bezier(.34,1.56,.64,1), box-shadow .24s ease, border-color .24s ease;
+    }
+    .pf-stat::before {
+        content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+        background: var(--grad); transform: scaleX(0); transition: transform .25s ease;
+    }
+    .pf-stat:hover { transform: translateY(-4px); border-color: rgba(3,121,146,.35); box-shadow: 0 10px 22px rgba(3,121,146,.14); }
+    .pf-stat:hover::before { transform: scaleX(1); }
+    .pf-stat b { display: block; font-size: 1.4rem; font-weight: 800; color: var(--primary-dark); line-height: 1.1; }
+    .pf-stat span { display: block; font-size: .72rem; font-weight: 700; color: var(--muted); margin-top: .18rem; }
+
+    /* Biodata ringkas */
+    .pf-info { margin: 0; text-align: left; border-top: 1px dashed var(--border); padding-top: .45rem; }
+    .pf-info div {
+        display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+        padding: .58rem .45rem; border-radius: 11px; border-bottom: 1px solid #eef4f7;
+        font-size: .84rem; transition: background .18s ease, transform .18s ease;
+    }
+    .pf-info div:hover { background: #f5fafc; transform: translateX(2px); }
+    .pf-info div:last-child { border-bottom: 0; }
+    .pf-info dt { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-weight: 600; flex: none; }
+    .pf-info dt .ico { width: 15px; height: 15px; color: var(--primary); opacity: .9; }
+    .pf-info dd { margin: 0; font-weight: 700; text-align: right; color: var(--text); min-width: 0; overflow-wrap: break-word; }
+    .pf-info dd.is-email { font-size: .8rem; font-weight: 600; word-break: normal; overflow-wrap: anywhere; }
+    .pf-status { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 700; color: #047857; background: #d1fae5; border-radius: 999px; padding: .16rem .65rem; }
+    .pf-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.22); }
+    .pf-edit-btn { margin-top: 1.1rem; border-radius: 13px; padding: .72rem 1rem; }
+    .pf-edit-btn .ico { width: 16px; height: 16px; }
+
+    /* ---------- Konten kanan: Tab navigasi & Panel ---------- */
+    .pf-main { min-width: 0; display: grid; gap: 1.25rem; }
+    .pf-tabs {
+        scroll-margin-top: 90px;
+        display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
+        background: rgba(255,255,255,.88); backdrop-filter: blur(8px);
+        border: 1.5px solid var(--border); border-radius: 18px;
+        padding: .45rem; box-shadow: var(--shadow-sm);
+    }
+    .pf-tab {
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .52rem .95rem; border-radius: 12px; border: 0; cursor: pointer;
+        background: transparent; color: var(--muted); font: inherit; font-size: .84rem; font-weight: 700;
+        transition: background .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+    .pf-tab:hover { color: var(--primary-dark); background: var(--primary-light); }
+    .pf-tab.is-active {
+        background: var(--grad); color: #fff;
+        box-shadow: 0 6px 16px rgba(3,121,146,.28);
+    }
+    .pf-tab .ico { width: 15px; height: 15px; }
+    .pf-tab .t-cnt {
+        font-size: .72rem; font-weight: 800; padding: .08rem .48rem; border-radius: 999px;
+        background: #e6f2f6; color: var(--primary-dark);
+    }
+    .pf-tab.is-active .t-cnt { background: rgba(255,255,255,.24); color: #fff; }
+
+    /* Panel wrapper tiap section agar tertata rapi */
+    .pf-panel {
+        scroll-margin-top: 90px;
+        background: var(--card); border: 1.5px solid var(--border); border-radius: 22px;
+        padding: 1.35rem 1.45rem; box-shadow: var(--shadow-sm);
+        transition: box-shadow .25s ease, border-color .25s ease;
+    }
+    .pf-panel:hover { box-shadow: var(--shadow); border-color: rgba(3,121,146,.24); }
+    .pf-panel[hidden] { display: none; }
+    .pf-panel.is-switching { animation: pfTabIn .38s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes pfTabIn { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+
+    .pf-section-head {
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+        gap: .65rem 1rem; margin-bottom: 1.1rem; padding-bottom: .85rem; border-bottom: 1px dashed var(--border);
+    }
+    .pf-sec-left { display: flex; align-items: center; gap: .75rem; }
+    .pf-sec-ico {
+        width: 38px; height: 38px; border-radius: 12px; flex: none;
+        display: grid; place-items: center; background: var(--primary-light); color: var(--primary);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+    }
+    .pf-panel:hover .pf-sec-ico { transform: rotate(-6deg) scale(1.06); }
+    .pf-sec-ico .ico { width: 19px; height: 19px; }
+    .pf-section-head h2 { font-size: 1.12rem; font-weight: 800; letter-spacing: -.25px; display: flex; align-items: center; gap: .5rem; margin: 0; }
+    .pf-section-head p { font-size: .8rem; color: var(--muted); margin: .1rem 0 0; }
+    .pf-section-head .count {
+        font-size: .74rem; font-weight: 800; background: var(--primary-light);
+        color: var(--primary-dark); border-radius: 999px; padding: .14rem .58rem;
+    }
+
+    /* ---------- Kartu Tiket Digital ---------- */
+    .pf-ticket {
+        position: relative; overflow: hidden;
+        display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+        background: linear-gradient(135deg, #ffffff 0%, #f7fbfd 100%);
+        border: 1.5px solid #d5e8ef; border-radius: 18px;
+        padding: 1.05rem 1.25rem; margin-bottom: .75rem;
+        --mx: 50%; --my: 50%;
+        background-image: radial-gradient(260px circle at var(--mx) var(--my), rgba(41,156,184,.10), transparent 65%);
+        transition: transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s ease, border-color .25s ease;
+    }
+    .pf-ticket:last-child { margin-bottom: 0; }
+    .pf-ticket::before {
+        content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px;
+        border-radius: 0 4px 4px 0; background: var(--grad);
+    }
+    .pf-ticket:hover { transform: translateY(-3px); border-color: rgba(3,121,146,.4); box-shadow: 0 12px 28px rgba(3,121,146,.12); }
+    .pf-ticket .t-ico {
+        width: 48px; height: 48px; border-radius: 15px; flex: none;
+        display: grid; place-items: center; background: var(--grad); color: #fff;
+        box-shadow: 0 8px 18px rgba(3,121,146,.24);
+        transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+    }
+    .pf-ticket:hover .t-ico { transform: rotate(-8deg) scale(1.08); }
     .pf-ticket .t-ico .ico { width: 22px; height: 22px; }
     .pf-ticket .t-main { flex: 1; min-width: 200px; }
-    .pf-ticket .t-code { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: .75rem; font-weight: 700; color: var(--primary-dark); background: #eef6f9; border-radius: 8px; padding: .15rem .55rem; }
-    .pf-ticket h3 { font-size: 1rem; font-weight: 800; margin: .3rem 0 .15rem; }
-    .pf-ticket .t-meta { font-size: .8rem; color: var(--muted); }
+    .pf-code-row { display: inline-flex; align-items: center; gap: .35rem; }
+    .pf-ticket .t-code {
+        display: inline-block; font-family: ui-monospace, Consolas, monospace;
+        font-size: .76rem; font-weight: 800; letter-spacing: .04em;
+        color: var(--primary-dark); background: var(--primary-light);
+        border: 1px solid rgba(3,121,146,.18); border-radius: 8px; padding: .18rem .58rem;
+    }
+    .pf-copy {
+        border: 1px solid var(--border); background: #fff; color: var(--muted);
+        border-radius: 7px; padding: .16rem .45rem; font: inherit; font-size: .7rem; font-weight: 700;
+        cursor: pointer; transition: all .18s ease;
+    }
+    .pf-copy:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .pf-copy.is-copied { border-color: #10b981; background: #d1fae5; color: #065f46; }
+    .pf-ticket h3 { font-size: 1.04rem; font-weight: 800; margin: .35rem 0 .15rem; }
+    .pf-ticket .t-meta { font-size: .8rem; color: var(--muted); font-weight: 500; }
     .pf-ticket .t-side { display: flex; align-items: center; gap: .6rem; }
 
+    /* Empty state lebih ringkas di dalam panel */
+    .pf-panel .empty-state { padding: 2.2rem 1.25rem; border-radius: 16px; }
+    .pf-panel .project-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.15rem; }
 
     /* ---------- Pengatur foto (crop) ---------- */
     .crop-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: rgba(2,37,51,.62); backdrop-filter: blur(3px); }
     .crop-modal[hidden] { display: none; }
-    .crop-dialog { width: 100%; max-width: 380px; background: #fff; border-radius: 22px; padding: 1.4rem; text-align: center; box-shadow: 0 30px 80px rgba(2,37,51,.4); }
+    .crop-dialog { width: 100%; max-width: 380px; background: #fff; border-radius: 22px; padding: 1.4rem; text-align: center; box-shadow: 0 30px 80px rgba(2,37,51,.4); animation: cfPop .22s ease; }
     .crop-dialog h3 { font-size: 1.15rem; font-weight: 800; }
     .crop-sub { font-size: .83rem; color: var(--muted); margin-top: .25rem; }
     .crop-stage { position: relative; width: min(300px, 100%); aspect-ratio: 1; margin: 1.1rem auto; overflow: hidden; border-radius: 16px; background: #0b1f2a; touch-action: none; cursor: grab; user-select: none; }
@@ -117,11 +275,7 @@ $ticketCnt   = count($claims);
     .crop-btns { display: flex; gap: .5rem; justify-content: center; margin-top: 1.2rem; }
     .crop-tip { font-size: .75rem; color: var(--muted); margin-top: .7rem; }
 
-
-    /* ---------- Pop up konfirmasi ---------- */
-    .crop-dialog { animation: cfPop .22s ease; }
     @keyframes cfPop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .crop-dialog { animation: none; } }
     .cf-dialog { max-width: 360px; padding: 1.8rem 1.5rem 1.4rem; }
     .cf-preview { position: relative; width: 148px; height: 148px; margin: 0 auto 1.1rem; border-radius: 50%; padding: 5px; background: var(--grad); box-shadow: 0 12px 30px rgba(3,121,146,.3); }
     .cf-preview > div, .cf-preview img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: grid; place-items: center; border: 4px solid #fff; background: var(--grad); color: #fff; font-size: 2.2rem; font-weight: 800; }
@@ -132,45 +286,46 @@ $ticketCnt   = count($claims);
     .cf-btns .row { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
     .cf-btns .btn { width: 100%; justify-content: center; }
     .cf-btns .btn[disabled] { opacity: .7; cursor: wait; }
-    .cf-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
-    .cf-danger:hover { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 
-    @media (max-width: 960px) {
-        .pf-layout { grid-template-columns: 1fr; }
-        .pf-side { position: static; }
-    }
-    @media (max-width: 520px) {
-        .pf-ticket .t-side { width: 100%; justify-content: space-between; }
-    }
     /* ---------- Kelompok proyek ---------- */
-    .team-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 1rem; transition: box-shadow .25s ease, transform .25s ease; }
-    .team-card:hover { box-shadow: var(--shadow); }
-    .team-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.3rem; background: var(--grad-soft); border-bottom: 1px solid var(--border); }
-    .team-kicker { font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
+    .team-card {
+        background: #fbfdfe; border: 1.5px solid var(--border); border-radius: 18px;
+        box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 1rem;
+        transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease;
+    }
+    .team-card:last-child { margin-bottom: 0; }
+    .team-card:hover { box-shadow: 0 12px 28px rgba(3,121,146,.10); border-color: rgba(3,121,146,.3); transform: translateY(-2px); }
+    .team-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.05rem 1.25rem; background: var(--grad-soft); border-bottom: 1px solid var(--border); }
+    .team-kicker { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--primary); }
     .team-kicker.is-lead { color: #b45309; }
-    .team-head h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.2px; margin-top: .15rem; }
-    .team-count { flex: none; font-size: .75rem; font-weight: 800; color: var(--primary-dark); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: .25rem .8rem; }
-    .team-list { list-style: none; margin: 0; padding: .5rem .8rem; }
-    .team-row { display: flex; align-items: center; gap: .8rem; padding: .65rem .5rem; border-radius: 14px; transition: background .15s ease; }
+    .team-head h3 { font-size: 1.04rem; font-weight: 800; letter-spacing: -.2px; margin-top: .18rem; }
+    .team-count { flex: none; font-size: .75rem; font-weight: 800; color: var(--primary-dark); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: .26rem .8rem; }
+    .team-list { list-style: none; margin: 0; padding: .45rem .8rem; background: #fff; }
+    .team-row { display: flex; align-items: center; gap: .8rem; padding: .62rem .55rem; border-radius: 13px; transition: background .18s ease, transform .18s ease; }
     .team-row + .team-row { border-top: 1px solid #eef4f7; }
-    .team-row:hover { background: #f6fbfc; }
-    .team-av { width: 42px; height: 42px; border-radius: 14px; flex: none; display: grid; place-items: center; font-size: .85rem; font-weight: 800; color: var(--primary-dark); background: var(--primary-light); }
-    .team-av.is-lead { background: var(--grad); color: #fff; box-shadow: 0 6px 14px rgba(3,121,146,.25); }
+    .team-row:hover { background: #f4fafc; transform: translateX(3px); }
+    .team-av {
+        width: 40px; height: 40px; border-radius: 13px; flex: none; display: grid; place-items: center;
+        font-size: .82rem; font-weight: 800; color: var(--primary-dark); background: var(--primary-light);
+        transition: transform .25s cubic-bezier(.34,1.56,.64,1);
+    }
+    .team-row:hover .team-av { transform: scale(1.08) rotate(-4deg); }
+    .team-av.is-lead { background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; box-shadow: 0 6px 14px rgba(245,158,11,.25); }
     .team-info { flex: 1; min-width: 0; }
     .team-info strong { display: block; font-size: .92rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .team-info strong em { font-style: normal; font-weight: 600; color: var(--muted); font-size: .8rem; }
+    .team-info strong em { font-style: normal; font-weight: 700; color: var(--primary); font-size: .78rem; }
     .team-info small { display: block; font-size: .78rem; color: var(--muted); }
-    .team-role { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: .2rem .65rem; color: var(--primary-dark); background: var(--primary-light); }
+    .team-role { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: .22rem .68rem; color: var(--primary-dark); background: var(--primary-light); }
     .team-role.is-lead { color: #92400e; background: #fef3c7; }
     .team-del { flex: none; }
     .team-del button { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--muted); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
     .team-del button:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.08); }
     .team-del button .ico { width: 17px; height: 17px; }
-    .team-add { padding: 1rem 1.3rem 1.2rem; border-top: 1px dashed var(--border); background: #fbfdfe; }
-    .team-add > label { display: block; font-size: .85rem; font-weight: 800; margin-bottom: .5rem; }
+    .team-add { padding: 1rem 1.25rem 1.15rem; border-top: 1px dashed var(--border); background: #fbfdfe; }
+    .team-add > label { display: block; font-size: .84rem; font-weight: 800; margin-bottom: .5rem; }
     .team-search { position: relative; }
     .team-search svg { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
-    .team-search input { width: 100%; padding: .75rem 1rem .75rem 2.7rem; border: 1px solid var(--border); border-radius: 14px; font: inherit; font-size: .92rem; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
+    .team-search input { width: 100%; padding: .72rem 1rem .72rem 2.7rem; border: 1.5px solid var(--border); border-radius: 13px; font: inherit; font-size: .9rem; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
     .team-search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
     .team-results { margin-top: .6rem; display: grid; gap: .35rem; }
     .team-results[hidden] { display: none; }
@@ -182,198 +337,289 @@ $ticketCnt   = count($claims);
     .team-res .go { flex: none; display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 800; color: #fff; background: var(--grad); border-radius: 999px; padding: .3rem .8rem; }
     .team-res .go svg { width: 14px; height: 14px; }
     .team-msg { padding: .8rem .9rem; font-size: .84rem; color: var(--muted); text-align: center; background: #fff; border: 1px dashed var(--border); border-radius: 14px; }
-    .team-hint { display: block; margin-top: .6rem; font-size: .76rem; color: var(--muted); }
-    .team-foot { padding: .9rem 1.3rem 1.1rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+    .team-hint { display: block; margin-top: .55rem; font-size: .76rem; color: var(--muted); }
+    .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
     @keyframes tmIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .team-res { animation: none; } }
-    @media (max-width: 560px) { .team-role { display: none; } }
+
+    /* ---------- Keyframes animasi profil ---------- */
+    @media (prefers-reduced-motion: no-preference) {
+        @keyframes pfDrift { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(22px,-18px) scale(1.1); } }
+        @keyframes pfCover { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+        @keyframes pfShine { 0%,65% { left: -60%; } 100% { left: 140%; } }
+        @keyframes pfSpin  { to { transform: rotate(360deg); } }
+        @keyframes pfPulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.65); } 70%,100% { box-shadow: 0 0 0 8px rgba(16,185,129,0); } }
+
+        .pf-bg i:nth-child(1) { animation: pfDrift 14s ease-in-out infinite; }
+        .pf-bg i:nth-child(2) { animation: pfDrift 18s ease-in-out -4s infinite reverse; }
+        .pf-bg i:nth-child(3) { animation: pfDrift 16s ease-in-out -8s infinite; }
+        .pf-cover { animation: pfCover 10s ease-in-out infinite; }
+        .pf-cover-shine { animation: pfShine 7s ease-in-out 1.2s infinite; }
+        .pf-avatar-ring { animation: pfSpin 12s linear infinite; }
+        .pf-live-pill i { animation: pfPulse 1.8s ease-out infinite; }
+    }
+
+    @media (max-width: 960px) {
+        .pf-layout { grid-template-columns: 1fr; }
+        .pf-side { position: static; }
+    }
+    @media (max-width: 560px) {
+        .team-role { display: none; }
+        .pf-panel { padding: 1.1rem; }
+        .pf-ticket .t-side { width: 100%; justify-content: space-between; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .crop-dialog, .team-res, .pf-panel.is-switching { animation: none; }
+        .pf-card, .pf-stat, .pf-ticket, .team-card, .pf-cam, .pf-avatar img, .pf-tab { transition: none; }
+    }
 </style>
 
-<div class="pf-head">
-    <div>
-        <h1>Profil Saya</h1>
-        <p>Kelola akun, foto profil, serta pantau tiket dan proyek yang kamu kerjakan.</p>
-    </div>
-</div>
+<div class="pf-shell" id="pf-shell">
+    <div class="pf-bg" aria-hidden="true"><i></i><i></i><i></i></div>
 
-<div class="pf-layout">
-    <!-- ===================== KOLOM KIRI: PROFIL ===================== -->
-    <aside class="pf-side">
-        <div class="pf-card">
-            <div class="pf-cover"></div>
-            <div class="pf-body">
-                <form id="avatar-form" method="POST" action="/profile/avatar" enctype="multipart/form-data">
-                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                    <div class="pf-avatar-wrap">
-                        <div class="pf-avatar" id="avatar-preview">
-                            <?php if ($avatarUrl): ?>
-                                <img src="<?= e($avatarUrl) ?>" alt="Foto profil <?= e($user['name']) ?>">
-                            <?php else: ?>
-                                <?= e(initials($user['name'])) ?>
-                            <?php endif; ?>
-                        </div>
-                        <label for="avatar-input" class="pf-cam" tabindex="0" title="<?= $avatarUrl ? 'Ganti foto' : 'Tambah foto' ?>" aria-label="<?= $avatarUrl ? 'Ganti foto profil' : 'Tambah foto profil' ?>">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                        </label>
-                        <input type="file" id="avatar-input" name="avatar" accept="image/jpeg,image/png,image/webp" hidden>
-                    </div>
-
-                    <p class="pf-error" id="avatar-error" hidden></p>
-                </form>
-
-                <h2 class="pf-name"><?= e($user['name']) ?></h2>
-                <p class="pf-email"><?= e($user['email']) ?></p>
-                <span class="badge badge-primary">Mahasiswa Teknik Informatika</span>
-
-                <a href="/profile/edit" class="btn btn-primary btn-block pf-edit-btn"><?= icon('pencil') ?> Edit Akun</a>
-
-                <div class="pf-stats">
-                    <div class="pf-stat"><b><?= (int) $projectCnt ?></b><span>Proyek</span></div>
-                    <div class="pf-stat"><b><?= (int) $ticketCnt ?></b><span>Tiket</span></div>
-                    <div class="pf-stat"><b><?= e((string) ($user['semester'] ?? '-')) ?></b><span>Semester</span></div>
-                </div>
-
-                <dl class="pf-info">
-                    <div><dt><?= icon('id-card') ?>NIM</dt><dd><?= e($user['nim'] ?? '-') ?></dd></div>
-                    <div><dt><?= icon('mail') ?>Email</dt><dd style="word-break:break-all;"><?= e($user['email'] ?? '-') ?></dd></div>
-                    <div><dt><?= icon('users-class') ?>Kelas</dt><dd><?= e($user['class'] ?: '-') ?></dd></div>
-                    <div><dt><?= icon('calendar') ?>Semester</dt><dd><?= e((string) ($user['semester'] ?? '-')) ?></dd></div>
-                    <div><dt><?= icon('graduation') ?>Program Studi</dt><dd>Teknik Informatika</dd></div>
-                    <div><dt><?= icon('shield') ?>Status</dt><dd><span class="pf-status">Aktif</span></dd></div>
-                </dl>
-            </div>
+    <div class="pf-head" data-reveal="up">
+        <div>
+            <h1>Profil Saya</h1>
+            <p>Kelola biodata, foto profil, tiket war, proyek aktif, dan anggota kelompokmu di satu tempat.</p>
         </div>
-    </aside>
+        <div class="pf-head-actions">
+            <span class="pf-live-pill"><i aria-hidden="true"></i>Akun Aktif</span>
+            <a href="/projects" class="btn btn-outline btn-sm">Jelajahi Proyek →</a>
+        </div>
+    </div>
 
-    <!-- ===================== KOLOM KANAN: TIKET & PROYEK ===================== -->
-    <div class="pf-main">
-        <section class="pf-section">
-            <div class="pf-section-head">
-                <h2>Tiket Proyek Saya <?php if ($ticketCnt): ?><span class="count"><?= (int) $ticketCnt ?></span><?php endif; ?></h2>
-            </div>
-
-            <?php if (empty($claims)): ?>
-            <div class="empty-state">
-                <div class="icon"><?= icon('ticket') ?></div>
-                <p><strong>Belum ada tiket proyek.</strong></p>
-                <p class="text-sm">Klaim tiketmu lewat tombol <strong>KLAIM TIKETMU SEKARANG!</strong> di Beranda saat Project War dibuka.</p>
-                <a href="/#klaim-tiket" class="btn btn-primary btn-sm" style="margin-top:1rem;">Ke Beranda</a>
-            </div>
-            <?php else: ?>
-                <?php foreach ($claims as $c): ?>
-                <div class="pf-ticket">
-                    <span class="t-ico"><?= icon('ticket') ?></span>
-                    <div class="t-main">
-                        <span class="t-code"><?= e($c['ticket_code']) ?></span>
-                        <h3><?= e($c['project_title']) ?></h3>
-                        <div class="t-meta">
-                            <?= e($c['semester_name'] ?? '-') ?><?= !empty($c['academic_year']) ? ' · ' . e($c['academic_year']) : '' ?>
-                            · Diklaim <?= e(format_datetime($c['claimed_at'])) ?>
-                        </div>
-                    </div>
-                    <div class="t-side">
-                        <?php if (($c['status'] ?? '') === 'claimed'): ?>
-                            <span class="badge badge-success">Terklaim</span>
-                        <?php else: ?>
-                            <span class="badge badge-secondary"><?= e($c['status'] ?? '-') ?></span>
-                        <?php endif; ?>
-                        <a href="/claims/<?= (int) $c['id'] ?>" class="btn btn-outline btn-sm">Lihat detail</a>
-                    </div>
+    <div class="pf-layout">
+        <!-- ===================== KOLOM KIRI: PROFIL ===================== -->
+        <aside class="pf-side" data-reveal="left" data-delay="0.06">
+            <div class="pf-card" id="pf-card">
+                <div class="pf-cover">
+                    <span class="pf-cover-shine" aria-hidden="true"></span>
                 </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </section>
-
-        <section class="pf-section">
-            <div class="pf-section-head">
-                <h2>Proyek Saya <?php if ($projectCnt): ?><span class="count"><?= (int) $projectCnt ?></span><?php endif; ?></h2>
-            </div>
-
-            <?php if (empty($myProjects)): ?>
-            <div class="empty-state">
-                <div class="icon"><?= icon('folder') ?></div>
-                <p><strong>Belum ada proyek.</strong></p>
-                <p class="text-sm">Proyek yang kamu kerjakan akan tampil di sini.</p>
-                <a href="/projects" class="btn btn-primary btn-sm" style="margin-top:1rem;">Jelajahi Proyek</a>
-            </div>
-            <?php else: ?>
-            <div class="project-grid">
-                <?php foreach ($myProjects as $p) { $opts = ['role' => $p['role_in_project']]; include __DIR__ . '/../partials/project_card.php'; } ?>
-            </div>
-            <?php endif; ?>
-        </section>
-
-        <?php if (!empty($teams)): ?>
-        <section class="pf-section" id="kelompok">
-            <div class="pf-section-head">
-                <h2>Kelompok Proyek</h2>
-            </div>
-            <?php foreach ($teams as $t):
-                $isLead = ($t['role'] ?? '') === 'Ketua';
-                $pid = (int) $t['id'];
-            ?>
-            <div class="team-card" data-project="<?= $pid ?>" data-token="<?= e($csrf) ?>" data-lead="<?= $isLead ? '1' : '0' ?>">
-                <div class="team-head">
-                    <div>
-                        <span class="team-kicker<?= $isLead ? ' is-lead' : '' ?>"><?= $isLead ? 'Kamu adalah Ketua' : 'Kamu adalah Anggota' ?></span>
-                        <h3><?= e($t['title']) ?></h3>
-                    </div>
-                    <span class="team-count"><?= count($t['members']) ?> anggota</span>
-                </div>
-
-                <ul class="team-list">
-                    <?php foreach ($t['members'] as $m):
-                        $isMe = (int) $m['id'] === (int) ($user['id'] ?? 0);
-                        $isK  = ($m['role_in_project'] ?? '') === 'Ketua';
-                        $meta = trim((string) ($m['nim'] ?? '') . (!empty($m['class']) ? ' · ' . $m['class'] : ''));
-                    ?>
-                    <li class="team-row">
-                        <span class="team-av<?= $isK ? ' is-lead' : '' ?>"><?= e(initials($m['name'])) ?></span>
-                        <span class="team-info">
-                            <strong><?= e($m['name']) ?><?php if ($isMe): ?> <em>(Kamu)</em><?php endif; ?></strong>
-                            <small><?= e($meta) ?></small>
-                        </span>
-                        <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
-                        <?php if ($isLead && !$isK): ?>
-                        <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
-                              data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
-                              data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger">
-                            <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                            <input type="hidden" name="user_id" value="<?= (int) $m['id'] ?>">
-                            <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
-                        </form>
-                        <?php endif; ?>
-                    </li>
-                    <?php endforeach; ?>
-                </ul>
-
-                <?php if ($isLead): ?>
-                <div class="team-add">
-                    <label for="ts-<?= $pid ?>">Tambah anggota kelompok</label>
-                    <div class="team-search">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-                        <input type="search" id="ts-<?= $pid ?>" placeholder="Ketik nama atau NIM mahasiswa…" autocomplete="off">
-                    </div>
-                    <div class="team-results" hidden aria-live="polite"></div>
-                    <small class="team-hint">Hanya mahasiswa yang belum punya proyek yang muncul di sini.</small>
-                </div>
-                <?php else: ?>
-                <div class="team-foot">
-                    <span>Anggota kelompok dikelola oleh Ketua.</span>
-                    <form method="POST" action="/profile/projects/<?= $pid ?>/leave"
-                          data-confirm="Kamu akan keluar dari kelompok ini dan tidak lagi tercatat sebagai anggota proyeknya."
-                          data-confirm-title="Keluar dari kelompok?" data-confirm-ok="Ya, keluar" data-confirm-variant="danger">
+                <div class="pf-body">
+                    <form id="avatar-form" method="POST" action="/profile/avatar" enctype="multipart/form-data">
                         <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                        <button type="submit" class="btn btn-sm btn-leave">Keluar dari kelompok</button>
+                        <div class="pf-avatar-wrap">
+                            <span class="pf-avatar-ring" aria-hidden="true"></span>
+                            <div class="pf-avatar" id="avatar-preview">
+                                <?php if ($avatarUrl): ?>
+                                    <img src="<?= e($avatarUrl) ?>" alt="Foto profil <?= e($user['name']) ?>">
+                                <?php else: ?>
+                                    <?= e(initials($user['name'])) ?>
+                                <?php endif; ?>
+                            </div>
+                            <label for="avatar-input" class="pf-cam" tabindex="0" title="<?= $avatarUrl ? 'Ganti foto profil' : 'Tambah foto profil' ?>" aria-label="<?= $avatarUrl ? 'Ganti foto profil' : 'Tambah foto profil' ?>">
+                                <?= icon('camera') ?>
+                            </label>
+                            <input type="file" id="avatar-input" name="avatar" accept="image/jpeg,image/png,image/webp" hidden>
+                        </div>
+
+                        <p class="pf-error" id="avatar-error" hidden></p>
                     </form>
+
+                    <h2 class="pf-name"><?= e($user['name']) ?></h2>
+                    <p class="pf-email"><?= e($user['email']) ?></p>
+                    <span class="pf-prodi-badge"><?= icon('graduation') ?> Mahasiswa Teknik Informatika</span>
+
+                    <div class="pf-stats">
+                        <button type="button" class="pf-stat" data-pf-jump="projects" title="Lihat proyek saya">
+                            <b data-count="<?= (int) $projectCnt ?>"><?= (int) $projectCnt ?></b>
+                            <span>Proyek</span>
+                        </button>
+                        <button type="button" class="pf-stat" data-pf-jump="tickets" title="Lihat tiket saya">
+                            <b data-count="<?= (int) $ticketCnt ?>"><?= (int) $ticketCnt ?></b>
+                            <span>Tiket</span>
+                        </button>
+                        <button type="button" class="pf-stat" data-pf-jump="all" title="Lihat semua ringkasan">
+                            <?php if (!empty($user['semester'])): ?>
+                            <b data-count="<?= (int) $user['semester'] ?>"><?= (int) $user['semester'] ?></b>
+                            <?php else: ?>
+                            <b>-</b>
+                            <?php endif; ?>
+                            <span>Semester</span>
+                        </button>
+                    </div>
+
+                    <dl class="pf-info">
+                        <div><dt><?= icon('id-card') ?>NIM</dt><dd><?= e($user['nim'] ?? '-') ?></dd></div>
+                        <div><dt><?= icon('mail') ?>Email</dt><dd class="is-email"><?= e($user['email'] ?? '-') ?></dd></div>
+                        <div><dt><?= icon('users-class') ?>Kelas</dt><dd><?= e($user['class'] ?: '-') ?></dd></div>
+                        <div><dt><?= icon('calendar') ?>Semester</dt><dd><?= e((string) ($user['semester'] ?? '-')) ?></dd></div>
+                        <div><dt><?= icon('graduation') ?>Prodi</dt><dd>Teknik Informatika</dd></div>
+                        <div><dt><?= icon('shield') ?>Status</dt><dd><span class="pf-status">Aktif</span></dd></div>
+                    </dl>
+
+                    <a href="/profile/edit" class="btn btn-primary btn-block pf-edit-btn"><?= icon('pencil') ?> Edit Akun &amp; Password</a>
                 </div>
+            </div>
+        </aside>
+
+        <!-- ===================== KOLOM KANAN: TIKET, PROYEK & KELOMPOK ===================== -->
+        <div class="pf-main">
+            <div class="pf-tabs" role="tablist" aria-label="Bagian profil" data-reveal="up" data-delay="0.08">
+                <button type="button" class="pf-tab is-active" role="tab" aria-selected="true" data-pf-tab="all">
+                    <?= icon('box') ?> Semua
+                </button>
+                <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="tickets">
+                    <?= icon('ticket') ?> Tiket <span class="t-cnt"><?= (int) $ticketCnt ?></span>
+                </button>
+                <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="projects">
+                    <?= icon('folder') ?> Proyek <span class="t-cnt"><?= (int) $projectCnt ?></span>
+                </button>
+                <?php if ($teamCnt > 0): ?>
+                <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="teams">
+                    <?= icon('users') ?> Kelompok <span class="t-cnt"><?= (int) $teamCnt ?></span>
+                </button>
                 <?php endif; ?>
             </div>
-            <?php endforeach; ?>
-        </section>
-        <?php endif; ?>
+
+            <section class="pf-panel" data-pf-section="tickets" data-reveal="up" data-delay="0.12">
+                <div class="pf-section-head">
+                    <div class="pf-sec-left">
+                        <span class="pf-sec-ico"><?= icon('ticket') ?></span>
+                        <div>
+                            <h2>Tiket Proyek Saya <?php if ($ticketCnt): ?><span class="count"><?= (int) $ticketCnt ?></span><?php endif; ?></h2>
+                            <p>Bukti resmi klaim Project War yang sudah diamankan.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (empty($claims)): ?>
+                <div class="empty-state">
+                    <div class="icon"><?= icon('ticket') ?></div>
+                    <p><strong>Belum ada tiket proyek.</strong></p>
+                    <p class="text-sm">Klaim tiketmu lewat tombol <strong>KLAIM TIKETMU SEKARANG!</strong> di Beranda saat Project War dibuka.</p>
+                    <a href="/#klaim-tiket" class="btn btn-primary btn-sm" style="margin-top:1rem;">Ke Beranda</a>
+                </div>
+                <?php else: ?>
+                    <?php foreach ($claims as $c): ?>
+                    <div class="pf-ticket">
+                        <span class="t-ico"><?= icon('ticket') ?></span>
+                        <div class="t-main">
+                            <div class="pf-code-row">
+                                <span class="t-code"><?= e($c['ticket_code']) ?></span>
+                                <button type="button" class="pf-copy" data-copy="<?= e($c['ticket_code']) ?>" title="Salin kode tiket">Salin</button>
+                            </div>
+                            <h3><?= e($c['project_title']) ?></h3>
+                            <div class="t-meta">
+                                <?= e($c['semester_name'] ?? '-') ?><?= !empty($c['academic_year']) ? ' · ' . e($c['academic_year']) : '' ?>
+                                · Diklaim <?= e(format_datetime($c['claimed_at'])) ?>
+                            </div>
+                        </div>
+                        <div class="t-side">
+                            <?php if (($c['status'] ?? '') === 'claimed'): ?>
+                                <span class="badge badge-success">● Terklaim</span>
+                            <?php else: ?>
+                                <span class="badge badge-secondary"><?= e($c['status'] ?? '-') ?></span>
+                            <?php endif; ?>
+                            <a href="/claims/<?= (int) $c['id'] ?>" class="btn btn-outline btn-sm">Lihat detail →</a>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </section>
+
+            <section class="pf-panel" data-pf-section="projects" data-reveal="up" data-delay="0.18">
+                <div class="pf-section-head">
+                    <div class="pf-sec-left">
+                        <span class="pf-sec-ico"><?= icon('folder') ?></span>
+                        <div>
+                            <h2>Proyek Saya <?php if ($projectCnt): ?><span class="count"><?= (int) $projectCnt ?></span><?php endif; ?></h2>
+                            <p>Daftar proyek yang sedang atau pernah kamu kerjakan.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (empty($myProjects)): ?>
+                <div class="empty-state">
+                    <div class="icon"><?= icon('folder') ?></div>
+                    <p><strong>Belum ada proyek.</strong></p>
+                    <p class="text-sm">Proyek yang kamu kerjakan akan tampil di sini.</p>
+                    <a href="/projects" class="btn btn-primary btn-sm" style="margin-top:1rem;">Jelajahi Proyek</a>
+                </div>
+                <?php else: ?>
+                <div class="project-grid">
+                    <?php foreach ($myProjects as $p) { $opts = ['role' => $p['role_in_project']]; include __DIR__ . '/../partials/project_card.php'; } ?>
+                </div>
+                <?php endif; ?>
+            </section>
+
+            <?php if (!empty($teams)): ?>
+            <section class="pf-panel" id="kelompok" data-pf-section="teams" data-reveal="up" data-delay="0.24">
+                <div class="pf-section-head">
+                    <div class="pf-sec-left">
+                        <span class="pf-sec-ico"><?= icon('users') ?></span>
+                        <div>
+                            <h2>Kelompok Proyek <span class="count"><?= (int) $teamCnt ?></span></h2>
+                            <p>Ketua kelompok dapat menambah atau mengelola anggota tim di sini.</p>
+                        </div>
+                    </div>
+                </div>
+                <?php foreach ($teams as $t):
+                    $isLead = ($t['role'] ?? '') === 'Ketua';
+                    $pid = (int) $t['id'];
+                ?>
+                <div class="team-card" data-project="<?= $pid ?>" data-token="<?= e($csrf) ?>" data-lead="<?= $isLead ? '1' : '0' ?>">
+                    <div class="team-head">
+                        <div>
+                            <span class="team-kicker<?= $isLead ? ' is-lead' : '' ?>"><?= $isLead ? '👑 Kamu adalah Ketua' : '👥 Kamu adalah Anggota' ?></span>
+                            <h3><?= e($t['title']) ?></h3>
+                        </div>
+                        <span class="team-count"><?= count($t['members']) ?> anggota</span>
+                    </div>
+
+                    <ul class="team-list">
+                        <?php foreach ($t['members'] as $m):
+                            $isMe = (int) $m['id'] === (int) ($user['id'] ?? 0);
+                            $isK  = ($m['role_in_project'] ?? '') === 'Ketua';
+                            $meta = trim((string) ($m['nim'] ?? '') . (!empty($m['class']) ? ' · ' . $m['class'] : ''));
+                        ?>
+                        <li class="team-row">
+                            <span class="team-av<?= $isK ? ' is-lead' : '' ?>"><?= e(initials($m['name'])) ?></span>
+                            <span class="team-info">
+                                <strong><?= e($m['name']) ?><?php if ($isMe): ?> <em>(Kamu)</em><?php endif; ?></strong>
+                                <small><?= e($meta) ?></small>
+                            </span>
+                            <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
+                            <?php if ($isLead && !$isK): ?>
+                            <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
+                                  data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
+                                  data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="user_id" value="<?= (int) $m['id'] ?>">
+                                <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
+                            </form>
+                            <?php endif; ?>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+
+                    <?php if ($isLead): ?>
+                    <div class="team-add">
+                        <label for="ts-<?= $pid ?>">Tambah anggota kelompok</label>
+                        <div class="team-search">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                            <input type="search" id="ts-<?= $pid ?>" placeholder="Ketik nama atau NIM mahasiswa…" autocomplete="off">
+                        </div>
+                        <div class="team-results" hidden aria-live="polite"></div>
+                        <small class="team-hint">Hanya mahasiswa yang belum punya proyek yang muncul di sini.</small>
+                    </div>
+                    <?php else: ?>
+                    <div class="team-foot">
+                        <span>Anggota kelompok dikelola oleh Ketua.</span>
+                        <form method="POST" action="/profile/projects/<?= $pid ?>/leave"
+                              data-confirm="Kamu akan keluar dari kelompok ini dan tidak lagi tercatat sebagai anggota proyeknya."
+                              data-confirm-title="Keluar dari kelompok?" data-confirm-ok="Ya, keluar" data-confirm-variant="danger">
+                            <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                            <button type="submit" class="btn btn-sm btn-leave">Keluar dari kelompok</button>
+                        </form>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </section>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
 
@@ -418,6 +664,97 @@ $ticketCnt   = count($claims);
     </div>
 </div>
 
+<script>
+/* Tab filter + salin kode tiket + efek spotlight profil */
+(function () {
+    var shell = document.getElementById('pf-shell');
+    if (!shell) return;
+
+    var tabs = shell.querySelectorAll('[data-pf-tab]');
+    var sections = shell.querySelectorAll('[data-pf-section]');
+    var activeTab = 'all';
+
+    function activate(tab, shouldScroll) {
+        if (!shell.querySelector('[data-pf-tab="' + tab + '"]')) tab = 'all';
+        activeTab = tab;
+        tabs.forEach(function (b) {
+            var on = b.getAttribute('data-pf-tab') === tab;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        sections.forEach(function (sec) {
+            var name = sec.getAttribute('data-pf-section');
+            var show = (tab === 'all' || tab === name);
+            sec.hidden = !show;
+            if (show) {
+                if (sec.hasAttribute('data-reveal')) sec.classList.add('is-in');
+                sec.querySelectorAll('[data-reveal]:not(.is-in)').forEach(function (el) { el.classList.add('is-in'); });
+                sec.classList.remove('is-switching');
+                void sec.offsetWidth;
+                sec.classList.add('is-switching');
+            }
+        });
+        if (shouldScroll) {
+            var target = tab === 'all'
+                ? shell.querySelector('.pf-tabs')
+                : shell.querySelector('[data-pf-section="' + tab + '"]');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    tabs.forEach(function (b) {
+        b.addEventListener('click', function () { activate(b.getAttribute('data-pf-tab'), false); });
+    });
+    shell.querySelectorAll('[data-pf-jump]').forEach(function (b) {
+        b.addEventListener('click', function () { activate(b.getAttribute('data-pf-jump'), true); });
+    });
+
+    if (location.hash === '#kelompok') {
+        activate('teams', true);
+    }
+
+    /* Salin kode tiket */
+    shell.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.pf-copy') : null;
+        if (!btn) return;
+        var code = btn.getAttribute('data-copy') || '';
+        if (!code) return;
+        var done = function () {
+            btn.classList.add('is-copied');
+            btn.textContent = '✓ Tersalin';
+            setTimeout(function () { btn.classList.remove('is-copied'); btn.textContent = 'Salin'; }, 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(done, function () {});
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); done(); } catch (err) {}
+            document.body.removeChild(ta);
+        }
+    });
+
+    /* Spotlight mengikuti kursor */
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!reduce && fine) {
+        shell.querySelectorAll('.pf-card, .pf-ticket').forEach(function (el) {
+            var raf = 0;
+            el.addEventListener('pointermove', function (e) {
+                var cx = e.clientX, cy = e.clientY;
+                if (raf) return;
+                raf = requestAnimationFrame(function () {
+                    raf = 0;
+                    var r = el.getBoundingClientRect();
+                    el.style.setProperty('--mx', ((cx - r.left) / r.width * 100).toFixed(1) + '%');
+                    el.style.setProperty('--my', ((cy - r.top) / r.height * 100).toFixed(1) + '%');
+                });
+            });
+        });
+    }
+})();
+</script>
 
 <script>
 (function () {
@@ -425,13 +762,12 @@ $ticketCnt   = count($claims);
     var form = $('avatar-form'), input = $('avatar-input'), errBox = $('avatar-error');
     var modal = $('crop-modal'), stage = $('crop-stage'), cimg = $('crop-img'), zoomEl = $('crop-zoom');
     var confirmModal = $('confirm-modal'), cfImg = $('cf-img'), cfSave = $('cf-save');
-    var delModal = $('delete-modal');
     if (!form || !input || !modal || !confirmModal) return;
 
     var maxBytes    = <?= (int) $maxBytes ?>;
-    var maxOriginal = 10 * 1024 * 1024;          // foto asli maks. 10 MB (hasil crop jauh lebih kecil)
+    var maxOriginal = 10 * 1024 * 1024;
     var allowed     = ['image/jpeg', 'image/png', 'image/webp'];
-    var OUT         = 512;                        // hasil akhir 512x512 px
+    var OUT         = 512;
     var st          = { w: 0, h: 0, S: 300, zoom: 1, cx: 0, cy: 0 };
     var sourceUrl = null, previewUrl = null, croppedFile = null;
 
@@ -440,7 +776,7 @@ $ticketCnt   = count($claims);
     function revoke(u) { if (u) URL.revokeObjectURL(u); }
 
     function openModal(m)  { m.hidden = false; document.body.style.overflow = 'hidden'; }
-    function closeModal(m) { m.hidden = true; if (modal.hidden && confirmModal.hidden && (!delModal || delModal.hidden)) document.body.style.overflow = ''; }
+    function closeModal(m) { m.hidden = true; if (modal.hidden && confirmModal.hidden) document.body.style.overflow = ''; }
 
     function syncInput(file) {
         try { var dt = new DataTransfer(); if (file) dt.items.add(file); input.files = dt.files; }
@@ -454,7 +790,6 @@ $ticketCnt   = count($claims);
         hideError();
     }
 
-    /* ---------- geometri crop ---------- */
     function base() { return st.S / Math.min(st.w, st.h); }
     function clamp() {
         var sc = base() * st.zoom, dw = st.w * sc, dh = st.h * sc;
@@ -490,7 +825,6 @@ $ticketCnt   = count($claims);
         resetAll();
     }
 
-    /* ---------- interaksi: geser, scroll, slider ---------- */
     var drag = null;
     stage.addEventListener('pointerdown', function (e) {
         drag = { x: e.clientX, y: e.clientY, cx: st.cx, cy: st.cy };
@@ -517,7 +851,6 @@ $ticketCnt   = count($claims);
     $('crop-cancel').addEventListener('click', cancelAll);
     window.addEventListener('resize', function () { if (!modal.hidden && st.w) { fit(); } });
 
-    /* ---------- lanjut: potong persegi 512x512 lalu tampilkan pop up konfirmasi ---------- */
     function toBlob(canvas, q) {
         return new Promise(function (res) { canvas.toBlob(res, 'image/jpeg', q); });
     }
@@ -525,7 +858,7 @@ $ticketCnt   = count($claims);
         var canvas = document.createElement('canvas');
         canvas.width = OUT; canvas.height = OUT;
         var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, OUT, OUT);   // PNG transparan -> latar putih
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, OUT, OUT);
         ctx.imageSmoothingQuality = 'high';
         var k = OUT / st.S, sc = base() * st.zoom, dw = st.w * sc, dh = st.h * sc;
         ctx.drawImage(cimg, (st.cx - dw / 2) * k, (st.cy - dh / 2) * k, dw * k, dh * k);
@@ -548,7 +881,6 @@ $ticketCnt   = count($claims);
         openModal(confirmModal);
     });
 
-    /* ---------- pop up konfirmasi simpan ---------- */
     cfSave.addEventListener('click', function () {
         cfSave.disabled = true;
         cfSave.textContent = 'Menyimpan…';
@@ -560,7 +892,6 @@ $ticketCnt   = count($claims);
     });
     $('cf-cancel').addEventListener('click', cancelAll);
 
-    /* ---------- pilih file ---------- */
     input.addEventListener('change', function () {
         var file = input.files && input.files[0];
         if (!file) return;
@@ -572,26 +903,24 @@ $ticketCnt   = count($claims);
         openCropper();
     });
 
-    /* ---------- tutup dengan Esc / klik latar ---------- */
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         if (!confirmModal.hidden) cancelAll();
         else if (!modal.hidden) cancelAll();
-        else if (delModal && !delModal.hidden) closeModal(delModal);
     });
-    [modal, confirmModal, delModal].forEach(function (m) {
+    [modal, confirmModal].forEach(function (m) {
         if (!m) return;
         m.addEventListener('mousedown', function (e) {
-            if (e.target !== m) return;
-            if (m === delModal) closeModal(delModal); else cancelAll();
+            if (e.target === m) cancelAll();
         });
     });
 
-    // Label kamera bisa dibuka dengan keyboard
     var cam = document.querySelector('.pf-cam');
-    cam.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
-    });
+    if (cam) {
+        cam.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+        });
+    }
 })();
 </script>
 

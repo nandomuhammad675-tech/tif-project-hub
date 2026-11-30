@@ -29,6 +29,15 @@ class WishlistController extends Controller
         ]);
     }
 
+    private function resolveBackUrl(string $fallback): string
+    {
+        $back = $this->input('_back', '');
+        if (is_string($back) && $back !== '' && str_starts_with($back, '/') && !str_starts_with($back, '//')) {
+            return $back;
+        }
+        return $_SERVER['HTTP_REFERER'] ?? $fallback;
+    }
+
     public function add(string $projectId): void
     {
         Auth::requireStudent();
@@ -41,7 +50,7 @@ class WishlistController extends Controller
         $this->wishlistModel->add($userId, (int) $projectId);
 
         Session::flash('success', 'Proyek berhasil ditambahkan ke wishlist.');
-        $this->redirect($_SERVER['HTTP_REFERER'] ?? '/projects');
+        $this->redirect($this->resolveBackUrl('/projects'));
     }
 
     public function remove(string $projectId): void
@@ -56,6 +65,6 @@ class WishlistController extends Controller
         $this->wishlistModel->remove($userId, (int) $projectId);
 
         Session::flash('success', 'Proyek dihapus dari wishlist.');
-        $this->redirect($_SERVER['HTTP_REFERER'] ?? '/wishlists');
+        $this->redirect($this->resolveBackUrl('/wishlists'));
     }
 }

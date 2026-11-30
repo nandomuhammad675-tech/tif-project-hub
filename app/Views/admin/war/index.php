@@ -2,7 +2,6 @@
 /**
  * @var array|null $war
  * @var string     $warStatus
- * @var array      $semesters
  * @var int        $claimedCount
  * @var int        $availableCount
  * @var string     $csrf
@@ -107,28 +106,6 @@ $isOpen    = !empty($war['is_open']);
     .wr-presets { margin-top: 1rem; padding: .9rem 1rem; background: #f4f9fb; border-radius: 14px; }
     .wr-presets .t { font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: .55rem; }
 
-    /* Dropdown semester (custom, senada dengan pemilih tanggal) */
-    .wr-dd { position: relative; }
-    .wr-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
-    .wr-dd-btn { width: 100%; display: flex; align-items: center; gap: .65rem; text-align: left; font: inherit; font-size: .92rem; padding: .75rem .9rem; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; color: var(--muted); transition: border-color .15s, box-shadow .15s; }
-    .wr-dd-btn:hover, .wr-dd.open .wr-dd-btn { border-color: var(--primary); }
-    .wr-dd.open .wr-dd-btn, .wr-dd-btn:focus-visible { box-shadow: 0 0 0 3px rgba(3,121,146,.15); outline: none; }
-    .wr-dd-btn .lead { width: 18px; height: 18px; flex: none; color: var(--primary); }
-    .wr-dd-btn .chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .2s ease; }
-    .wr-dd.open .chev { transform: rotate(180deg); color: var(--primary); }
-    .wr-dd.has-value .wr-dd-btn { color: var(--text); font-weight: 700; }
-    .wr-dd-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .wr-dd-text small { font-weight: 600; color: var(--muted); font-size: .78rem; margin-left: .35rem; }
-    .wr-dd-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: .4rem; list-style: none; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(2,37,51,.28); }
-    .wr-dd-pop.up { top: auto; bottom: calc(100% + 8px); }
-    .wr-dd-pop[hidden] { display: none; }
-    .wr-dd-opt { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; border-radius: 10px; font-size: .9rem; font-weight: 600; cursor: pointer; color: var(--text); transition: background .12s; }
-    .wr-dd-opt small { color: var(--muted); font-weight: 600; font-size: .78rem; margin-left: auto; }
-    .wr-dd-opt .ck { width: 16px; height: 16px; flex: none; color: #fff; opacity: 0; }
-    .wr-dd-opt.act { background: var(--primary-light); }
-    .wr-dd-opt.sel { font-weight: 800; color: var(--primary-dark); }
-    .wr-dd-opt.sel .ck { opacity: 1; color: var(--primary); }
-
     /* Panel ringkasan */
     .wr-side { position: sticky; top: 20px; }
     .wr-preview h3 { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: .8rem; }
@@ -165,7 +142,7 @@ $isOpen    = !empty($war['is_open']);
     <div class="wr-stat" data-reveal="zoom">
         <div class="l">Sudah diklaim</div>
         <div class="v"><?= $claimed ?></div>
-        <small>dari <?= $totalProj ?> proyek di semester aktif</small>
+        <small>dari <?= $totalProj ?> proyek terdaftar</small>
     </div>
     <div class="wr-stat" data-reveal="zoom">
         <div class="l">Progres klaim</div>
@@ -178,34 +155,9 @@ $isOpen    = !empty($war['is_open']);
     <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
     <div class="wr-card" data-reveal="up">
-        <!-- 1. Semester -->
+        <!-- 1. Buka / tutup -->
         <section class="wr-step" data-reveal="soft">
             <span class="n">1</span>
-            <div class="body">
-                <h2>Semester aktif</h2>
-                <p class="hint">Mahasiswa hanya bisa mengklaim proyek dari semester ini.</p>
-                <div class="wr-dd" id="wr-sem-dd" data-ph="Pilih semester">
-                    <select name="active_semester_id" id="wr-semester" class="wr-native" required tabindex="-1" aria-hidden="true">
-                    <option value="">— Pilih semester —</option>
-                    <?php foreach ($semesters as $s): ?>
-                    <option value="<?= (int) $s['id'] ?>" <?= ((int) ($war['active_semester_id'] ?? 0) === (int) $s['id']) ? 'selected' : '' ?>>
-                        <?= e($s['name']) ?><?= !empty($s['academic_year']) ? ' · ' . e($s['academic_year']) : '' ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                    <button type="button" class="wr-dd-btn" aria-haspopup="listbox" aria-expanded="false">
-                        <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
-                        <span class="wr-dd-text"></span>
-                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </button>
-                    <ul class="wr-dd-pop" role="listbox" hidden></ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- 2. Buka / tutup -->
-        <section class="wr-step" data-reveal="soft">
-            <span class="n">2</span>
             <div class="body">
                 <h2>Buka war</h2>
                 <p class="hint">Saklar utama. Kalau mati, tombol klaim terkunci walaupun jadwal sudah diisi.</p>
@@ -213,14 +165,14 @@ $isOpen    = !empty($war['is_open']);
                     <input type="hidden" name="is_open" value="0">
                     <input type="checkbox" name="is_open" value="1" id="wr-open" <?= $isOpen ? 'checked' : '' ?>>
                     <span class="wr-track"></span>
-                    <span class="t"><b id="wr-open-label"><?= $isOpen ? 'War dibuka' : 'War ditutup' ?></b><span>Klaim hanya valid di antara waktu mulai dan berakhir (waktu server).</span></span>
+                    <span class="t"><b id="wr-open-label"><?= $isOpen ? 'War dibuka' : 'War ditutup' ?></b><span>Klaim berlaku untuk semua semester di antara waktu mulai dan berakhir (waktu server).</span></span>
                 </label>
             </div>
         </section>
 
-        <!-- 3. Jadwal -->
+        <!-- 2. Jadwal -->
         <section class="wr-step" data-reveal="soft">
-            <span class="n">3</span>
+            <span class="n">2</span>
             <div class="body">
                 <h2>Jadwal war</h2>
                 <p class="hint">Kosongkan salah satunya kalau tidak ingin membatasi waktu mulai atau berakhir.</p>
@@ -272,7 +224,7 @@ $isOpen    = !empty($war['is_open']);
             <div class="status"><span class="wr-pill" id="pv-pill"><span class="dot"></span><span id="pv-status">…</span></span></div>
             <p class="note" id="pv-note"></p>
             <div class="wr-rows">
-                <div class="wr-row"><span>Semester</span><b id="pv-sem">-</b></div>
+                <div class="wr-row"><span>Cakupan</span><b>Semua semester (1–5)</b></div>
                 <div class="wr-row"><span>Mulai</span><b id="pv-start">Tanpa batas</b></div>
                 <div class="wr-row"><span>Berakhir</span><b id="pv-end">Tanpa batas</b></div>
                 <div class="wr-row"><span>Durasi</span><b id="pv-dur">-</b></div>
@@ -411,7 +363,7 @@ $isOpen    = !empty($war['is_open']);
 
     /* ---------- saklar & ringkasan ---------- */
     var sw = document.getElementById('wr-switch'), openBox = document.getElementById('wr-open'), openLbl = document.getElementById('wr-open-label');
-    var sem = document.getElementById('wr-semester'), saveBtn = document.getElementById('wr-save'), errBox = document.getElementById('pv-error');
+    var saveBtn = document.getElementById('wr-save'), errBox = document.getElementById('pv-error');
     var pill = document.getElementById('pv-pill'), $ = function (id) { return document.getElementById(id); };
 
     function summary() {
@@ -428,22 +380,18 @@ $isOpen    = !empty($war['is_open']);
         $('pv-status').textContent = label;
         $('pv-note').textContent = note;
 
-        var semOpt = sem.options[sem.selectedIndex];
-        $('pv-sem').textContent = sem.value ? semOpt.text.replace(/\s+/g, ' ').trim().split(' · ')[0] : 'Belum dipilih';
         $('pv-start').textContent = s ? human(s) : 'Tanpa batas';
         $('pv-end').textContent = e ? human(e) : 'Tanpa batas';
         $('pv-dur').textContent = (s && e && e > s) ? span(e - s) : '-';
 
         var err = '';
         if (s && e && e <= s) err = 'Waktu berakhir harus setelah waktu mulai.';
-        else if (open && !sem.value) err = 'Pilih semester aktif sebelum membuka war.';
         errBox.textContent = err;
         errBox.classList.toggle('show', !!err);
         saveBtn.disabled = !!err;
     }
     onChange = summary;
     openBox.addEventListener('change', summary);
-    sem.addEventListener('change', summary);
 
     /* ---------- atur cepat ---------- */
     document.querySelector('[data-start-now]').addEventListener('click', function () { pStart.set(nowRounded()); });
@@ -459,68 +407,5 @@ $isOpen    = !empty($war['is_open']);
     document.getElementById('war-form').addEventListener('submit', function (e) { if (saveBtn.disabled) e.preventDefault(); });
     summary();
     setInterval(summary, 30000);
-})();
-</script>
-
-<script>
-(function () {
-    var root = document.getElementById('wr-sem-dd');
-    if (!root) return;
-    var sel = root.querySelector('select'), btn = root.querySelector('.wr-dd-btn'),
-        text = root.querySelector('.wr-dd-text'), pop = root.querySelector('.wr-dd-pop');
-    var ph = root.getAttribute('data-ph') || 'Pilih';
-    var items = [], act = -1;
-    var CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-
-    function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
-    function split(o) { var p = o.text.replace(/\s+/g, ' ').trim().split(' · '); return { name: p[0], year: p[1] || '' }; }
-
-    // bangun daftar dari <option> asli
-    Array.prototype.forEach.call(sel.options, function (o) {
-        if (!o.value) return;
-        var t = split(o), li = document.createElement('li');
-        li.className = 'wr-dd-opt'; li.setAttribute('role', 'option'); li.dataset.v = o.value;
-        li.innerHTML = CK + '<span>' + esc(t.name) + '</span>';
-        pop.appendChild(li); items.push(li);
-    });
-
-    function paint() {
-        var o = sel.options[sel.selectedIndex];
-        if (sel.value && o) { var t = split(o); text.textContent = t.name; }
-        else text.textContent = ph;
-        root.classList.toggle('has-value', !!sel.value);
-        items.forEach(function (li) { var on = li.dataset.v === sel.value; li.classList.toggle('sel', on); li.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    }
-    function setAct(i) {
-        if (!items.length) return;
-        act = (i + items.length) % items.length;
-        items.forEach(function (li, k) { li.classList.toggle('act', k === act); });
-        items[act].scrollIntoView({ block: 'nearest' });
-    }
-    function open() {
-        pop.classList.remove('up'); pop.hidden = false; root.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
-        var r = pop.getBoundingClientRect(), f = root.getBoundingClientRect(), vh = window.innerHeight;
-        if (r.bottom > vh - 12 && f.top > r.height + 24 && f.top > vh - f.bottom) pop.classList.add('up');
-        var cur = items.findIndex(function (li) { return li.dataset.v === sel.value; });
-        setAct(cur < 0 ? 0 : cur);
-    }
-    function close() { pop.hidden = true; root.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
-    function pick(li) {
-        if (sel.value !== li.dataset.v) { sel.value = li.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-        paint(); close(); btn.focus();
-    }
-
-    btn.addEventListener('click', function () { pop.hidden ? open() : close(); });
-    btn.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (pop.hidden) open(); else setAct(act + (e.key === 'ArrowDown' ? 1 : -1)); }
-        else if ((e.key === 'Enter' || e.key === ' ') && !pop.hidden) { e.preventDefault(); if (items[act]) pick(items[act]); }
-        else if (e.key === 'Escape') close();
-        else if (e.key === 'Tab') close();
-    });
-    pop.addEventListener('click', function (e) { var li = e.target.closest('.wr-dd-opt'); if (li) pick(li); });
-    pop.addEventListener('mousemove', function (e) { var li = e.target.closest('.wr-dd-opt'); if (li) setAct(items.indexOf(li)); });
-    document.addEventListener('mousedown', function (e) { if (!root.contains(e.target)) close(); });
-    sel.addEventListener('change', paint);
-    paint();
 })();
 </script>

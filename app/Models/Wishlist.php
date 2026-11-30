@@ -49,4 +49,16 @@ class Wishlist extends Model
         $stmt->execute([$userId, $projectId]);
         return (int) $stmt->fetchColumn() > 0;
     }
+
+    /**
+     * Daftar ID proyek yang ada di wishlist mahasiswa
+     *
+     * @return int[]
+     */
+    public function getProjectIdsByUser(int $userId): array
+    {
+        $stmt = $this->db->prepare('SELECT project_id FROM wishlists WHERE user_id = ?');
+        $stmt->execute([$userId]);
+        return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
+    }
 }

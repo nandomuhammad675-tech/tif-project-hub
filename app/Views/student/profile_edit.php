@@ -19,8 +19,8 @@ $err = function (string $key) use ($errors) {
 $has = function (string $key) use ($errors) {
     return isset($errors[$key]) ? ' is-invalid' : '';
 };
-$curSem = (int) ($old['semester'] ?? $row['semester'] ?? 1);
-$maxSem = max(8, $curSem);
+$curSem = min(5, max(1, (int) ($old['semester'] ?? $row['semester'] ?? 1)));
+$maxSem = 5;
 ?>
 <style>
     .ed-back { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 700; color: var(--muted); margin-bottom: .8rem; transition: color .15s ease, transform .15s ease; }

@@ -141,7 +141,7 @@ class AuthController extends Controller
             $errors[] = 'Konfirmasi password tidak cocok.';
         }
 
-        if ($semester < 1 || $semester > 14) {
+        if ($semester < 1 || $semester > 5) {
             $semester = 1;
         }
 

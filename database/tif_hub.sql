@@ -214,10 +214,7 @@ INSERT INTO `semesters` (`id`, `name`, `code`, `academic_year`, `created_at`) VA
 (2, 'Semester 2', 'S2', '2025/2026', '2026-11-23 09:38:06'),
 (3, 'Semester 3', 'S3', '2024/2025', '2026-11-23 09:38:06'),
 (4, 'Semester 4', 'S4', '2024/2025', '2026-11-23 09:38:06'),
-(5, 'Semester 5', 'S5', '2023/2024', '2026-11-23 09:38:06'),
-(6, 'Semester 6', 'S6', '2023/2024', '2026-11-23 09:38:06'),
-(7, 'Semester 7', 'S7', '2022/2023', '2026-11-23 09:38:06'),
-(8, 'Semester 8', 'S8', '2022/2023', '2026-11-23 09:38:06');
+(5, 'Semester 5', 'S5', '2023/2024', '2026-11-23 09:38:06');
 
 -- --------------------------------------------------------
 
@@ -542,7 +539,7 @@ ALTER TABLE `project_members`
 -- AUTO_INCREMENT for table `semesters`
 --
 ALTER TABLE `semesters`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `tickets`

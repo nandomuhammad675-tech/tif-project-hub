@@ -121,7 +121,7 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
     <div class="cs-meta">
         <span class="cs-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
-            <?= e($war['semester_name'] ?? '-') ?><?php if (!empty($war['academic_year'])): ?> · <?= e($war['academic_year']) ?><?php endif; ?>
+            Semua Semester (1–5)
         </span>
         <span class="cs-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>

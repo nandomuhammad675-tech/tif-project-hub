@@ -27,6 +27,30 @@ $imgCount = (int) ($p['image_count'] ?? 0);
         <div class="tech"><?= tech_tags($p['technologies'] ?? '') ?></div>
         <div class="actions">
             <a href="/projects/<?= e($p['slug']) ?>" class="btn btn-primary btn-sm btn-block">Lihat Detail →</a>
+            <?php if (!empty($opts['show_wishlist'])): ?>
+                <?php if (!empty($opts['wishlisted'])): ?>
+                    <form method="POST" action="/wishlists/<?= (int) $p['id'] ?>/remove" class="pc-wish-form"
+                          data-confirm="Proyek ini akan dihapus dari daftar wishlist kamu."
+                          data-confirm-title="Hapus dari wishlist?"
+                          data-confirm-ok="Ya, hapus"
+                          data-confirm-variant="danger"
+                          data-confirm-detail="<?= e($p['title']) ?>">
+                        <input type="hidden" name="_token" value="<?= e($opts['csrf'] ?? \App\Core\Session::getCsrfToken()) ?>">
+                        <?php if (!empty($opts['back'])): ?><input type="hidden" name="_back" value="<?= e($opts['back']) ?>"><?php endif; ?>
+                        <button type="submit" class="btn btn-outline btn-sm btn-block pc-wish-btn is-on">
+                            <span class="pc-star" aria-hidden="true">★</span> Sudah di Wishlist
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <form method="POST" action="/wishlists/<?= (int) $p['id'] ?>/add" class="pc-wish-form">
+                        <input type="hidden" name="_token" value="<?= e($opts['csrf'] ?? \App\Core\Session::getCsrfToken()) ?>">
+                        <?php if (!empty($opts['back'])): ?><input type="hidden" name="_back" value="<?= e($opts['back']) ?>"><?php endif; ?>
+                        <button type="submit" class="btn btn-outline btn-sm btn-block pc-wish-btn">
+                            <span class="pc-star" aria-hidden="true">☆</span> Tambah ke Wishlist
+                        </button>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
     </div>
 </article>

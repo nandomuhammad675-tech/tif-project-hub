@@ -143,20 +143,101 @@ $mpData = [
     .dd-opt.act { background: var(--primary-light); }
     .dd-opt.sel { font-weight: 800; color: var(--primary-dark); }
     .dd-opt.sel .ck { opacity: 1; color: var(--primary); }
+
+    /* Step navigator & form polish */
+    .pf-steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        margin-bottom: 1.15rem;
+    }
+    .pf-step {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .48rem .85rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .92);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: .8rem;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: var(--shadow-sm);
+        transition: transform .2s ease, border-color .2s ease, color .2s ease, background .2s ease;
+    }
+    .pf-step:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary-300);
+        color: var(--primary-dark);
+    }
+    .pf-step-n {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: .72rem;
+        font-weight: 800;
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        transition: background .2s ease, color .2s ease;
+    }
+    .pf-step:hover .pf-step-n { background: var(--grad); color: #fff; }
+    .pf-char {
+        display: block;
+        margin-top: .32rem;
+        font-size: .75rem;
+        color: var(--muted);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    .pf-char.is-warn { color: #d97706; font-weight: 700; }
+    .pf-actions-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .8rem;
+        padding: 1rem 1.25rem;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, .94);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-md);
+    }
 </style>
-<a href="/admin/projects" class="back-link">← Kembali ke daftar proyek</a>
-<div class="page-head mt-2">
-    <div>
-        <h1><?= $project ? 'Edit' : 'Tambah' ?> Proyek</h1>
-        <p><?= $project ? 'Perbarui informasi dan foto proyek.' : 'Isi detail proyek lalu unggah foto-fotonya.' ?></p>
+<a href="/admin/projects" class="back-link"><?= icon('arrow-left') ?> Kembali ke daftar proyek</a>
+<div class="adm-head adm-spot mt-2" data-reveal="up">
+    <div class="adm-head-main">
+        <div class="adm-head-ico"><?= icon($project ? 'pencil' : 'plus') ?></div>
+        <div>
+            <h1><?= $project ? 'Edit' : 'Tambah' ?> Proyek</h1>
+            <p><?= $project ? 'Perbarui detail informasi, foto sampul, dan ketua kelompok proyek.' : 'Lengkapi 5 langkah berikut lalu publikasikan ke katalog mahasiswa.' ?></p>
+        </div>
     </div>
+    <?php if ($project): ?>
+    <div class="adm-head-actions">
+        <span class="adm-badge <?= !empty($project['is_published']) ? 'adm-badge-success' : 'adm-badge-muted' ?>">
+            <span class="adm-badge-dot"></span>
+            <?= !empty($project['is_published']) ? 'Published' : 'Draft' ?>
+        </span>
+    </div>
+    <?php endif; ?>
 </div>
+
+<nav class="pf-steps" aria-label="Langkah formulir proyek" data-reveal="up" data-delay="0.06">
+    <a href="#pf-step-1" class="pf-step"><span class="pf-step-n">1</span> Info Dasar</a>
+    <a href="#pf-step-2" class="pf-step"><span class="pf-step-n">2</span> Galeri Foto</a>
+    <a href="#pf-step-3" class="pf-step"><span class="pf-step-n">3</span> Akademik</a>
+    <a href="#pf-step-4" class="pf-step"><span class="pf-step-n">4</span> Teknologi &amp; Tautan</a>
+    <a href="#pf-step-5" class="pf-step"><span class="pf-step-n">5</span> Ketua &amp; Publikasi</a>
+</nav>
 
 <form method="POST" enctype="multipart/form-data" action="<?= $project ? '/admin/projects/' . (int) $project['id'] : '/admin/projects' ?>">
     <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">
 
-    <div class="card mb-3">
-        <div class="form-section">
+    <div class="card adm-spot mb-3" data-reveal="up" data-delay="0.1">
+        <div class="form-section" id="pf-step-1">
             <h3><span class="step">1</span> Informasi Dasar</h3>
             <div class="form-group">
                 <label>Judul *</label>
@@ -164,7 +245,8 @@ $mpData = [
             </div>
             <div class="form-group">
                 <label>Deskripsi Singkat</label>
-                <input type="text" name="short_desc" class="form-control" maxlength="300" value="<?= e($project['short_desc'] ?? '') ?>" placeholder="Satu kalimat yang menarik perhatian">
+                <input type="text" name="short_desc" id="pf-short-desc" class="form-control" maxlength="300" value="<?= e($project['short_desc'] ?? '') ?>" placeholder="Satu kalimat yang menarik perhatian">
+                <span class="pf-char" id="pf-short-cnt"><?= mb_strlen((string) ($project['short_desc'] ?? '')) ?> / 300 karakter</span>
             </div>
             <div class="form-group">
                 <label>Deskripsi Lengkap *</label>
@@ -172,7 +254,7 @@ $mpData = [
             </div>
         </div>
 
-        <div class="form-section">
+        <div class="form-section" id="pf-step-2">
             <h3><span class="step">2</span> Foto Proyek</h3>
 
             <?php if (!empty($images)): ?>
@@ -216,7 +298,7 @@ $mpData = [
             <?php endif; ?>
         </div>
 
-        <div class="form-section">
+        <div class="form-section" id="pf-step-3">
             <h3><span class="step">3</span> Kategori &amp; Akademik</h3>
             <div class="form-grid">
                 <div class="form-group">
@@ -244,7 +326,7 @@ $mpData = [
             </div>
         </div>
 
-        <div class="form-section">
+        <div class="form-section" id="pf-step-4">
             <h3><span class="step">4</span> Teknologi &amp; Tautan</h3>
             <div class="form-group">
                 <label>Teknologi (pisahkan dengan koma)</label>
@@ -262,7 +344,7 @@ $mpData = [
             </div>
         </div>
 
-        <div class="form-section">
+        <div class="form-section" id="pf-step-5">
             <h3><span class="step">5</span> Ketua &amp; Publikasi</h3>
             <div class="form-grid">
                 <div class="form-group mp-full">
@@ -309,12 +391,39 @@ $mpData = [
             </div>
         </div>
 
-        <div class="form-actions">
-            <button type="submit" class="btn btn-primary"><?= icon('save') ?> Simpan Proyek</button>
-            <a href="/admin/projects" class="btn btn-outline">Batal</a>
+        <div class="pf-actions-bar form-actions" style="margin-top:0;">
+            <span class="text-xs text-muted">Pastikan judul, deskripsi, dan cover foto sudah sesuai sebelum menyimpan.</span>
+            <div class="flex gap-1">
+                <a href="/admin/projects" class="btn btn-outline">Batal</a>
+                <button type="submit" class="btn btn-primary"><?= icon('save') ?> Simpan Proyek</button>
+            </div>
         </div>
     </div>
 </form>
+
+<script>
+(function () {
+    var sd = document.getElementById('pf-short-desc');
+    var cnt = document.getElementById('pf-short-cnt');
+    if (sd && cnt) {
+        var upd = function () {
+            var n = sd.value.length;
+            cnt.textContent = n + ' / 300 karakter';
+            cnt.classList.toggle('is-warn', n >= 260);
+        };
+        sd.addEventListener('input', upd);
+    }
+    document.querySelectorAll('.pf-step').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            var id = a.getAttribute('href');
+            var target = id ? document.querySelector(id) : null;
+            if (!target) return;
+            e.preventDefault();
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+})();
+</script>
 
 <script>
 (function () {
