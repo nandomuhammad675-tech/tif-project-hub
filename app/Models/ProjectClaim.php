@@ -223,17 +223,15 @@ class ProjectClaim extends Model
             }
 
             $stmt = $this->db->prepare(
-                "SELECT id, account_user_id, manager_user_id, status
-                 FROM project_groups WHERE id = ? FOR UPDATE"
+                "SELECT pg.id, pg.status
+                 FROM project_groups pg
+                 JOIN project_group_members gm ON gm.group_id = pg.id
+                 WHERE pg.id = ? AND gm.student_user_id = ? AND pg.status = 'active'
+                 LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$groupId]);
+            $stmt->execute([$groupId, $userId]);
             $group = $stmt->fetch();
-            if (
-                !$group
-                || $group['status'] !== 'active'
-                || (int) $group['account_user_id'] !== $userId
-                || (int) $group['manager_user_id'] !== $userId
-            ) {
+            if (!$group || $group['status'] !== 'active') {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akun kelompok tidak valid untuk melakukan klaim.'];
             }
@@ -341,10 +339,11 @@ class ProjectClaim extends Model
                         COALESCE(u.name, gm.member_name),
                         COALESCE(u.nim, gm.member_nim),
                         COALESCE(u.class, gm.member_class),
-                        CASE WHEN gm.role_in_group = \'Pengelola\' THEN \'Ketua\' ELSE \'Anggota\' END,
+                        CASE WHEN pg.leader_user_id = gm.student_user_id THEN \'Ketua\' ELSE \'Anggota\' END,
                         NOW()
                  FROM project_group_members gm
                  LEFT JOIN users u ON u.id = gm.student_user_id
+                 JOIN project_groups pg ON pg.id = gm.group_id
                  WHERE gm.group_id = ?
                    AND (gm.student_user_id IS NULL OR u.status = \'active\')'
             );

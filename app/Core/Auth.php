@@ -162,6 +162,14 @@ class Auth
             header('Location: /admin');
             exit;
         }
+
+        $user = (new \App\Models\User())->find((int) Session::get('user_id'));
+        if (!$user || ($user['role'] ?? '') !== 'mahasiswa' || ($user['status'] ?? '') !== 'active') {
+            self::logout();
+            Session::flash('error', 'Sesi akun tidak lagi valid. Silakan login kembali.');
+            header('Location: /login');
+            exit;
+        }
     }
 
     /**

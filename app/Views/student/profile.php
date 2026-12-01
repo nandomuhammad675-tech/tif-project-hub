@@ -448,6 +448,9 @@ $teamCnt     = count($teams ?? []);
                 <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="projects">
                     <?= icon('folder') ?> Proyek <span class="t-cnt"><?= (int) $projectCnt ?></span>
                 </button>
+                <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="integrity">
+                    <?= icon('shield') ?> Pakta Integritas
+                </button>
                 <?php if ($teamCnt > 0): ?>
                 <button type="button" class="pf-tab" role="tab" aria-selected="false" data-pf-tab="teams">
                     <?= icon('users') ?> Kelompok <span class="t-cnt"><?= (int) $teamCnt ?></span>
@@ -501,6 +504,36 @@ $teamCnt     = count($teams ?? []);
                 <?php endif; ?>
             </section>
 
+            <section class="pf-panel" data-pf-section="integrity" data-reveal="up" data-delay="0.30">
+                <div class="pf-section-head">
+                    <div class="pf-sec-left">
+                        <span class="pf-sec-ico"><?= icon('shield') ?></span>
+                        <div>
+                            <h2>Pakta Integritas Project War</h2>
+                            <p>Dokumen resmi penyelenggara.</p>
+                        </div>
+                    </div>
+                </div>
+                <?php if (!empty($integrityDocument) && !empty($integrityDocument['filename'])): ?>
+                <div class="pf-card" style="padding:1.2rem;">
+                    <h3><?= e($integrityDocument['title']) ?></h3>
+                    <?php if (!empty($integrityDocument['description'])): ?>
+                    <p class="text-sm"><?= e($integrityDocument['description']) ?></p>
+                    <?php endif; ?>
+                    <p class="text-xs text-muted">Status: Dokumen diterbitkan<?= !empty($integrityDocument['published_at']) ? ' · ' . e(format_datetime($integrityDocument['published_at'])) : '' ?></p>
+                    <div class="flex gap-1" style="margin-top:.8rem;">
+                        <a class="btn btn-outline btn-sm" href="/pakta/view" target="_blank" rel="noopener">Lihat Dokumen</a>
+                        <a class="btn btn-primary btn-sm" href="/pakta/download">Download Pakta Integritas</a>
+                    </div>
+                </div>
+                <?php else: ?>
+                <div class="empty-state">
+                    <div class="icon"><?= icon('shield') ?></div>
+                    <p><strong>Dokumen Pakta Integritas belum tersedia.</strong></p>
+                </div>
+                <?php endif; ?>
+            </section>
+
             <section class="pf-panel" data-pf-section="projects" data-reveal="up" data-delay="0.18">
                 <div class="pf-section-head">
                     <div class="pf-sec-left">
@@ -539,6 +572,7 @@ $teamCnt     = count($teams ?? []);
                     <a href="/profile/edit#members" class="btn btn-outline btn-sm"><?= icon('users') ?> Kelola Anggota</a>
                 </div>
                 <?php foreach ($teams as $t):
+                    $isManager = !empty($t['is_manager']);
                     $isLead = ($t['role'] ?? '') === 'Ketua';
                     $pid = (int) $t['id'];
                 ?>
@@ -564,7 +598,7 @@ $teamCnt     = count($teams ?? []);
                                 <small><?= e($meta) ?></small>
                             </span>
                             <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
-                            <?php if ($isLead && !$isK): ?>
+                            <?php if ($isManager && !$isK): ?>
                             <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                   data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
                                   data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger">

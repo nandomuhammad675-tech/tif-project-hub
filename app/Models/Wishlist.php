@@ -65,16 +65,17 @@ class Wishlist extends Model
         return $stmt->fetchAll();
     }
 
-    public function add(int $groupId, int $accountUserId, int $projectId): bool
+    public function add(int $groupId, int $userId, int $projectId): bool
     {
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_groups
-                 WHERE id = ? AND account_user_id = ? AND manager_user_id = ? AND status = 'active'
-                 FOR UPDATE"
+                "SELECT pg.id FROM project_groups pg
+                 JOIN project_group_members gm ON gm.group_id = pg.id
+                 WHERE pg.id = ? AND gm.student_user_id = ? AND pg.status = 'active'
+                 LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$groupId, $accountUserId, $accountUserId]);
+            $stmt->execute([$groupId, $userId]);
             if (!$stmt->fetch()) {
                 $this->db->rollBack();
                 return false;
@@ -96,7 +97,7 @@ class Wishlist extends Model
                     'INSERT INTO wishlists (user_id, group_id, project_id, created_at)
                      VALUES (?, ?, ?, NOW())'
                 );
-                $stmt->execute([$accountUserId, $groupId, $projectId]);
+                $stmt->execute([$userId, $groupId, $projectId]);
             }
             $this->db->commit();
             return true;

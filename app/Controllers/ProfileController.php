@@ -11,9 +11,41 @@ use App\Models\Project;
 use App\Models\ProjectClaim;
 use App\Models\WarSetting;
 use App\Models\ProjectGroup;
+use App\Models\IntegrityDocument;
 
 class ProfileController extends Controller
 {
+    public function viewIntegrity(): void
+    {
+        Auth::requireStudent();
+        $this->serveIntegrity(false);
+    }
+
+    public function downloadIntegrity(): void
+    {
+        Auth::requireStudent();
+        $this->serveIntegrity(true);
+    }
+
+    private function serveIntegrity(bool $download): void
+    {
+        $document = (new IntegrityDocument())->latestPublished();
+        $path = $document ? (new IntegrityDocument())->storagePath($document) : null;
+        if (!$path) {
+            http_response_code(404);
+            echo 'Dokumen Pakta Integritas belum tersedia.';
+            return;
+        }
+        $originalName = preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) $document['original_name']);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . $originalName . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($path);
+        exit;
+    }
+
     public function index(): void
     {
         Auth::requireStudent();
@@ -31,6 +63,25 @@ class ProfileController extends Controller
         }
 
         $teams = $this->teamsForUser($groupId);
+        $integrityDocument = null;
+        try {
+            $stmt = \App\Core\Database::getInstance()->prepare(
+                "SELECT title, description, filename, original_name, published_at
+                 FROM integrity_documents
+                 WHERE status = 'published'
+                 ORDER BY published_at DESC, id DESC
+                 LIMIT 1"
+            );
+            $stmt->execute();
+            $integrityDocument = $stmt->fetch() ?: null;
+        } catch (\Throwable $e) {
+            $integrityDocument = null;
+        }
+        $groupModel = new ProjectGroup();
+        $invitations = $groupModel->invitationsForUser((int) Auth::id());
+        $pendingInvitations = $groupId > 0
+            ? $groupModel->pendingInvitations($groupId)
+            : [];
 
         $this->view('student/profile', [
             'title'       => 'Profil Saya - TIF Hub',
@@ -40,6 +91,9 @@ class ProfileController extends Controller
             'claims'      => $claims,
             'activeClaim' => $activeClaim,
             'war'         => $war,
+            'integrityDocument' => $integrityDocument,
+            'invitations' => $invitations,
+            'pendingInvitations' => $pendingInvitations,
         ]);
     }
 
@@ -54,12 +108,27 @@ class ProfileController extends Controller
             return [];
         }
 
+        $userId = (int) Auth::id();
+        $isManager = (int) ($group['account_user_id'] ?? 0) === $userId
+            || (int) ($group['manager_user_id'] ?? 0) === $userId
+            || (int) ($group['created_by_user_id'] ?? 0) === $userId;
+        $leaderId = (int) ($group['leader_user_id'] ?? 0);
+        $members = $groupModel->members($groupId);
+        foreach ($members as &$member) {
+            $member['role_in_project'] = $leaderId > 0
+                && (int) ($member['student_user_id'] ?? $member['id'] ?? 0) === $leaderId
+                ? 'Ketua' : 'Anggota';
+        }
+        unset($member);
+
         return [[
             'id'      => $groupId,
             'title'   => (string) $group['name'],
             'slug'    => '',
-            'role'    => 'Ketua',
-            'members' => $groupModel->members($groupId),
+            'role'    => $leaderId === $userId ? 'Ketua' : 'Anggota',
+            'is_manager' => $isManager,
+            'leader_id' => $leaderId,
+            'members' => $members,
         ]];
     }
 
@@ -133,6 +202,11 @@ class ProfileController extends Controller
         $errors = Session::flash('field_errors');
         $tab    = Session::flash('tab');
         $teams  = $this->teamsForUser((int) Auth::groupId());
+        $groupModel = new ProjectGroup();
+        $invitations = $groupModel->invitationsForUser((int) Auth::id());
+        $pendingInvitations = (int) Auth::groupId() > 0
+            ? $groupModel->pendingInvitations((int) Auth::groupId())
+            : [];
 
         $this->view('student/profile_edit', [
             'title'   => 'Edit Profil - TIF Hub',
@@ -144,6 +218,8 @@ class ProfileController extends Controller
             'teams'   => $teams,
             'teamCnt' => count($teams),
             'csrf'    => Session::getCsrfToken(),
+            'invitations' => $invitations,
+            'pendingInvitations' => $pendingInvitations,
         ]);
     }
 
@@ -299,8 +375,23 @@ class ProfileController extends Controller
     }
 
     // ------------------------------------------------------------
-    // Kelompok akun bersama: pengelola menambah / mengeluarkan identitas anggota
+    // Kelompok individu: membuat, mengundang, dan mengelola anggota secara eksplisit
     // ------------------------------------------------------------
+
+    public function createGroup(): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $name = trim((string) $this->input('name', ''));
+        $result = (new ProjectGroup())->createForUser((int) Auth::id(), $name);
+        if ($result['success'] && !empty($result['group_id'])) {
+            Session::set('group_id', (int) $result['group_id']);
+        }
+        $this->teamResult((bool) $result['success'], $result['message']);
+    }
 
     public function updateGroupName(): void
     {
@@ -332,7 +423,7 @@ class ProfileController extends Controller
 
         $groupId = (int) Auth::groupId();
         $group = (new ProjectGroup())->findActive($groupId);
-        if (!$group || (int) $group['account_user_id'] !== (int) Auth::id()) {
+        if (!$group || !(new ProjectGroup())->canManage($groupId, (int) Auth::id())) {
             $this->json(['results' => []], 403);
         }
 
@@ -342,12 +433,107 @@ class ProfileController extends Controller
         }
 
         $rows = (new ProjectGroup())->searchAvailableStudents($q, $groupId, 8);
-        $this->json(['results' => array_map(fn($r) => [
+        $message = null;
+        if (!$rows) {
+            $exactUser = (new User())->findByNim($q);
+            if (!$exactUser) {
+                $exactUser = (new User())->findByEmail($q);
+            }
+            if (!$exactUser && mb_strlen($q) >= 3) {
+                $users = (new User())->searchAvailableStudents($q, 8);
+                $exactUser = $users[0] ?? null;
+            }
+            if ($exactUser) {
+                $db = \App\Core\Database::getInstance();
+                $stmt = $db->prepare(
+                    "SELECT pg.name
+                     FROM project_group_members gm
+                     JOIN project_groups pg ON pg.id = gm.group_id
+                     WHERE gm.student_user_id = ? AND pg.status = 'active'
+                     LIMIT 1"
+                );
+                $stmt->execute([(int) $exactUser['id']]);
+                $existingGroup = $stmt->fetch();
+                if ($existingGroup) {
+                    $message = (string) $exactUser['name'] . ' sudah tergabung aktif dalam kelompok ' . $existingGroup['name'] . '.';
+                }
+            }
+        }
+        $this->json(['message' => $message, 'results' => array_map(fn($r) => [
             'id'    => (int) $r['id'],
             'name'  => (string) $r['name'],
             'nim'   => (string) ($r['nim'] ?? ''),
             'class' => (string) ($r['class'] ?? ''),
+            'email' => (string) ($r['email'] ?? ''),
         ], $rows)]);
+    }
+
+    public function sendInvitation(): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid.');
+        }
+        $inviteeId = (int) $this->input('user_id', 0);
+        $res = (new ProjectGroup())->sendInvitation(
+            (int) Auth::groupId(),
+            (int) Auth::id(),
+            $inviteeId
+        );
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function acceptInvitation(string $id): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid.');
+        }
+        $res = (new ProjectGroup())->resolveInvitation((int) $id, (int) Auth::id(), 'accepted');
+        if ($res['success']) {
+            $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+            if (!$group) {
+                $this->teamResult(false, 'Undangan berhasil diproses, tetapi keanggotaan kelompok tidak dapat dimuat.');
+            }
+            Session::set('group_id', (int) $group['id']);
+        }
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function rejectInvitation(string $id): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid.');
+        }
+        $res = (new ProjectGroup())->resolveInvitation((int) $id, (int) Auth::id(), 'rejected');
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function cancelInvitation(string $id): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid.');
+        }
+        $res = (new ProjectGroup())->cancelInvitation((int) $id, (int) Auth::id());
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function updateGroupLeader(): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid.');
+        }
+        $leader = trim((string) $this->input('leader_user_id', ''));
+        $leaderId = $leader === '' ? null : (int) $leader;
+        $res = (new ProjectGroup())->setLeader(
+            (int) Auth::groupId(),
+            (int) Auth::id(),
+            $leaderId
+        );
+        $this->teamResult($res['success'], $res['message']);
     }
 
     public function addMember(string $id): void
@@ -362,7 +548,11 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $res = (new ProjectGroup())->addMember($groupId, (int) Auth::id(), (int) $this->input('user_id', 0));
+        $res = (new ProjectGroup())->sendInvitation(
+            $groupId,
+            (int) Auth::id(),
+            (int) $this->input('user_id', 0)
+        );
         $this->teamResult($res['success'], $res['message']);
     }
 
@@ -378,17 +568,7 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $name = $this->input('name', '');
-        $nim = $this->input('nim', '');
-        $class = $this->input('class', '');
-        $res = (new ProjectGroup())->addManualMember(
-            $groupId,
-            (int) Auth::id(),
-            is_string($name) ? $name : '',
-            is_string($nim) ? $nim : '',
-            is_string($class) ? $class : ''
-        );
-        $this->teamResult($res['success'], $res['message']);
+        $this->teamResult(false, 'Anggota harus ditambahkan melalui undangan akun mahasiswa.');
     }
 
     public function removeMember(string $id): void

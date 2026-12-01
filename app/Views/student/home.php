@@ -469,7 +469,7 @@ $statusMap = [
         ['bolt',   'Satu proyek, satu kelompok pemilik', 'Satu proyek hanya boleh memiliki <strong>satu kelompok pemilik</strong>. Proyek yang diklaim otomatis terkunci.', '', 'Pemilik Tunggal'],
         ['ticket', 'Satu klaim proyek per semester', 'Setiap kelompok hanya boleh mengklaim <strong>satu proyek per semester</strong>.', '', 'Satu Jatah'],
         ['ban',    'Klaim kedua ditolak', 'Klaim kedua pada semester yang sama <strong>ditolak otomatis</strong> dan dicatat sebagai percobaan pelanggaran.', 'is-warn', 'Ditolak'],
-        ['server', 'Validasi oleh backend', 'Semua klaim wajib divalidasi oleh <strong>backend</strong> untuk periode, semester, ketersediaan, dan kepemilikan.', '', 'Keamanan Server'],
+        ['server', 'Validasi otomatis', 'Setiap klaim diperiksa oleh sistem secara otomatis untuk periode, semester, ketersediaan proyek, dan kepemilikan kelompok.', '', 'Cek Otomatis'],
     ];
     $ruleIcons = [
         'bolt'   => '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',

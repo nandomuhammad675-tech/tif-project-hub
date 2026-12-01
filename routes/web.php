@@ -38,10 +38,13 @@ $router->post('/wishlists/{id}/claim',  'WishlistController@claim',  ['student']
 
 // Student - Profile
 $router->get('/profile', 'ProfileController@index', ['student']);
+$router->get('/pakta/view', 'ProfileController@viewIntegrity', ['student']);
+$router->get('/pakta/download', 'ProfileController@downloadIntegrity', ['student']);
 $router->post('/profile/avatar', 'ProfileController@updateAvatar', ['student']);
 $router->post('/profile/avatar/remove', 'ProfileController@removeAvatar', ['student']);
 $router->get('/profile/edit', 'ProfileController@edit', ['student']);
 $router->post('/profile/group/name', 'ProfileController@updateGroupName', ['student']);
+$router->post('/profile/group/create', 'ProfileController@createGroup', ['student']);
 $router->post('/profile/update', 'ProfileController@update', ['student']);
 $router->post('/profile/password', 'ProfileController@updatePassword', ['student']);
 $router->get('/profile/students/search', 'ProfileController@searchStudents', ['student']);
@@ -49,6 +52,11 @@ $router->post('/profile/projects/{id}/members/add', 'ProfileController@addMember
 $router->post('/profile/projects/{id}/members/remove', 'ProfileController@removeMember', ['student']);
 $router->post('/profile/members/manual', 'ProfileController@addManualMember', ['student']);
 $router->post('/profile/projects/{id}/leave', 'ProfileController@leaveProject', ['student']);
+$router->post('/profile/invitations', 'ProfileController@sendInvitation', ['student']);
+$router->post('/profile/invitations/{id}/accept', 'ProfileController@acceptInvitation', ['student']);
+$router->post('/profile/invitations/{id}/reject', 'ProfileController@rejectInvitation', ['student']);
+$router->post('/profile/invitations/{id}/cancel', 'ProfileController@cancelInvitation', ['student']);
+$router->post('/profile/group/leader', 'ProfileController@updateGroupLeader', ['student']);
 
 // Admin
 $router->get('/admin', 'AdminController@dashboard', ['admin']);
@@ -78,6 +86,11 @@ $router->post('/admin/projects/{id}/delete', 'AdminController@projectDelete',  [
 // Admin - Project War
 $router->get('/admin/war',                    'AdminController@war',              ['admin']);
 $router->post('/admin/war',                   'AdminController@warUpdate',        ['admin']);
+$router->post('/admin/war/pakta/upload',      'AdminController@integrityUpload',  ['admin']);
+$router->post('/admin/war/pakta/{id}/publish','AdminController@integrityPublish', ['admin']);
+$router->post('/admin/war/pakta/{id}/unpublish','AdminController@integrityUnpublish', ['admin']);
+$router->post('/admin/war/pakta/{id}/delete', 'AdminController@integrityDelete',  ['admin']);
+$router->get('/admin/pakta/view/{id}',        'AdminController@integrityView',    ['admin']);
 $router->get('/admin/claims',                 'AdminController@claims',           ['admin']);
 $router->get('/admin/claims/{id}',            'AdminController@claimShow',        ['admin']);
 $router->get('/admin/violations',             'AdminController@violations',       ['admin']);

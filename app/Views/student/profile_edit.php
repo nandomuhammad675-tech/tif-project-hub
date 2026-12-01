@@ -417,15 +417,67 @@ $maxSem = 5;
                     <span>Hanya <strong>pengelola akun kelompok</strong> yang dapat menambah atau mengeluarkan anggota. Satu mahasiswa hanya boleh tergabung pada satu kelompok aktif, dan perubahan tersimpan permanen.</span>
                 </div>
 
+                <?php if (!empty($invitations)): ?>
+                <div class="team-card">
+                    <div class="team-head"><div><h3>Undangan Kelompok</h3></div></div>
+                    <ul class="team-list">
+                        <?php foreach ($invitations as $inv): ?>
+                        <li class="team-row">
+                            <span class="team-info">
+                                <strong><?= e($inv['group_name']) ?></strong>
+                                <small>Diundang oleh <?= e($inv['inviter_name']) ?></small>
+                            </span>
+                            <form method="POST" action="/profile/invitations/<?= (int) $inv['id'] ?>/accept">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <button type="submit" class="btn btn-primary btn-sm">Terima Undangan</button>
+                            </form>
+                            <form method="POST" action="/profile/invitations/<?= (int) $inv['id'] ?>/reject">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <button type="submit" class="btn btn-outline btn-sm">Tolak</button>
+                            </form>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+                <?php endif; ?>
+
+                <?php if (!empty($pendingInvitations)): ?>
+                <div class="team-card">
+                    <div class="team-head"><div><h3>Undangan Pending</h3></div></div>
+                    <ul class="team-list">
+                        <?php foreach ($pendingInvitations as $inv): ?>
+                        <li class="team-row">
+                            <span class="team-info">
+                                <strong><?= e($inv['name']) ?></strong>
+                                <small><?= e(trim((string) ($inv['nim'] ?? '') . (!empty($inv['class']) ? ' · ' . $inv['class'] : ''))) ?></small>
+                            </span>
+                            <form method="POST" action="/profile/invitations/<?= (int) $inv['id'] ?>/cancel">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="_from" value="settings">
+                                <button type="submit" class="btn btn-outline btn-sm">Batalkan</button>
+                            </form>
+                        </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+                <?php endif; ?>
+
                 <?php if (empty($teams)): ?>
                 <div class="mb-empty">
                     <?= icon('users') ?>
                     <h3>Belum ada kelompok proyek</h3>
-                    <p>Kelompok akan muncul di sini setelah kamu memiliki proyek dari Project War atau ditetapkan sebagai Ketua oleh admin.</p>
-                    <a href="/projects" class="btn btn-primary btn-sm"><?= icon('folder') ?> Jelajahi Proyek</a>
+                    <p>Login atau registrasi tidak otomatis membuat atau menambahkanmu ke kelompok. Buat kelompokmu terlebih dahulu, lalu kirim undangan kepada anggota.</p>
+                    <form class="team-name-form" method="POST" action="/profile/group/create" style="margin:.8rem auto 0;">
+                        <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="_from" value="settings">
+                        <label for="create-team-name">Nama kelompok</label>
+                        <input type="text" id="create-team-name" name="name" maxlength="150" minlength="3" placeholder="Contoh: Kelompok Project War" required>
+                        <button type="submit" class="btn btn-primary btn-sm">Buat Kelompok</button>
+                    </form>
                 </div>
                 <?php else: ?>
                     <?php foreach ($teams as $t):
+                        $isManager = !empty($t['is_manager']);
                         $isLead = ($t['role'] ?? '') === 'Ketua';
                         $pid = (int) $t['id'];
                     ?>
@@ -434,13 +486,27 @@ $maxSem = 5;
                             <div>
                                 <span class="team-kicker<?= $isLead ? ' is-lead' : '' ?>"><?= $isLead ? icon('star') . ' Kamu adalah Ketua' : icon('user') . ' Kamu adalah Anggota' ?></span>
                                 <h3><?= e($t['title']) ?></h3>
-                                <?php if ($isLead): ?>
+                                <?php if ($isManager): ?>
                                 <form class="team-name-form" method="POST" action="/profile/group/name">
                                     <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                     <input type="hidden" name="_from" value="settings">
                                     <label for="team-name-<?= $pid ?>">Ubah nama kelompok</label>
                                     <input type="text" id="team-name-<?= $pid ?>" name="name" value="<?= e($t['title']) ?>" maxlength="150" required>
                                     <button type="submit" class="btn btn-primary btn-sm">Simpan nama</button>
+                                </form>
+                                <form class="team-name-form" method="POST" action="/profile/group/leader">
+                                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                    <input type="hidden" name="_from" value="settings">
+                                    <label for="leader-<?= $pid ?>">Ketua Kelompok</label>
+                                    <select id="leader-<?= $pid ?>" name="leader_user_id" class="form-control">
+                                        <option value="">Ketua Kelompok Belum Ditentukan</option>
+                                        <?php foreach ($t['members'] as $m): ?>
+                                        <option value="<?= (int) ($m['student_user_id'] ?? $m['id']) ?>" <?= (int) ($t['leader_id'] ?? 0) === (int) ($m['student_user_id'] ?? $m['id']) ? 'selected' : '' ?>>
+                                            <?= e($m['name']) ?><?= !empty($m['nim']) ? ' · ' . e($m['nim']) : '' ?><?= !empty($m['class']) ? ' · ' . e($m['class']) : '' ?>
+                                        </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm">Simpan Ketua</button>
                                 </form>
                                 <?php endif; ?>
                             </div>
@@ -460,7 +526,7 @@ $maxSem = 5;
                                     <small><?= e($meta !== '' ? $meta : 'NIM belum diisi') ?></small>
                                 </span>
                                 <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
-                                <?php if ($isLead && !$isK): ?>
+                                <?php if ($isManager && !$isK): ?>
                                 <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                       data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
                                       data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger"
@@ -475,24 +541,23 @@ $maxSem = 5;
                             <?php endforeach; ?>
                         </ul>
 
-                        <?php if ($isLead): ?>
+                        <?php if ($isManager): ?>
                         <div class="team-add">
-                            <h4>Tambah anggota manual</h4>
-                            <p>Isi nama, NIM, dan kelas. Data ini tidak membuat akun/login baru.</p>
-                            <form class="team-manual-form" method="POST" action="/profile/members/manual">
-                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                                <input type="hidden" name="_from" value="settings">
-                                <label>Nama
-                                    <input type="text" name="name" minlength="3" maxlength="100" required autocomplete="off">
-                                </label>
-                                <label>NIM
-                                    <input type="text" name="nim" maxlength="20" required autocomplete="off">
-                                </label>
-                                <label>Kelas
-                                    <input type="text" name="class" maxlength="20" autocomplete="off">
-                                </label>
-                                <button type="submit" class="btn btn-primary btn-sm">Tambah anggota</button>
-                            </form>
+                                            <h4>Cari &undang anggota</h4>
+                                            <p>Cari berdasarkan nama, NIM, atau email akun. Undangan dikirim ke akun mahasiswa dan harus diterima.</p>
+                                            <form class="team-manual-form" method="POST" action="/profile/invitations">
+                                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                                <input type="hidden" name="_from" value="settings">
+                                                <label>Nama, NIM, atau email
+                                                    <input type="text" id="member-search-<?= $pid ?>" minlength="2" placeholder="Contoh: 2341720001 atau nama mahasiswa" autocomplete="off">
+                                                </label>
+                                                <label>Mahasiswa
+                                                    <select name="user_id" id="member-select-<?= $pid ?>" class="form-control" required>
+                                                        <option value="">Cari mahasiswa terlebih dahulu</option>
+                                                    </select>
+                                                </label>
+                                                <button type="submit" class="btn btn-primary btn-sm">Kirim Undangan</button>
+                                            </form>
                         </div>
                         <?php else: ?>
                         <div class="team-foot">
@@ -689,6 +754,45 @@ $maxSem = 5;
 
         document.querySelectorAll('.ed-field select').forEach(enhance);
     })();
+
+    /* ---------- Pencarian mahasiswa dan pengiriman undangan ---------- */
+    document.querySelectorAll('[id^="member-search-"]').forEach(function (input) {
+        var pid = input.id.replace('member-search-', '');
+        var select = document.getElementById('member-select-' + pid);
+        var timer = null;
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            var q = input.value.trim();
+            if (q.length < 2) {
+                select.innerHTML = '<option value="">Cari mahasiswa terlebih dahulu</option>';
+                return;
+            }
+            timer = setTimeout(function () {
+                fetch('/profile/students/search?q=' + encodeURIComponent(q), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+                    .then(function (data) {
+                        select.innerHTML = '';
+                        var rows = data.results || [];
+                        if (!rows.length) {
+                            select.innerHTML = '<option value="">Mahasiswa tidak ditemukan</option>';
+                            if (data.message) {
+                                select.innerHTML = '<option value="">'+data.message+'</option>';
+                            }
+                            return;
+                        }
+                        rows.forEach(function (r) {
+                            var o = document.createElement('option');
+                            o.value = r.id;
+                            o.textContent = r.name + ' · ' + (r.nim || '-') + ' · ' + (r.class || '-') + (r.email ? ' · ' + r.email : '');
+                            select.appendChild(o);
+                        });
+                    })
+                    .catch(function () {
+                        select.innerHTML = '<option value="">Mahasiswa tidak ditemukan</option>';
+                    });
+            }, 250);
+        });
+    });
 
     /* ---------- Tab ---------- */
     var tabs = document.querySelectorAll('.ed-tab');

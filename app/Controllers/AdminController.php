@@ -12,6 +12,7 @@ use App\Models\Semester;
 use App\Models\WarSetting;
 use App\Models\ProjectClaim;
 use App\Models\ClaimViolation;
+use App\Models\IntegrityDocument;
 use App\Helpers\ImageUploader;
 
 class AdminController extends Controller
@@ -622,6 +623,7 @@ class AdminController extends Controller
         Auth::requireAdmin();
         $warModel = new WarSetting();
         $claimModel = new ProjectClaim();
+        $integrityModel = new IntegrityDocument();
         $war = $warModel->current();
         $semesterId = (int) ($war['active_semester_id'] ?? ((new Semester())->allOrdered()[0]['id'] ?? 1));
         $claimedCount = $semesterId ? $claimModel->countClaimedInSemester($semesterId) : 0;
@@ -639,6 +641,7 @@ class AdminController extends Controller
             'semesters'      => $semesters,
             'activeSemesterId' => $activeSemesterId,
             'csrf'           => Session::getCsrfToken(),
+            'integrityDocument' => $integrityModel->latest(),
         ]);
     }
 
@@ -683,6 +686,85 @@ class AdminController extends Controller
         $warModel->updateSettings($data, (int) Auth::id());
         Session::flash('success', 'Pengaturan Project War disimpan.');
         $this->redirect('/admin/war');
+    }
+
+    public function integrityUpload(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $file = $_FILES['pakta_document'] ?? null;
+        if (!is_array($file)) {
+            $file = ['error' => UPLOAD_ERR_NO_FILE];
+        }
+        $result = (new IntegrityDocument())->upload(
+            $file,
+            (int) Auth::id(),
+            (string) $this->input('title', ''),
+            (string) $this->input('description', '')
+        );
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityPublish(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->publish((int) $id, (int) Auth::id());
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityUnpublish(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->unpublish((int) $id);
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityDelete(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->deleteDraft((int) $id);
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityView(string $id): void
+    {
+        Auth::requireAdmin();
+        $stmt = \App\Core\Database::getInstance()->prepare(
+            'SELECT * FROM integrity_documents WHERE id = ?'
+        );
+        $stmt->execute([(int) $id]);
+        $document = $stmt->fetch();
+        $path = $document ? (new IntegrityDocument())->storagePath($document) : null;
+        if (!$path) {
+            http_response_code(404);
+            echo 'Dokumen tidak ditemukan.';
+            return;
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) $document['original_name']) . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     public function claims(): void

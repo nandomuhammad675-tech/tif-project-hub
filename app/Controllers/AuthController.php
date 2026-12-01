@@ -78,12 +78,7 @@ class AuthController extends Controller
 
         if (($user['role'] ?? '') === 'mahasiswa') {
             $group = (new ProjectGroup())->resolveLoginGroup((int) $user['id']);
-            if (!$group) {
-                Session::flash('error', 'Akun mahasiswa ini sudah menjadi anggota kelompok. Gunakan email dan password akun kelompok untuk login.');
-                Session::flash('old_email', $email);
-                $this->redirect('/login');
-            }
-            $user['group_id'] = (int) $group['id'];
+            $user['group_id'] = $group ? (int) $group['id'] : null;
         }
 
         Auth::login($user);
