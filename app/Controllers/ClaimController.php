@@ -6,6 +6,8 @@ use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
 use App\Models\ProjectClaim;
+use App\Models\ProjectGroup;
+use App\Models\Semester;
 use App\Models\WarSetting;
 
 class ClaimController extends Controller
@@ -19,21 +21,44 @@ class ClaimController extends Controller
         $this->warModel = new WarSetting();
     }
 
+    private function activeGroupId(): int
+    {
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
+        return $groupId;
+    }
+
     public function select(): void
     {
         Auth::requireStudent();
 
-        $war = $this->warModel->current();
-        $warActive = $this->warModel->isWarActive($war);
-        $groupId = (int) Auth::groupId();
-
-        $userClaim = null;
-        if ($war && !empty($war['active_semester_id'])) {
-            $userClaim = $this->claimModel->findByGroupAndSemester($groupId, (int) $war['active_semester_id']);
+        $studentSemester = (new Semester())->forStudent((int) Auth::id());
+        $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
+        if ($studentSemesterId <= 0) {
+            $message = match ($studentSemester['status'] ?? '') {
+                'not_started' => 'Semester awal masuk Anda belum dimulai. Klaim proyek belum tersedia.',
+                'period_not_configured' => 'Periode akademik aktif belum diatur Admin.',
+                'cohort_incomplete' => 'Angkatan belum dilengkapi Admin.',
+                default => 'Data semester mahasiswa belum dapat dihitung. Hubungi Admin.',
+            };
+            Session::flash('error', $message);
+            $this->redirect('/');
+            return;
         }
 
+        $war = $this->warModel->current();
+        $warActive = $this->warModel->isWarActive($war);
+        $groupId = $this->activeGroupId();
+
+        $userClaim = $this->claimModel->findForStudentAndSemester(
+            (int) Auth::id(),
+            $groupId,
+            $studentSemesterId
+        );
+
         if ($userClaim) {
-            Session::flash('info', 'Anda sudah memiliki tiket proyek pada semester aktif.');
+            Session::flash('info', 'Anda atau kelompok Anda sudah memiliki tiket proyek untuk semester ini.');
             $this->redirect('/profile');
             return;
         }
@@ -44,14 +69,17 @@ class ClaimController extends Controller
             return;
         }
 
-        $projects = $this->claimModel->getAvailableProjects((int) $war['active_semester_id']);
+        $projects = $this->claimModel->getProjectsForClaiming($studentSemesterId);
 
         $this->view('claims/select', [
-            'title'    => 'Pilih Proyek - Klaim Proyek',
-            'user'     => Auth::user(),
-            'war'      => $war,
-            'projects' => $projects,
-            'csrf'     => Session::getCsrfToken(),
+            'title'           => 'Pilih Proyek - Klaim Proyek',
+            'user'            => Auth::user(),
+            'war'             => $war,
+            'projects'        => $projects,
+            'studentSemester' => $studentSemester,
+            'hasClaim'        => $userClaim !== null,
+            'warActive'       => $warActive,
+            'csrf'            => Session::getCsrfToken(),
         ]);
     }
 
@@ -64,6 +92,8 @@ class ClaimController extends Controller
             return;
         }
 
+        $groupId = $this->activeGroupId();
+
         $projectId = (int) $this->input('project_id', 0);
         if ($projectId <= 0) {
             Session::flash('error', 'Pilih satu proyek terlebih dahulu.');
@@ -71,7 +101,7 @@ class ClaimController extends Controller
             return;
         }
 
-        $result = $this->claimModel->claim($projectId, (int) Auth::id(), (int) Auth::groupId());
+        $result = $this->claimModel->claim($projectId, (int) Auth::id(), $groupId);
 
         if ($result['success']) {
             Session::flash('success', $result['message']);
@@ -91,7 +121,11 @@ class ClaimController extends Controller
     {
         Auth::requireStudent();
 
-        $claim = $this->claimModel->findOwnedByGroup((int) $id, (int) Auth::groupId());
+        $claim = $this->claimModel->findVisibleToStudent(
+            (int) $id,
+            (int) Auth::id(),
+            $this->activeGroupId()
+        );
         if (!$claim) {
             http_response_code(404);
             echo 'Tiket tidak ditemukan.';
@@ -102,6 +136,7 @@ class ClaimController extends Controller
             'title' => 'Tiket ' . $claim['ticket_code'] . ' - TIF Hub',
             'user'  => Auth::user(),
             'claim' => $claim,
+            'integrityDocument' => (new \App\Models\IntegrityDocument())->latestPublished(),
         ]);
     }
 }

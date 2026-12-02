@@ -1,7 +1,7 @@
 <?php
 use App\Helpers\ImageUploader;
 $studentAvatar = ImageUploader::avatarUrl($student['avatar'] ?? null);
-$isActive = !empty($student['is_active']);
+$isActive = ($student['status'] ?? '') === 'active';
 ?>
 <style>
     .st-grid {
@@ -238,6 +238,7 @@ $isActive = !empty($student['is_active']);
         <?php else: ?>
             <span class="adm-badge adm-badge-muted"><span class="adm-badge-dot"></span> Akun Nonaktif</span>
         <?php endif; ?>
+        <a href="/admin/students/<?= (int) $student['id'] ?>/edit" class="btn btn-outline"><?= icon('edit') ?> Edit Mahasiswa</a>
     </div>
 </div>
 
@@ -266,7 +267,7 @@ $isActive = !empty($student['is_active']);
             <div class="st-mini">
                 <div class="st-mini-box">
                     <small>Semester</small>
-                    <strong><?= !empty($student['semester']) ? 'Smst ' . (int) $student['semester'] : '-' ?></strong>
+                    <strong><?= e($student['semester_display'] ?? 'Perlu dilengkapi Admin') ?></strong>
                 </div>
                 <div class="st-mini-box">
                     <small>Kelas</small>
@@ -308,8 +309,26 @@ $isActive = !empty($student['is_active']);
                 <span class="st-row-val"><?= e($student['class'] ?: '-') ?></span>
             </div>
             <div class="st-row">
-                <span class="st-row-lbl"><span class="st-row-ico"><?= icon('graduation') ?></span> Semester</span>
-                <span class="st-row-val"><?= !empty($student['semester']) ? 'Semester ' . (int) $student['semester'] : '-' ?></span>
+                <span class="st-row-lbl"><span class="st-row-ico"><?= icon('calendar') ?></span> Angkatan / Awal Masuk</span>
+                <span class="st-row-val">
+                    <?php if (!empty($student['admission_year'])): ?>
+                        <?= e($student['admission_year']) ?> / <?= e($student['entry_term'] ?: 'Ganjil') ?>
+                    <?php else: ?>
+                        Perlu dilengkapi Admin
+                    <?php endif; ?>
+                </span>
+            </div>
+            <div class="st-row">
+                <span class="st-row-lbl"><span class="st-row-ico"><?= icon('graduation') ?></span> Program Studi</span>
+                <span class="st-row-val"><?= !empty($student['program']) ? e($student['program']) : 'Perlu dilengkapi Admin' ?></span>
+            </div>
+            <div class="st-row">
+                <span class="st-row-lbl"><span class="st-row-ico"><?= icon('graduation') ?></span> Semester Otomatis</span>
+                <span class="st-row-val"><?= e($student['semester_display'] ?? 'Perlu dilengkapi Admin') ?></span>
+            </div>
+            <div class="st-row">
+                <span class="st-row-lbl"><span class="st-row-ico"><?= icon('shield') ?></span> Status Mahasiswa</span>
+                <span class="st-row-val"><?= e(str_replace('_', ' ', ucfirst($student['academic_status'] ?? 'aktif'))) ?></span>
             </div>
             <div class="st-row">
                 <span class="st-row-lbl"><span class="st-row-ico"><?= icon('shield') ?></span> Status Akun</span>
@@ -329,7 +348,16 @@ $isActive = !empty($student['is_active']);
 
         <div class="st-note">
             <?= icon('shield') ?>
-            <span>Akun mahasiswa dikelola mandiri oleh masing-masing pengguna melalui halaman Profil. Klik pill NIM atau Email untuk menyalin cepat.</span>
+            <span>Password tidak ditampilkan di halaman ini. Password awal dan hasil reset menggunakan NIM; mahasiswa dapat menggantinya melalui Profil → Keamanan.</span>
         </div>
+
+        <form method="POST" action="/admin/students/<?= (int) $student['id'] ?>/reset-password"
+              data-confirm="Password akan diganti dan password lama tidak dapat digunakan."
+              data-confirm-title="Reset password mahasiswa?"
+              data-confirm-ok="Ya, reset password"
+              data-confirm-variant="danger">
+            <input type="hidden" name="_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <button type="submit" class="btn btn-outline mt-2">Reset Password</button>
+        </form>
     </section>
 </div>

@@ -38,6 +38,11 @@ class Auth
             Session::set('user_avatar', $avatar);
         }
 
+        $semester = null;
+        if (self::isStudent()) {
+            $semester = (new \App\Models\Semester())->forStudent((int) Session::get('user_id'));
+        }
+
         return [
             'id'       => Session::get('user_id'),
             'nim'      => Session::get('user_nim'),
@@ -45,7 +50,11 @@ class Auth
             'email'    => Session::get('user_email'),
             'role'     => Session::get('user_role'),
             'class'    => Session::get('user_class'),
-            'semester' => Session::get('user_semester'),
+            'must_change_password' => (bool) Session::get('must_change_password', false),
+            'semester' => $semester !== null && array_key_exists('number', $semester)
+                ? $semester['number']
+                : (self::isStudent() ? null : Session::get('user_semester')),
+            'semester_label' => $semester['name'] ?? null,
             'avatar'   => Session::get('user_avatar') ?: null,
             'group_id' => Session::get('group_id'),
         ];
@@ -103,6 +112,7 @@ class Auth
         Session::remove('user_class');
         Session::remove('user_semester');
         Session::remove('user_avatar');
+        Session::remove('must_change_password');
         Session::set('user_id', $user['id']);
         if (($user['role'] ?? '') === 'mahasiswa' && !empty($user['group_id'])) {
             Session::set('group_id', (int) $user['group_id']);
@@ -113,6 +123,7 @@ class Auth
         Session::set('user_role', $user['role']);
         Session::set('user_class', $user['class'] ?? null);
         Session::set('user_semester', $user['semester'] ?? null);
+        Session::set('must_change_password', !empty($user['must_change_password']));
 
         // Regenerasi session ID untuk keamanan
         session_regenerate_id(true);
@@ -170,6 +181,9 @@ class Auth
             header('Location: /login');
             exit;
         }
+
+        Session::set('must_change_password', !empty($user['must_change_password']));
+        (new \App\Models\AcademicPeriod())->current();
     }
 
     /**

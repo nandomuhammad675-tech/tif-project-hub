@@ -21,13 +21,12 @@ class IntegrityDocument extends Model
         return $row ?: null;
     }
 
-    public function latest(): ?array
+    public function getAllDocuments(): array
     {
-        $stmt = $this->db->query(
-            'SELECT * FROM integrity_documents ORDER BY updated_at DESC, id DESC LIMIT 1'
-        );
-        $row = $stmt->fetch();
-        return $row ?: null;
+        return $this->db->query(
+            "SELECT * FROM integrity_documents
+             ORDER BY (status = 'published') DESC, updated_at DESC, id DESC"
+        )->fetchAll();
     }
 
     public function upload(array $file, int $adminId, string $title, string $description): array
@@ -96,18 +95,11 @@ class IntegrityDocument extends Model
         chmod($destination, 0640);
 
         try {
-            $this->db->beginTransaction();
-            $current = $this->latest();
-            if ($current) {
-                $this->db->prepare(
-                    "UPDATE integrity_documents SET status = 'draft', published_at = NULL, updated_at = NOW() WHERE id = ?"
-                )->execute([(int) $current['id']]);
-            }
             $stmt = $this->db->prepare(
                 'INSERT INTO integrity_documents
                     (title, description, filename, original_name, mime_type, file_size,
                      status, uploaded_by, published_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, \'published\', ?, NOW(), NOW(), NOW())'
+                 VALUES (?, ?, ?, ?, ?, ?, \'draft\', ?, NULL, NOW(), NOW())'
             );
             $stmt->execute([
                 $title,
@@ -119,12 +111,8 @@ class IntegrityDocument extends Model
                 $adminId,
             ]);
             $id = (int) $this->db->lastInsertId();
-            $this->db->commit();
-            return ['success' => true, 'message' => 'Dokumen PDF berhasil diunggah dan langsung diterbitkan.', 'id' => $id];
+            return ['success' => true, 'message' => 'Dokumen PDF berhasil diunggah sebagai draft. Periksa dokumen lalu terbitkan jika sudah siap.', 'id' => $id];
         } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
             @unlink($destination);
             error_log('[IntegrityDocument::upload] ' . $e->getMessage());
             return ['success' => false, 'message' => 'Metadata dokumen gagal disimpan.'];

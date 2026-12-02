@@ -16,7 +16,6 @@ foreach ($projects as $p) {
 ksort($cats);
 
 $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
-$check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 ?>
 <style>
     /* ===== Halaman Klaim Proyek (scoped: cs-*) ===== */
@@ -60,7 +59,7 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 
     /* Kartu proyek yang bisa dipilih */
     .cs-grid { margin-bottom: 1.5rem !important; }
-    .cs-card { position: relative; display: flex; cursor: pointer; border: 2px solid var(--border, #dbe8ee); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+    .cs-card { position: relative; display: flex; cursor: default; border: 2px solid var(--border, #dbe8ee); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
     .cs-card[hidden] { display: none; }
     .cs-card input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
     .cs-card .cs-check { position: absolute; top: .8rem; left: .8rem; z-index: 4; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.92); color: transparent; border: 2px solid rgba(3,121,146,.25); box-shadow: 0 4px 12px rgba(2,37,51,.12); transition: all .25s cubic-bezier(.2,.9,.3,1.4); }
@@ -116,16 +115,12 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 <section class="cs-hero">
     <span class="cs-eyebrow"><i></i> War Proyek Dibuka</span>
     <h1>Pilih Proyek untuk Diklaim</h1>
-    <p class="lead">Pilih <strong>satu</strong> proyek yang masih tersedia. Tiket baru diterbitkan setelah server berhasil menyimpan klaim kamu.</p>
+    <p class="lead">Jelajahi proyek dan buka detail untuk melihat informasi lengkapnya.</p>
 
     <div class="cs-meta">
         <span class="cs-chip">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
-            Semua Semester (1–5)
-        </span>
-        <span class="cs-chip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-            <?= (int) $total ?> proyek tersedia
+            <?= (int) $total ?> proyek
         </span>
         <?php if ($endsAt): ?>
         <span class="cs-chip">
@@ -137,7 +132,7 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 
     <div class="cs-steps" id="cs-steps">
         <div class="cs-step active" data-step="1"><b>1</b><span>Pilih proyek<small>Cari yang paling cocok</small></span></div>
-        <div class="cs-step" data-step="2"><b>2</b><span>Konfirmasi klaim<small>Cek lagi pilihanmu</small></span></div>
+        <div class="cs-step" data-step="2"><b>2</b><span>Buka detail & klaim<small>Pilih proyek yang diminati</small></span></div>
         <div class="cs-step" data-step="3"><b>3</b><span>Tiket terbit<small>Simpan sebagai bukti</small></span></div>
     </div>
 </section>
@@ -165,103 +160,67 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
     <span class="cs-count" id="cs-count" aria-live="polite">Menampilkan <?= (int) $total ?> proyek</span>
 </div>
 
-<form method="POST" action="/claims" id="form-claim-select" onsubmit="return onClaimSubmit(this)">
-    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-
-    <div class="project-grid cs-grid" id="cs-grid">
-        <?php foreach ($projects as $p):
-            $cat   = $p['category_name'] ?? 'Lainnya';
-            $techs = (string) ($p['technologies'] ?? '');
-            $hay   = mb_strtolower(($p['title'] ?? '') . ' ' . $techs . ' ' . ($p['course_name'] ?? '') . ' ' . ($p['short_desc'] ?? '') . ' ' . $cat);
-        ?>
-        <label class="project-card cs-card" data-cat="<?= e($cat) ?>" data-hay="<?= e($hay) ?>">
-            <input type="radio" name="project_id" value="<?= (int) $p['id'] ?>">
-            <span class="cs-check"><?= $check ?></span>
-            <div style="display:flex;flex-direction:column;width:100%;">
-                <div class="thumb">
-                    <?= project_thumb($p) ?>
-                    <span class="thumb-status"><span class="badge badge-glass" style="color:#065f46">● Tersedia</span></span>
-                </div>
-                <div class="body">
-                    <div class="badges">
-                        <span class="badge badge-primary"><?= e($cat) ?></span>
-                        <span class="badge badge-secondary"><?= e($p['semester_name'] ?? '-') ?></span>
-                    </div>
-                    <h3><?= e($p['title']) ?></h3>
-                    <p class="desc"><?= e($p['short_desc'] ?: truncate($p['description'] ?? '', 90)) ?></p>
-                    <?php if (!empty($p['course_name'])): ?>
-                    <p class="cs-course">MK: <b><?= e($p['course_name']) ?></b></p>
-                    <?php endif; ?>
-                    <div class="tech"><?= tech_tags($techs) ?></div>
-                    <div class="cs-pick">
-                        <span class="cs-pill"><?= $check ?><span class="cs-pill-t">Pilih proyek ini</span></span>
-                        <?php if (!empty($p['slug'])): ?>
-                        <a class="cs-detail" href="/projects/<?= e($p['slug']) ?>" target="_blank" rel="noopener">Lihat detail ↗</a>
-                        <?php endif; ?>
-                    </div>
-                </div>
+<div class="project-grid cs-grid" id="cs-grid">
+    <?php foreach ($projects as $p):
+        $cat   = $p['category_name'] ?? 'Lainnya';
+        $techs = (string) ($p['technologies'] ?? '');
+        $hay   = mb_strtolower(($p['title'] ?? '') . ' ' . $techs . ' ' . ($p['course_name'] ?? '') . ' ' . ($p['short_desc'] ?? '') . ' ' . $cat);
+        $isTaken = !empty($p['is_taken']);
+        $semesterMatches = !empty($p['is_all_semesters'])
+            || (int) ($p['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0);
+    ?>
+    <article class="project-card cs-card" data-cat="<?= e($cat) ?>" data-hay="<?= e($hay) ?>">
+        <a href="/projects/<?= e($p['slug']) ?>" class="thumb" aria-label="Lihat detail <?= e($p['title']) ?>">
+            <?= project_thumb($p) ?>
+            <span class="thumb-status"><span class="badge badge-glass" style="color:<?= $isTaken ? '#92400e' : (empty($p['is_claimable']) ? '#64748b' : '#065f46') ?>">● <?= $isTaken ? 'Sudah Diklaim' : (empty($p['is_claimable']) ? 'Klaim Belum Dibuka' : 'Tersedia') ?></span></span>
+        </a>
+        <div class="body">
+            <div class="badges">
+                <span class="badge badge-primary"><?= e($cat) ?></span>
+                <span class="badge badge-secondary"><?= e($p['semester_name'] ?? '-') ?></span>
             </div>
-        </label>
-        <?php endforeach; ?>
-    </div>
-
-    <div class="cs-empty" id="cs-empty">
-        <strong>Proyek tidak ditemukan</strong>
-        Coba kata kunci lain atau ganti filter kategori.
-    </div>
-
-    <div class="cs-bar" id="cs-bar">
-        <div class="cs-sel">
-            <span class="cs-sel-ico">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg>
-            </span>
-            <div style="min-width:0;">
-                <small>Proyek dipilih</small>
-                <strong id="cs-sel-title">Belum ada proyek dipilih</strong>
+            <h3><?= e($p['title']) ?></h3>
+            <p class="desc"><?= e($p['short_desc'] ?: truncate($p['description'] ?? '', 90)) ?></p>
+            <?php if (!empty($p['course_name'])): ?>
+            <p class="cs-course">MK: <b><?= e($p['course_name']) ?></b></p>
+            <?php endif; ?>
+            <div class="tech"><?= tech_tags($techs) ?></div>
+            <div class="cs-pick">
+                <a class="btn btn-outline btn-sm" href="/projects/<?= e($p['slug']) ?>">Detail</a>
+                <?php if ($isTaken): ?>
+                    <button class="btn btn-primary btn-sm" type="button" disabled>Sudah Diklaim</button>
+                <?php elseif (!$semesterMatches): ?>
+                    <button class="btn btn-primary btn-sm" type="button" disabled>Semester tidak sesuai</button>
+                <?php elseif (empty($p['is_claimable'])): ?>
+                    <button class="btn btn-primary btn-sm" type="button" disabled>Klaim belum dibuka</button>
+                <?php elseif ($warActive): ?>
+                    <form method="POST" action="/claims" data-confirm="Proyek akan diklaim untuk akun atau kelompok aktif Anda." data-confirm-title="Klaim proyek ini?" data-confirm-ok="Ya, klaim proyek" data-confirm-detail="<?= e($p['title']) ?>">
+                        <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="project_id" value="<?= (int) $p['id'] ?>">
+                        <button class="btn btn-primary btn-sm" type="submit">Klaim Proyek</button>
+                    </form>
+                <?php else: ?>
+                    <button class="btn btn-primary btn-sm" type="button" disabled>Periode klaim ditutup</button>
+                <?php endif; ?>
             </div>
         </div>
-        <button type="submit" class="btn btn-primary" id="btn-confirm-claim" disabled>
-            Konfirmasi Klaim Proyek
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </button>
-    </div>
-    <p class="cs-note">🔒 Setelah dikonfirmasi, pilihan tidak dapat diganti sendiri.</p>
-</form>
+    </article>
+    <?php endforeach; ?>
+</div>
+
+<div class="cs-empty" id="cs-empty">
+    <strong>Proyek tidak ditemukan</strong>
+    Coba kata kunci lain atau ganti filter kategori.
+</div>
 
 <script>
 (function () {
   var cards   = [].slice.call(document.querySelectorAll('.cs-card'));
-  var bar     = document.getElementById('cs-bar');
-  var selT    = document.getElementById('cs-sel-title');
-  var btn     = document.getElementById('btn-confirm-claim');
-  var steps   = document.querySelectorAll('.cs-step');
   var q       = document.getElementById('cs-q');
   var filters = document.querySelectorAll('.cs-filter');
   var countEl = document.getElementById('cs-count');
   var emptyEl = document.getElementById('cs-empty');
   var total   = cards.length, activeCat = '';
-
-  function setSteps(picked) {
-    steps.forEach(function (s) {
-      var n = +s.dataset.step;
-      s.classList.toggle('done',   n === 1 && picked);
-      s.classList.toggle('active', picked ? n === 2 : n === 1);
-    });
-  }
-
-  function sync() {
-    var picked = null;
-    cards.forEach(function (c) {
-      var on = c.querySelector('input').checked;
-      c.classList.toggle('is-selected', on);
-      c.querySelector('.cs-pill-t').textContent = on ? 'Dipilih' : 'Pilih proyek ini';
-      if (on) picked = c;
-    });
-    bar.classList.toggle('has', !!picked);
-    btn.disabled = !picked;
-    selT.textContent = picked ? picked.querySelector('h3').textContent.trim() : 'Belum ada proyek dipilih';
-    setSteps(!!picked);
-  }
 
   function applyFilter() {
     var term = (q.value || '').trim().toLowerCase(), shown = 0;
@@ -274,7 +233,6 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
     emptyEl.classList.toggle('show', shown === 0);
   }
 
-  cards.forEach(function (c) { c.querySelector('input').addEventListener('change', sync); });
   q.addEventListener('input', applyFilter);
   filters.forEach(function (f) {
     f.addEventListener('click', function () {
@@ -284,48 +242,6 @@ $check  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
       applyFilter();
     });
   });
-  sync(); // pulihkan state jika browser menyimpan pilihan (tombol Back)
 })();
-
-function onClaimSubmit(form) {
-  var btn = document.getElementById('btn-confirm-claim');
-  if (btn.dataset.loading === '1') return false;
-  if (form.dataset.confirmed === '1') return true;
-
-  var picked = form.querySelector('input[name=project_id]:checked');
-  if (!picked) {
-    tifAlert({
-      title: 'Belum ada proyek dipilih',
-      text: 'Pilih satu proyek terlebih dahulu sebelum mengonfirmasi klaim.',
-      variant: 'warning',
-      okText: 'Oke, aku pilih dulu'
-    });
-    return false;
-  }
-
-  var card = picked.closest('.project-card');
-  var titleEl = card ? card.querySelector('h3') : null;
-
-  tifConfirm({
-    title: 'Klaim proyek ini?',
-    text: 'Kamu hanya boleh satu proyek per semester, dan setelah dikonfirmasi pilihan tidak dapat diganti sendiri.',
-    detail: titleEl ? titleEl.textContent.trim() : '',
-    okText: 'Ya, klaim sekarang',
-    cancelText: 'Cek lagi'
-  }).then(function (ok) {
-    if (!ok) return;
-    form.dataset.confirmed = '1';
-    btn.dataset.loading = '1';
-    btn.disabled = true;
-    btn.textContent = 'Memproses klaim…';
-    document.querySelectorAll('.cs-step').forEach(function (s) {
-      var n = +s.dataset.step;
-      s.classList.toggle('done', n < 3);
-      s.classList.toggle('active', n === 3);
-    });
-    form.submit();
-  });
-  return false;
-}
 </script>
 <?php endif; ?>

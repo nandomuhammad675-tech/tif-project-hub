@@ -49,8 +49,12 @@ set_exception_handler(function (Throwable $e): void {
         $hint = 'Tabel galeri foto belum ada. Jalankan database/add_project_images.sql (atau import ulang migrations.sql).';
     } elseif ($e instanceof PDOException && stripos($msg, 'thumbnail') !== false) {
         $hint = 'Kolom projects.thumbnail belum ada. Import ulang database/migrations.sql.';
+    } elseif ($e instanceof PDOException
+        && (in_array(($e->errorInfo[0] ?? $e->getCode()), ['42S02', '42S22'], true)
+            || in_array((int) ($e->errorInfo[1] ?? 0), [1054, 1146], true))) {
+        $hint = 'Struktur database belum sesuai dengan versi aplikasi. Periksa migrasi yang belum diterapkan.';
     } elseif ($e instanceof PDOException) {
-        $hint = 'Terjadi masalah pada database. Pastikan MySQL menyala dan .env sudah benar.';
+        $hint = 'Operasi database gagal. Periksa konfigurasi dan log aplikasi.';
     }
 
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

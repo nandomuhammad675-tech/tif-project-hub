@@ -10,6 +10,12 @@
 use App\Helpers\ImageUploader;
 
 $avatarUrl = ImageUploader::avatarUrl($row['avatar'] ?? null);
+$academicStatusLabels = [
+    'aktif' => 'Aktif',
+    'tidak_aktif' => 'Tidak Aktif',
+    'mengundurkan_diri' => 'Mengundurkan Diri',
+    'belum_membayar_ukt' => 'Belum Membayar UKT',
+];
 $val = function (string $key, $default = '') use ($old, $row) {
     return e((string) ($old[$key] ?? $row[$key] ?? $default));
 };
@@ -19,8 +25,6 @@ $err = function (string $key) use ($errors) {
 $has = function (string $key) use ($errors) {
     return isset($errors[$key]) ? ' is-invalid' : '';
 };
-$curSem = min(5, max(1, (int) ($old['semester'] ?? $row['semester'] ?? 1)));
-$maxSem = 5;
 ?>
 <style>
     .ed-back { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 700; color: var(--muted); margin-bottom: .8rem; transition: color .15s ease, transform .15s ease; }
@@ -205,9 +209,20 @@ $maxSem = 5;
     .team-info small { display: block; font-size: .78rem; color: var(--muted); }
     .team-role { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: .22rem .68rem; color: var(--primary-dark); background: var(--primary-light); }
     .team-role.is-lead { color: #92400e; background: #fef3c7; }
+    .team-member-actions { display: flex; align-items: center; gap: .35rem; flex: none; }
+    .team-edit-toggle { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--primary); transition: background .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
+    .team-edit-toggle:hover { background: var(--primary-light); transform: scale(1.08); }
+    .team-edit-toggle .ico { width: 17px; height: 17px; }
     .team-del button { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--muted); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
     .team-del button:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.08); }
     .team-del button .ico { width: 17px; height: 17px; }
+    .team-row.is-editing { flex-wrap: wrap; }
+    .team-edit-form { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; padding: .8rem; border-radius: 12px; background: #f7fbfc; border: 1px solid var(--border); }
+    .team-edit-form[hidden] { display: none; }
+    .team-edit-form label { display: grid; gap: .25rem; font-size: .73rem; font-weight: 700; color: var(--muted); }
+    .team-edit-form input { width: 100%; min-width: 0; padding: .58rem .65rem; border: 1px solid var(--border); border-radius: 9px; font: inherit; font-size: .82rem; background: #fff; }
+    .team-edit-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,121,146,.12); }
+    .team-edit-actions { grid-column: 1 / -1; display: flex; gap: .45rem; }
     .team-add { padding: 1rem 1.25rem 1.15rem; border-top: 1px dashed var(--border); background: #fbfdfe; }
     .team-add h4 { font-size: .88rem; font-weight: 800; }
     .team-add p { margin: .25rem 0 .75rem; font-size: .78rem; color: var(--muted); line-height: 1.5; }
@@ -216,7 +231,7 @@ $maxSem = 5;
     .team-manual-form input { width: 100%; min-width: 0; padding: .68rem .75rem; border: 1.5px solid var(--border); border-radius: 12px; font: inherit; font-size: .86rem; background: #fff; }
     .team-manual-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
     .team-manual-form button { grid-column: 1 / -1; justify-self: start; }
-    @media (max-width: 700px) { .team-manual-form { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .team-manual-form, .team-edit-form { grid-template-columns: 1fr; } .team-edit-actions { grid-column: auto; } }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
@@ -258,7 +273,7 @@ $maxSem = 5;
             </div>
             <nav class="ed-nav" role="tablist" aria-label="Pengaturan akun">
                 <button type="button" class="ed-tab <?= $tab === 'profile' ? 'is-active' : '' ?>" data-tab="profile" role="tab" aria-selected="<?= $tab === 'profile' ? 'true' : 'false' ?>">
-                    <?= icon('user') ?><span>Data Diri<small>Nama, email, kelas</small></span>
+                    <?= icon('user') ?><span>Data Diri<small>Informasi read-only</small></span>
                 </button>
                 <button type="button" class="ed-tab <?= $tab === 'security' ? 'is-active' : '' ?>" data-tab="security" role="tab" aria-selected="<?= $tab === 'security' ? 'true' : 'false' ?>">
                     <?= icon('lock') ?><span>Keamanan<small>Ganti password</small></span>
@@ -281,65 +296,90 @@ $maxSem = 5;
                     <p>Data ini tampil di profil dan navbar kamu.</p>
                 </div>
             </div>
-            <form class="ed-form" id="form-profile" method="POST" action="/profile/update" novalidate>
-                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+            <div class="ed-form">
                 <div class="ed-grid">
                     <div class="form-group full">
                         <label for="name">Nama Lengkap</label>
                         <div class="ed-field">
-                            <input type="text" class="form-control<?= $has('name') ?>" id="name" name="name" value="<?= $val('name') ?>" maxlength="100" autocomplete="name" required>
+                            <input type="text" class="form-control" id="name" value="<?= e($row['name'] ?? '') ?>" readonly>
                             <?= icon('user', 'ico-l') ?>
                         </div>
-                        <?= $err('name') ?>
                     </div>
 
                     <div class="form-group full">
                         <label for="email">Email</label>
                         <div class="ed-field">
-                            <input type="email" class="form-control<?= $has('email') ?>" id="email" name="email" value="<?= $val('email') ?>" maxlength="150" autocomplete="email" required>
+                            <input type="email" class="form-control" id="email" value="<?= e($row['email'] ?? '') ?>" readonly>
                             <?= icon('mail', 'ico-l') ?>
                         </div>
-                        <?= $err('email') ?>
                     </div>
 
                     <div class="form-group full">
                         <label for="nim">NIM</label>
                         <div class="ed-field">
-                            <input type="text" class="form-control<?= $has('nim') ?>" id="nim" name="nim" value="<?= $val('nim') ?>" maxlength="20" placeholder="Contoh: 2021001" inputmode="numeric" autocomplete="off" required>
+                            <input type="text" class="form-control" id="nim" value="<?= e($row['nim'] ?? '') ?>" readonly>
                             <?= icon('id-card', 'ico-l') ?>
                         </div>
-                        <?= $err('nim') ?>
                     </div>
 
                     <div class="form-group">
                         <label for="class">Kelas</label>
                         <div class="ed-field">
-                            <input type="text" class="form-control<?= $has('class') ?>" id="class" name="class" value="<?= $val('class') ?>" maxlength="20" placeholder="Contoh: A" style="text-transform:uppercase;">
+                            <input type="text" class="form-control" id="class" value="<?= e($row['class'] ?: 'Belum dilengkapi Admin') ?>" readonly>
                             <?= icon('users-class', 'ico-l') ?>
                         </div>
-                        <?= $err('class') ?>
                     </div>
 
                     <div class="form-group">
-                        <label for="semester">Semester</label>
+                        <label for="program">Program studi</label>
                         <div class="ed-field">
-                            <select class="form-control<?= $has('semester') ?>" id="semester" name="semester">
-                                <?php for ($i = 1; $i <= $maxSem; $i++): ?>
-                                    <option value="<?= $i ?>" <?= $i === $curSem ? 'selected' : '' ?>>Semester <?= $i ?></option>
-                                <?php endfor; ?>
-                            </select>
+                            <input class="form-control" id="program" value="<?= e($row['program'] ?: 'Belum dilengkapi Admin') ?>" readonly>
                             <?= icon('calendar', 'ico-l') ?>
                         </div>
-                        <?= $err('semester') ?>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="admission_year">Angkatan</label>
+                        <div class="ed-field">
+                            <input class="form-control" id="admission_year" value="<?= e($row['admission_year'] ?: 'Belum dilengkapi Admin') ?>" readonly>
+                            <?= icon('calendar', 'ico-l') ?>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="entry_term">Semester awal masuk</label>
+                        <div class="ed-field">
+                            <input class="form-control" id="entry_term" value="<?= e($row['entry_term'] ?: 'Belum dilengkapi Admin') ?>" readonly>
+                            <?= icon('calendar', 'ico-l') ?>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="current_semester">Semester berjalan (otomatis)</label>
+                        <div class="ed-field">
+                            <input class="form-control" id="current_semester" value="<?= e($user['semester_label'] ?? 'Perlu dilengkapi Admin') ?>" readonly>
+                            <?= icon('calendar', 'ico-l') ?>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="academic_status">Status mahasiswa</label>
+                        <div class="ed-field">
+                            <input class="form-control" id="academic_status" value="<?= e($academicStatusLabels[$row['academic_status'] ?? ''] ?? 'Belum dilengkapi Admin') ?>" readonly>
+                            <?= icon('user', 'ico-l') ?>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="account_status">Status akun login</label>
+                        <div class="ed-field">
+                            <input class="form-control" id="account_status" value="<?= ($row['status'] ?? '') === 'active' ? 'Aktif' : 'Nonaktif' ?>" readonly>
+                            <?= icon('lock', 'ico-l') ?>
+                        </div>
                     </div>
                 </div>
-
-                <div class="ed-actions">
-                    <span class="ed-dirty" id="dirty-profile">Ada perubahan belum disimpan</span>
-                    <a href="/profile" class="btn btn-outline">Batal</a>
-                    <button type="submit" class="btn btn-primary" id="save-profile" disabled><?= icon('save') ?> Simpan perubahan</button>
-                </div>
-            </form>
+                <p class="text-muted mt-2">Identitas akademik dikelola oleh Admin. Hubungi Admin jika terdapat data yang perlu diperbaiki.</p>
+            </div>
         </section>
 
         <!-- ---------- Keamanan ---------- -->
@@ -351,11 +391,16 @@ $maxSem = 5;
                     <p>Masukkan password lama untuk memastikan ini benar-benar kamu.</p>
                 </div>
             </div>
+            <?php if (!empty($row['must_change_password'])): ?>
+                <div class="alert alert-info" role="status">
+                    Password awal akunmu masih menggunakan NIM. Ganti password di bagian ini untuk menjaga keamanan akun.
+                </div>
+            <?php endif; ?>
             <form class="ed-form" id="form-security" method="POST" action="/profile/password" novalidate>
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
                 <ul class="ed-tips">
-                    <li>Minimal 6 karakter, makin panjang makin aman.</li>
+                    <li>Minimal 8 karakter, makin panjang makin aman.</li>
                     <li>Kombinasikan huruf besar, huruf kecil, angka, dan simbol.</li>
                 </ul>
 
@@ -373,7 +418,7 @@ $maxSem = 5;
                     <div class="form-group">
                         <label for="new_password">Password baru</label>
                         <div class="ed-field has-eye">
-                            <input type="password" class="form-control<?= $has('new_password') ?>" id="new_password" name="new_password" autocomplete="new-password" minlength="6" required>
+                            <input type="password" class="form-control<?= $has('new_password') ?>" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
                             <?= icon('lock', 'ico-l') ?>
                             <button type="button" class="ed-eye" data-eye="new_password" aria-label="Tampilkan password"><?= icon('eye', 'on') ?><?= icon('eye-off', 'off') ?></button>
                         </div>
@@ -466,7 +511,7 @@ $maxSem = 5;
                 <div class="mb-empty">
                     <?= icon('users') ?>
                     <h3>Belum ada kelompok proyek</h3>
-                    <p>Login atau registrasi tidak otomatis membuat atau menambahkanmu ke kelompok. Buat kelompokmu terlebih dahulu, lalu kirim undangan kepada anggota.</p>
+                    <p>Login atau registrasi tidak otomatis membuat kelompok. Buat kelompok baru atau terima undangan yang tampil di atas untuk bergabung.</p>
                     <form class="team-name-form" method="POST" action="/profile/group/create" style="margin:.8rem auto 0;">
                         <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                         <input type="hidden" name="_from" value="settings">
@@ -500,7 +545,7 @@ $maxSem = 5;
                                     <label for="leader-<?= $pid ?>">Ketua Kelompok</label>
                                     <select id="leader-<?= $pid ?>" name="leader_user_id" class="form-control">
                                         <option value="">Ketua Kelompok Belum Ditentukan</option>
-                                        <?php foreach ($t['members'] as $m): ?>
+                                        <?php foreach ($t['leader_members'] as $m): ?>
                                         <option value="<?= (int) ($m['student_user_id'] ?? $m['id']) ?>" <?= (int) ($t['leader_id'] ?? 0) === (int) ($m['student_user_id'] ?? $m['id']) ? 'selected' : '' ?>>
                                             <?= e($m['name']) ?><?= !empty($m['nim']) ? ' · ' . e($m['nim']) : '' ?><?= !empty($m['class']) ? ' · ' . e($m['class']) : '' ?>
                                         </option>
@@ -526,7 +571,10 @@ $maxSem = 5;
                                     <small><?= e($meta !== '' ? $meta : 'NIM belum diisi') ?></small>
                                 </span>
                                 <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
-                                <?php if ($isManager && !$isK): ?>
+                                <?php if ($isManager): ?>
+                                <div class="team-member-actions">
+                                    <button type="button" class="team-edit-toggle" aria-expanded="false" aria-label="Edit data <?= e($m['name']) ?>" title="Edit data anggota"><?= icon('pencil') ?></button>
+                                    <?php if (!$isK): ?>
                                 <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                       data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
                                       data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger"
@@ -536,6 +584,26 @@ $maxSem = 5;
                                     <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
                                     <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
                                 </form>
+                                    <?php endif; ?>
+                                </div>
+                                <form class="team-edit-form" method="POST" action="/profile/projects/<?= $pid ?>/members/update" hidden>
+                                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                    <input type="hidden" name="_from" value="settings">
+                                    <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
+                                    <label>Nama
+                                        <input type="text" name="member_name" value="<?= e($m['name']) ?>" minlength="3" maxlength="100" required>
+                                    </label>
+                                    <label>NIM
+                                        <input type="text" name="member_nim" value="<?= e($m['nim'] ?? '') ?>" minlength="3" maxlength="20" pattern="[A-Za-z0-9-]+" required>
+                                    </label>
+                                    <label>Kelas
+                                        <input type="text" name="member_class" value="<?= e($m['class'] ?? '') ?>" maxlength="20">
+                                    </label>
+                                    <div class="team-edit-actions">
+                                        <button type="submit" class="btn btn-primary btn-sm">Simpan</button>
+                                        <button type="button" class="btn btn-outline btn-sm team-edit-cancel">Batal</button>
+                                    </div>
+                                </form>
                                 <?php endif; ?>
                             </li>
                             <?php endforeach; ?>
@@ -544,11 +612,11 @@ $maxSem = 5;
                         <?php if ($isManager): ?>
                         <div class="team-add">
                                             <h4>Cari &undang anggota</h4>
-                                            <p>Cari berdasarkan nama, NIM, atau email akun. Undangan dikirim ke akun mahasiswa dan harus diterima.</p>
+                                            <p>Cari berdasarkan nama atau NIM. Hanya mahasiswa dengan status akademik Aktif yang dapat diundang; undangan harus diterima.</p>
                                             <form class="team-manual-form" method="POST" action="/profile/invitations">
                                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="_from" value="settings">
-                                                <label>Nama, NIM, atau email
+                                                <label>Nama atau NIM
                                                     <input type="text" id="member-search-<?= $pid ?>" minlength="2" placeholder="Contoh: 2341720001 atau nama mahasiswa" autocomplete="off">
                                                 </label>
                                                 <label>Mahasiswa
@@ -561,7 +629,7 @@ $maxSem = 5;
                         </div>
                         <?php else: ?>
                         <div class="team-foot">
-                            <span>Anggota kelompok dikelola oleh Ketua.</span>
+                            <span>Kelompok dikelola oleh pengelola akun kelompok.</span>
                             <form method="POST" action="/profile/projects/<?= $pid ?>/leave"
                                   data-confirm="Kamu akan keluar dari kelompok ini dan tidak lagi tercatat sebagai anggota proyeknya."
                                   data-confirm-title="Keluar dari kelompok?" data-confirm-ok="Ya, keluar" data-confirm-variant="danger">
@@ -783,7 +851,7 @@ $maxSem = 5;
                         rows.forEach(function (r) {
                             var o = document.createElement('option');
                             o.value = r.id;
-                            o.textContent = r.name + ' · ' + (r.nim || '-') + ' · ' + (r.class || '-') + (r.email ? ' · ' + r.email : '');
+                            o.textContent = r.name + ' · ' + (r.nim || '-');
                             select.appendChild(o);
                         });
                     })
@@ -791,6 +859,34 @@ $maxSem = 5;
                         select.innerHTML = '<option value="">Mahasiswa tidak ditemukan</option>';
                     });
             }, 250);
+        });
+    });
+
+    document.querySelectorAll('.team-edit-toggle').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var row = button.closest('.team-row');
+            var form = row && row.querySelector('.team-edit-form');
+            if (!row || !form) return;
+            var open = form.hidden;
+            document.querySelectorAll('.team-edit-form').forEach(function (other) { other.hidden = true; });
+            document.querySelectorAll('.team-edit-toggle').forEach(function (toggle) { toggle.setAttribute('aria-expanded', 'false'); });
+            document.querySelectorAll('.team-row.is-editing').forEach(function (editing) { editing.classList.remove('is-editing'); });
+            if (open) {
+                form.hidden = false;
+                row.classList.add('is-editing');
+                button.setAttribute('aria-expanded', 'true');
+                form.querySelector('[name="member_name"]').focus();
+            }
+        });
+    });
+    document.querySelectorAll('.team-edit-cancel').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var row = button.closest('.team-row');
+            var form = row && row.querySelector('.team-edit-form');
+            var toggle = row && row.querySelector('.team-edit-toggle');
+            if (form) form.hidden = true;
+            if (row) row.classList.remove('is-editing');
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
         });
     });
 
@@ -814,41 +910,6 @@ $maxSem = 5;
         if (!document.querySelector('.fe-err')) showTab(location.hash.slice(1));
     }
 
-    /* ---------- Tombol simpan aktif hanya jika ada perubahan ---------- */
-    var fp = $('form-profile'), sp = $('save-profile'), dp = $('dirty-profile');
-    var initial = {};
-    ['name', 'nim', 'email', 'class', 'semester'].forEach(function (k) { initial[k] = fp.elements[k].value; });
-    // Bila halaman muncul kembali setelah error, anggap sudah berubah
-    var startDirty = !!document.querySelector('#panel-profile .fe-err');
-    function checkDirty() {
-        var changed = startDirty;
-        ['name', 'nim', 'email', 'class', 'semester'].forEach(function (k) {
-            if (fp.elements[k].value.trim() !== initial[k].trim()) changed = true;
-        });
-        sp.disabled = !changed;
-        dp.classList.toggle('is-show', changed);
-    }
-    fp.addEventListener('input', function () { startDirty = false; checkDirty(); });
-    fp.addEventListener('change', function () { startDirty = false; checkDirty(); });
-    checkDirty();
-
-    fp.addEventListener('submit', function (e) {
-        var ok = true;
-        fp.querySelectorAll('.js-err').forEach(function (n) { n.remove(); });
-        function bad(el, msg) {
-            ok = false; el.classList.add('is-invalid');
-            var s = document.createElement('span'); s.className = 'fe-err js-err'; s.textContent = msg;
-            el.closest('.form-group').appendChild(s);
-        }
-        fp.querySelectorAll('.is-invalid').forEach(function (n) { n.classList.remove('is-invalid'); });
-        var name = fp.elements.name, email = fp.elements.email, nim = fp.elements.nim;
-        if (name.value.trim().length < 3) bad(name, 'Nama minimal 3 karakter.');
-        if (!/^[A-Za-z0-9-]{3,20}$/.test(nim.value.trim())) bad(nim, 'NIM 3-20 karakter: huruf, angka, atau minus.');
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) bad(email, 'Format email tidak valid.');
-        if (!ok) { e.preventDefault(); return; }
-        sp.disabled = true; sp.textContent = 'Menyimpan…';
-    });
-
     /* ---------- Tampil/sembunyi password ---------- */
     document.querySelectorAll('.ed-eye').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -867,11 +928,11 @@ $maxSem = 5;
     function score(v) {
         if (!v) return 0;
         var s = 0;
-        if (v.length >= 6) s++;
+        if (v.length >= 8) s++;
         if (v.length >= 10) s++;
         if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
         if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
-        return Math.min(4, Math.max(v.length >= 6 ? 1 : 0, s));
+        return Math.min(4, Math.max(v.length >= 8 ? 1 : 0, s));
     }
     function checkSec() {
         var s = score(pw.value);
@@ -880,7 +941,7 @@ $maxSem = 5;
         if (pc.value === '') { pm.textContent = ''; pm.className = 'pw-match'; }
         else if (pc.value === pw.value) { pm.textContent = 'Password cocok'; pm.className = 'pw-match ok'; }
         else { pm.textContent = 'Password belum cocok'; pm.className = 'pw-match no'; }
-        ss.disabled = !(cur.value !== '' && pw.value.length >= 6 && pw.value === pc.value);
+        ss.disabled = !(cur.value !== '' && pw.value.length >= 8 && pw.value === pc.value);
     }
     [cur, pw, pc].forEach(function (i) { i.addEventListener('input', checkSec); });
     checkSec();

@@ -10,14 +10,14 @@
     <table style="width:100%;font-size:.95rem;border-collapse:collapse;">
         <tr><td class="text-muted" style="padding:.45rem 0;width:42%;">ID Tiket</td>
             <td style="padding:.45rem 0;"><code style="font-weight:700;"><?= e($claim['ticket_code']) ?></code></td></tr>
-        <tr><td class="text-muted" style="padding:.45rem 0;">Nama kelompok</td>
-            <td style="padding:.45rem 0;"><?= e($claim['group_name'] ?? $claim['student_name'] ?? $user['name']) ?></td></tr>
+        <tr><td class="text-muted" style="padding:.45rem 0;"><?= !empty($claim['group_id']) ? 'Nama kelompok' : 'Pemilik klaim' ?></td>
+            <td style="padding:.45rem 0;"><?= e($claim['group_name'] ?? $claim['student_name'] ?? $user['name']) ?><?= empty($claim['group_id']) && !empty($claim['student_nim']) ? ' · NIM ' . e($claim['student_nim']) : '' ?></td></tr>
         <?php if (!empty($claim['group_members'])): ?>
         <tr><td class="text-muted" style="padding:.45rem 0;">Anggota</td>
             <td style="padding:.45rem 0;"><?= e($claim['group_members']) ?></td></tr>
         <?php endif; ?>
         <tr><td class="text-muted" style="padding:.45rem 0;">Semester</td>
-            <td style="padding:.45rem 0;"><?= e($claim['semester_name'] ?? '-') ?><?= !empty($claim['academic_year']) ? ' · ' . e($claim['academic_year']) : '' ?></td></tr>
+            <td style="padding:.45rem 0;"><?= e($claim['semester_name'] ?? '-') ?><?= !empty($claim['academic_year']) ? ' · ' . e($claim['academic_year']) : '' ?><?= !empty($claim['claimed_term']) ? ' · ' . e($claim['claimed_term']) : '' ?></td></tr>
         <tr><td class="text-muted" style="padding:.45rem 0;">Nama proyek</td>
             <td style="padding:.45rem 0;font-weight:600;"><?= e($claim['project_title']) ?></td></tr>
         <?php if (!empty($claim['category_name'])): ?>
@@ -35,8 +35,4 @@
                 <?php endif; ?>
             </td></tr>
     </table>
-
-    <p class="text-sm text-muted mt-2" style="text-align:center;">
-        Tiket ini tidak dapat dihapus atau diganti sendiri oleh mahasiswa.
-    </p>
 </div>

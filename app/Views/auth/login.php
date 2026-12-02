@@ -4,7 +4,6 @@ $oldEmail = \App\Core\Session::flash('old_email') ?? '';
 $error    = \App\Core\Session::flash('error');
 $success  = \App\Core\Session::flash('success');
 // Akun demo hanya tampil di lingkungan lokal (APP_ENV=local di .env)
-$showDemo = getenv('APP_ENV') === 'local';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -352,24 +351,6 @@ $showDemo = getenv('APP_ENV') === 'local';
                 </button>
             </form>
 
-            <div class="footer-link">
-                Belum punya akun? <a href="/register">Daftar di sini</a>
-            </div>
-
-            <?php if ($showDemo): ?>
-            <div class="demo">
-                <h4>Akun demo</h4>
-                <div class="demo-grid">
-                    <button type="button" class="demo-btn" data-email="admin@tifhub.local" data-pass="password123">
-                        <b><?= icon('shield') ?> Admin</b><span>admin@tifhub.local</span>
-                    </button>
-                    <button type="button" class="demo-btn" data-email="mahasiswa@tifhub.local" data-pass="password123">
-                        <b><?= icon('graduation') ?> Mahasiswa</b><span>mahasiswa@tifhub.local</span>
-                    </button>
-                </div>
-                <p class="demo-note">Klik salah satu untuk mengisi otomatis. Hanya tampil di lingkungan lokal.</p>
-            </div>
-            <?php endif; ?>
         </section>
 
         <p class="page-foot">COS · Project · © 2026</p>

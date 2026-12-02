@@ -242,7 +242,7 @@ $isOpen    = !empty($war['is_open']);
             <div class="status"><span class="wr-pill" id="pv-pill"><span class="dot"></span><span id="pv-status">…</span></span></div>
             <p class="note" id="pv-note"></p>
             <div class="wr-rows">
-                <div class="wr-row"><span>Cakupan</span><b>Semua semester (1–5)</b></div>
+                <div class="wr-row"><span>Cakupan</span><b>Semua semester (1–8)</b></div>
                 <div class="wr-row"><span>Mulai</span><b id="pv-start">Tanpa batas</b></div>
                 <div class="wr-row"><span>Berakhir</span><b id="pv-end">Tanpa batas</b></div>
                 <div class="wr-row"><span>Durasi</span><b id="pv-dur">-</b></div>
@@ -262,9 +262,10 @@ $isOpen    = !empty($war['is_open']);
         <span class="n">4</span>
         <div class="body">
             <h2>Pakta Integritas Project War</h2>
-            <p class="hint">Unggah dokumen resmi penyelenggara dalam format PDF (maksimal 10 MB). Dokumen baru langsung diterbitkan dan dapat dibuka atau diunduh mahasiswa.</p>
+            <p class="hint">Unggah dokumen resmi penyelenggara dalam format PDF (maksimal 10 MB). File baru disimpan sebagai draft; dokumen yang sudah terbit tetap aktif sampai draft baru diterbitkan.</p>
 
-            <?php if (!empty($integrityDocument)): ?>
+            <?php if (!empty($integrityDocuments)): ?>
+            <?php foreach ($integrityDocuments as $integrityDocument): ?>
             <div style="display:grid;gap:.65rem;padding:.9rem 1rem;margin-bottom:1rem;background:#f4f9fb;border:1px solid var(--border);border-radius:14px;">
                 <strong><?= e($integrityDocument['title']) ?></strong>
                 <?php if (!empty($integrityDocument['description'])): ?>
@@ -295,6 +296,7 @@ $isOpen    = !empty($war['is_open']);
                     <?php endif; ?>
                 </div>
             </div>
+            <?php endforeach; ?>
             <?php endif; ?>
 
             <form method="POST" action="/admin/war/pakta/upload" enctype="multipart/form-data" style="display:grid;gap:.8rem;">
@@ -311,7 +313,7 @@ $isOpen    = !empty($war['is_open']);
                     <label>File PDF resmi</label>
                     <input type="file" name="pakta_document" class="form-control" accept="application/pdf,.pdf" required>
                 </div>
-                <button type="submit" class="btn btn-primary" style="justify-self:start;">Upload Dokumen PDF</button>
+                <button type="submit" class="btn btn-primary" style="justify-self:start;">Unggah sebagai Draft</button>
             </form>
         </div>
     </div>

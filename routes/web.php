@@ -11,9 +11,9 @@ use App\Core\Router;
 // Auth
 $router->get('/login',     'AuthController@showLogin',    ['guest']);
 $router->post('/login',    'AuthController@login',        ['guest']);
-$router->get('/register',  'AuthController@showRegister', ['guest']);
-$router->post('/register', 'AuthController@register',     ['guest']);
 $router->get('/logout',    'AuthController@logout',       ['auth']);
+$router->get('/change-password', 'ProfileController@redirectPasswordChange', ['student']);
+$router->post('/change-password', 'ProfileController@redirectPasswordChange', ['student']);
 
 // Student - Home
 $router->get('/', 'HomeController@index', ['student']);
@@ -29,6 +29,7 @@ $router->post('/projects/{id}/update', 'ProjectController@update', ['student']);
 $router->get('/claims/select',  'ClaimController@select', ['student']);
 $router->post('/claims',        'ClaimController@store',  ['student']);
 $router->get('/claims/{id}',    'ClaimController@show',   ['student']);
+$router->post('/profile/claims/{id}/link', 'ProfileController@linkClaimToGroup', ['student']);
 
 // Student - Wishlist
 $router->get('/wishlists',              'WishlistController@index',  ['student']);
@@ -50,6 +51,7 @@ $router->post('/profile/password', 'ProfileController@updatePassword', ['student
 $router->get('/profile/students/search', 'ProfileController@searchStudents', ['student']);
 $router->post('/profile/projects/{id}/members/add', 'ProfileController@addMember', ['student']);
 $router->post('/profile/projects/{id}/members/remove', 'ProfileController@removeMember', ['student']);
+$router->post('/profile/projects/{id}/members/update', 'ProfileController@updateMember', ['student']);
 $router->post('/profile/members/manual', 'ProfileController@addManualMember', ['student']);
 $router->post('/profile/projects/{id}/leave', 'ProfileController@leaveProject', ['student']);
 $router->post('/profile/invitations', 'ProfileController@sendInvitation', ['student']);
@@ -71,9 +73,18 @@ $router->post('/admin/profile/avatar/remove', 'AdminController@profileAvatarRemo
 
 // Admin - Students
 $router->get('/admin/students',              'AdminController@students',       ['admin']);
+$router->get('/admin/students/create',       'AdminController@studentCreate',  ['admin']);
+$router->post('/admin/students',             'AdminController@studentStore',    ['admin']);
 $router->get('/admin/students/{id}',          'AdminController@studentShow',    ['admin']);
+$router->get('/admin/students/{id}/edit',    'AdminController@studentEdit',    ['admin']);
+$router->post('/admin/students/{id}',        'AdminController@studentUpdate',   ['admin']);
+$router->post('/admin/students/{id}/reset-password', 'AdminController@studentResetPassword', ['admin']);
 $router->post('/admin/students/{id}/delete', 'AdminController@studentDelete',  ['admin']);
 $router->post('/admin/students/{id}/activate', 'AdminController@studentActivate', ['admin']);
+
+// Admin - Academic period
+$router->get('/admin/academic-settings', 'AdminController@academicSettings', ['admin']);
+$router->post('/admin/academic-settings', 'AdminController@academicSettingsUpdate', ['admin']);
 
 // Admin - Projects
 $router->get('/admin/projects',              'AdminController@projects',       ['admin']);

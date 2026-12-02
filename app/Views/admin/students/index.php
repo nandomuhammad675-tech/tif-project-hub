@@ -2,6 +2,7 @@
 use App\Helpers\ImageUploader;
 
 $pageCount = count($students);
+$filterQuery = http_build_query(array_filter($filters ?? [], static fn($value): bool => $value !== ''));
 $activeOnPage = 0;
 $inactiveOnPage = 0;
 foreach ($students as $stItem) {
@@ -82,6 +83,53 @@ tr:hover .stu-av { transform: scale(1.08); }
 .student-status-action.is-inactive { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
 .student-status-action.is-inactive:hover { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 
+.academic-panel { margin-bottom: 1.15rem; overflow: hidden; }
+.academic-panel > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.05rem 1.25rem;
+    cursor: pointer;
+    list-style: none;
+    color: var(--ink);
+    font-weight: 800;
+}
+.academic-panel > summary::-webkit-details-marker { display: none; }
+.academic-panel > summary::after { content: '+'; color: var(--primary); font-size: 1.35rem; }
+.academic-panel[open] > summary::after { content: '−'; }
+.academic-panel[open] > summary { border-bottom: 1px solid var(--border); }
+.academic-panel-title { display: flex; align-items: center; gap: .75rem; }
+.academic-panel-title p { margin: .15rem 0 0; color: var(--muted); font-size: .8rem; font-weight: 500; }
+.academic-panel-body { padding: 1.25rem; }
+.cohort-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: .9rem 1rem;
+    border: 1px solid #fde68a;
+    border-radius: 14px;
+    background: #fffbeb;
+    color: #854d0e;
+}
+.cohort-alert p { margin: 0; }
+.cohort-alert a { color: var(--primary-dark); font-weight: 800; white-space: nowrap; }
+.period-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .7rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #f8fbfd;
+    color: var(--muted);
+    font-size: .78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 .stu-foot {
     display: flex;
     align-items: center;
@@ -121,7 +169,12 @@ tr:hover .stu-av { transform: scale(1.08); }
 }
 .student-pages a.disabled { pointer-events: none; opacity: .42; }
 
-@media (max-width: 640px) { .stu-foot { flex-direction: column; align-items: flex-start; } }
+@media (max-width: 640px) {
+    .stu-foot { flex-direction: column; align-items: flex-start; }
+    .cohort-alert { align-items: flex-start; flex-direction: column; }
+    .academic-panel > summary { align-items: flex-start; }
+    .period-summary { white-space: normal; }
+}
 @media (prefers-reduced-motion: reduce) {
     .stu-av, .student-pages a { transition: none; }
 }
@@ -137,6 +190,8 @@ tr:hover .stu-av { transform: scale(1.08); }
     </div>
     <div class="adm-head-actions">
         <span class="adm-badge adm-badge-info"><span class="adm-badge-dot"></span> <?= (int) $totalStudents ?> Terdaftar</span>
+        <a href="/admin/academic-settings" class="btn btn-outline"><?= icon('calendar') ?> Pengaturan Akademik</a>
+        <a href="/admin/students/create" class="btn btn-primary"><?= icon('plus') ?> Tambah Mahasiswa</a>
     </div>
 </div>
 
@@ -175,30 +230,71 @@ tr:hover .stu-av { transform: scale(1.08); }
     </div>
 </div>
 
-<div class="adm-toolbar" data-reveal="up" data-delay="0.1">
-    <div class="adm-search-wrap">
-        <span class="adm-search-ico"><?= icon('search') ?></span>
-        <input type="search" id="stu-q" class="adm-search-input" placeholder="Cari NIM, nama, email, atau kelas di halaman ini…" autocomplete="off" aria-label="Cari mahasiswa">
-        <button type="button" id="stu-clear" class="adm-search-clear" aria-label="Bersihkan pencarian">&times;</button>
-    </div>
+<?php if (!empty($studentsNeedingCohort)): ?>
+<div class="cohort-alert" role="status" data-reveal="up">
+    <p><strong><?= (int) $studentsNeedingCohort ?> data mahasiswa perlu dilengkapi.</strong>
+        Angkatan yang kosong tidak ditebak; lengkapi melalui aksi Edit Mahasiswa. Semester awal masuk yang kosong otomatis dianggap Ganjil.</p>
+    <a href="/admin/students?admission_year=missing">Tampilkan data yang perlu dilengkapi</a>
+</div>
+<?php endif; ?>
 
-    <div class="stu-controls">
+<div class="adm-toolbar" data-reveal="up" data-delay="0.1">
+    <form method="GET" action="/admin/students" class="stu-controls">
+        <div class="adm-search-wrap">
+            <span class="adm-search-ico"><?= icon('search') ?></span>
+            <input type="search" id="stu-q" name="q" class="adm-search-input" value="<?= e($filters['q'] ?? '') ?>"
+                   placeholder="Cari nama, NIM, atau email…" autocomplete="off" aria-label="Cari mahasiswa">
+            <button type="button" id="stu-clear" class="adm-search-clear" aria-label="Bersihkan pencarian">&times;</button>
+        </div>
+        <label class="stu-size">Angkatan
+            <select name="admission_year" onchange="this.form.submit()">
+                <option value="">Semua Angkatan</option>
+                <option value="missing" <?= ($filters['admission_year'] ?? '') === 'missing' ? 'selected' : '' ?>>Belum dilengkapi</option>
+                <?php foreach ($admissionYears as $year): ?>
+                    <option value="<?= e($year) ?>" <?= ($filters['admission_year'] ?? '') === (string) $year ? 'selected' : '' ?>><?= e($year) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="stu-size">Semester
+            <select name="semester" onchange="this.form.submit()">
+                <option value="">Semua Semester</option>
+                <?php for ($semesterNumber = 1; $semesterNumber <= 8; $semesterNumber++): ?>
+                    <option value="<?= $semesterNumber ?>" <?= ($filters['semester'] ?? '') === (string) $semesterNumber ? 'selected' : '' ?>>Semester <?= $semesterNumber ?></option>
+                <?php endfor; ?>
+                <option value="not_started" <?= ($filters['semester'] ?? '') === 'not_started' ? 'selected' : '' ?>>Belum Memulai</option>
+            </select>
+        </label>
+        <label class="stu-size">Status mahasiswa
+            <select name="academic_status" onchange="this.form.submit()">
+                <option value="">Semua</option>
+                <?php foreach (['aktif' => 'Aktif', 'tidak_aktif' => 'Tidak Aktif', 'mengundurkan_diri' => 'Mengundurkan Diri', 'belum_membayar_ukt' => 'Belum Membayar UKT'] as $value => $label): ?>
+                    <option value="<?= e($value) ?>" <?= ($filters['academic_status'] ?? '') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="stu-size">Status akun
+            <select name="account_status" onchange="this.form.submit()">
+                <option value="">Semua</option>
+                <option value="active" <?= ($filters['account_status'] ?? '') === 'active' ? 'selected' : '' ?>>Aktif</option>
+                <option value="inactive" <?= ($filters['account_status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Nonaktif</option>
+            </select>
+        </label>
         <div class="adm-pills" id="stu-pills" role="tablist" aria-label="Filter status di halaman ini">
             <button type="button" class="adm-pill active" data-filter="all">Semua <span class="adm-pill-cnt"><?= $pageCount ?></span></button>
             <button type="button" class="adm-pill" data-filter="active">Aktif <span class="adm-pill-cnt"><?= $activeOnPage ?></span></button>
             <button type="button" class="adm-pill" data-filter="inactive">Nonaktif <span class="adm-pill-cnt"><?= $inactiveOnPage ?></span></button>
         </div>
-
-        <form method="GET" action="/admin/students" id="student-page-size" class="stu-size">
-            <label for="per-page">Tampilkan</label>
+        <label class="stu-size">
+            <span>Tampilkan</span>
             <select id="per-page" name="per_page" onchange="this.form.submit()">
                 <option value="10" <?= $perPage === '10' ? 'selected' : '' ?>>10</option>
                 <option value="50" <?= $perPage === '50' ? 'selected' : '' ?>>50</option>
                 <option value="100" <?= $perPage === '100' ? 'selected' : '' ?>>100</option>
                 <option value="all" <?= $perPage === 'all' ? 'selected' : '' ?>>Semua</option>
             </select>
-        </form>
-    </div>
+        </label>
+        <button type="submit" class="btn btn-primary">Cari</button>
+    </form>
 </div>
 
 <?php if ($students): ?>
@@ -210,9 +306,11 @@ tr:hover .stu-av { transform: scale(1.08); }
                     <th>NIM</th>
                     <th>Mahasiswa</th>
                     <th>Email</th>
-                    <th>Kelas</th>
+                    <th>Angkatan</th>
+                    <th>Program Studi</th>
                     <th>Semester</th>
-                    <th>Status</th>
+                    <th>Status Mahasiswa</th>
+                    <th>Status Akun</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -220,7 +318,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             <?php foreach ($students as $s):
                 $studentAvatar = ImageUploader::avatarUrl($s['avatar'] ?? null);
                 $isAct = ($s['status'] ?? '') === 'active';
-                $searchBlob = mb_strtolower(trim(($s['nim'] ?? '') . ' ' . ($s['name'] ?? '') . ' ' . ($s['email'] ?? '') . ' ' . ($s['class'] ?? '')), 'UTF-8');
+                $searchBlob = mb_strtolower(trim(($s['nim'] ?? '') . ' ' . ($s['name'] ?? '') . ' ' . ($s['email'] ?? '') . ' ' . ($s['program'] ?? '') . ' ' . ($s['admission_year'] ?? '')), 'UTF-8');
             ?>
                 <tr data-status="<?= e($s['status'] ?? 'inactive') ?>" data-search="<?= e($searchBlob) ?>">
                     <td>
@@ -246,8 +344,18 @@ tr:hover .stu-av { transform: scale(1.08); }
                         </div>
                     </td>
                     <td><?= e($s['email']) ?></td>
-                    <td><span class="stu-chip"><?= e($s['class'] ?: '-') ?></span></td>
-                    <td><span class="stu-chip"><?= !empty($s['semester']) ? 'Smst ' . (int) $s['semester'] : '-' ?></span></td>
+                    <td>
+                        <span class="stu-chip">
+                            <?= !empty($s['admission_year']) ? e($s['admission_year']) : 'Perlu dilengkapi Admin' ?>
+                        </span>
+                    </td>
+                    <td>
+                        <span class="stu-chip">
+                            <?= !empty($s['program']) ? e($s['program']) : 'Perlu dilengkapi Admin' ?>
+                        </span>
+                    </td>
+                    <td><span class="stu-chip"><?= e($s['semester_label'] ?? 'Perlu dilengkapi Admin') ?></span></td>
+                    <td><span class="stu-chip"><?= e(str_replace('_', ' ', ucfirst($s['academic_status'] ?? 'aktif'))) ?></span></td>
                     <td>
                         <?php if ($isAct): ?>
                             <span class="adm-badge adm-badge-success"><span class="adm-badge-dot"></span> Aktif</span>
@@ -299,16 +407,16 @@ tr:hover .stu-av { transform: scale(1.08); }
         </span>
         <?php if ($perPage !== 'all' && $totalPages > 1): ?>
         <div class="student-pages" aria-label="Navigasi halaman mahasiswa">
-            <a href="?per_page=<?= e($perPage) ?>&page=<?= max(1, $page - 1) ?>" class="<?= $page <= 1 ? 'disabled' : '' ?>" aria-label="Halaman sebelumnya">&lsaquo;</a>
+            <a href="?<?= e($filterQuery) ?><?= $filterQuery !== '' ? '&amp;' : '' ?>per_page=<?= e($perPage) ?>&amp;page=<?= max(1, $page - 1) ?>" class="<?= $page <= 1 ? 'disabled' : '' ?>" aria-label="Halaman sebelumnya">&lsaquo;</a>
             <?php
             $startPage = max(1, $page - 2);
             $endPage = min($totalPages, $startPage + 4);
             $startPage = max(1, $endPage - 4);
             ?>
             <?php for ($p = $startPage; $p <= $endPage; $p++): ?>
-                <a href="?per_page=<?= e($perPage) ?>&page=<?= $p ?>" class="<?= $p === $page ? 'active' : '' ?>"><?= $p ?></a>
+                <a href="?<?= e($filterQuery) ?><?= $filterQuery !== '' ? '&amp;' : '' ?>per_page=<?= e($perPage) ?>&amp;page=<?= $p ?>" class="<?= $p === $page ? 'active' : '' ?>"><?= $p ?></a>
             <?php endfor; ?>
-            <a href="?per_page=<?= e($perPage) ?>&page=<?= min($totalPages, $page + 1) ?>" class="<?= $page >= $totalPages ? 'disabled' : '' ?>" aria-label="Halaman berikutnya">&rsaquo;</a>
+            <a href="?<?= e($filterQuery) ?><?= $filterQuery !== '' ? '&amp;' : '' ?>per_page=<?= e($perPage) ?>&amp;page=<?= min($totalPages, $page + 1) ?>" class="<?= $page >= $totalPages ? 'disabled' : '' ?>" aria-label="Halaman berikutnya">&rsaquo;</a>
         </div>
         <?php endif; ?>
     </div>
@@ -341,7 +449,11 @@ tr:hover .stu-av { transform: scale(1.08); }
     }
 
     q.addEventListener('input', apply);
-    if (clear) clear.addEventListener('click', function () { q.value = ''; apply(); q.focus(); });
+    if (clear) clear.addEventListener('click', function () {
+        q.value = '';
+        apply();
+        if (q.form) q.form.submit();
+    });
     if (pills) {
         pills.addEventListener('click', function (e) {
             var btn = e.target.closest('.adm-pill');
@@ -357,7 +469,7 @@ tr:hover .stu-av { transform: scale(1.08); }
 <?php else: ?>
 <div class="adm-empty" data-reveal="zoom">
     <div class="adm-empty-ico"><?= icon('users') ?></div>
-    <h3>Belum ada akun mahasiswa</h3>
-    <p>Mahasiswa yang mendaftar ke sistem akan otomatis muncul dalam daftar ini.</p>
+    <h3>Tidak ada mahasiswa yang cocok</h3>
+    <p>Ubah filter pencarian atau tambahkan mahasiswa baru melalui menu Admin.</p>
 </div>
 <?php endif; ?>

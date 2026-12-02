@@ -15,6 +15,12 @@ use App\Models\IntegrityDocument;
 
 class ProfileController extends Controller
 {
+    public function redirectPasswordChange(): void
+    {
+        Auth::requireStudent();
+        $this->redirect('/profile/edit#security');
+    }
+
     public function viewIntegrity(): void
     {
         Auth::requireStudent();
@@ -50,33 +56,44 @@ class ProfileController extends Controller
     {
         Auth::requireStudent();
         $user = Auth::user();
-        $groupId = (int) Auth::groupId();
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
 
         $claimModel = new ProjectClaim();
         $warModel = new WarSetting();
-        $claims = $claimModel->getByGroup($groupId);
-        $myProjects = $claimModel->getProjectsByGroup($groupId);
+        $claims = $claimModel->getForStudent((int) Auth::id(), $groupId);
+        $myProjects = $claimModel->getProjectsForStudent((int) Auth::id(), $groupId);
         $war = $warModel->current();
-        $activeClaim = null;
-        if ($war && !empty($war['active_semester_id'])) {
-            $activeClaim = $claimModel->findByGroupAndSemester($groupId, (int) $war['active_semester_id']);
+        $studentSemester = (new \App\Models\Semester())->forStudent((int) Auth::id());
+        $academicYear = $studentSemester['academic_year'] ?? null;
+        $academicTerm = $studentSemester['term'] ?? null;
+        $activeClaim = $studentSemester
+            ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, (int) $studentSemester['id'])
+            : null;
+        $groupSemesterId = (int) ($group['semester_id'] ?? 0);
+        $claimedGroupSemesters = [];
+        foreach ($claims as $claim) {
+            if (!empty($claim['group_id'])
+                && ($claim['status'] ?? '') === 'claimed'
+                && ($claim['claimed_academic_year'] ?? null) === $academicYear
+                && ($claim['claimed_term'] ?? null) === $academicTerm) {
+                $claimedGroupSemesters[] = (int) $claim['semester_id'];
+            }
         }
+        foreach ($claims as &$claim) {
+            $claim['can_link_to_group'] = $groupId > 0
+                && empty($claim['group_id'])
+                && ($claim['status'] ?? '') === 'claimed'
+                && ($claim['claimed_academic_year'] ?? null) === $academicYear
+                && ($claim['claimed_term'] ?? null) === $academicTerm
+                && (int) $claim['semester_id'] === $groupSemesterId
+                && !in_array((int) $claim['semester_id'], $claimedGroupSemesters, true);
+        }
+        unset($claim);
 
         $teams = $this->teamsForUser($groupId);
-        $integrityDocument = null;
-        try {
-            $stmt = \App\Core\Database::getInstance()->prepare(
-                "SELECT title, description, filename, original_name, published_at
-                 FROM integrity_documents
-                 WHERE status = 'published'
-                 ORDER BY published_at DESC, id DESC
-                 LIMIT 1"
-            );
-            $stmt->execute();
-            $integrityDocument = $stmt->fetch() ?: null;
-        } catch (\Throwable $e) {
-            $integrityDocument = null;
-        }
+        $integrityDocument = (new IntegrityDocument())->latestPublished();
         $groupModel = new ProjectGroup();
         $invitations = $groupModel->invitationsForUser((int) Auth::id());
         $pendingInvitations = $groupId > 0
@@ -90,6 +107,7 @@ class ProfileController extends Controller
             'myProjects'  => $myProjects,
             'claims'      => $claims,
             'activeClaim' => $activeClaim,
+            'groupSemesterId' => $groupSemesterId,
             'war'         => $war,
             'integrityDocument' => $integrityDocument,
             'invitations' => $invitations,
@@ -120,6 +138,9 @@ class ProfileController extends Controller
                 ? 'Ketua' : 'Anggota';
         }
         unset($member);
+        $leaderMembers = array_values(array_filter($members, static fn(array $member): bool =>
+            !empty($member['student_user_id']) && ($member['user_status'] ?? '') === 'active'
+        ));
 
         return [[
             'id'      => $groupId,
@@ -128,7 +149,9 @@ class ProfileController extends Controller
             'role'    => $leaderId === $userId ? 'Ketua' : 'Anggota',
             'is_manager' => $isManager,
             'leader_id' => $leaderId,
+            'semester_id' => (int) ($group['semester_id'] ?? 0),
             'members' => $members,
+            'leader_members' => $leaderMembers,
         ]];
     }
 
@@ -201,11 +224,14 @@ class ProfileController extends Controller
         $old    = Session::flash('old');
         $errors = Session::flash('field_errors');
         $tab    = Session::flash('tab');
-        $teams  = $this->teamsForUser((int) Auth::groupId());
+        $group  = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
+        $teams  = $this->teamsForUser($groupId);
         $groupModel = new ProjectGroup();
         $invitations = $groupModel->invitationsForUser((int) Auth::id());
-        $pendingInvitations = (int) Auth::groupId() > 0
-            ? $groupModel->pendingInvitations((int) Auth::groupId())
+        $pendingInvitations = $groupId > 0
+            ? $groupModel->pendingInvitations($groupId)
             : [];
 
         $this->view('student/profile_edit', [
@@ -234,83 +260,9 @@ class ProfileController extends Controller
             $this->editError('profile', ['_' => 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.']);
         }
 
-        $userId    = (int) Auth::id();
-        $userModel = new User();
-
-        $name     = trim((string) $this->input('name', ''));
-        $nim      = trim((string) $this->input('nim', ''));
-        $email    = trim((string) $this->input('email', ''));
-        $class    = strtoupper(trim((string) $this->input('class', '')));
-        $semester = (int) $this->input('semester', 0);
-
-        $errors = [];
-
-        if ($name === '') {
-            $errors['name'] = 'Nama lengkap wajib diisi.';
-        } elseif (mb_strlen($name) < 3) {
-            $errors['name'] = 'Nama minimal 3 karakter.';
-        } elseif (mb_strlen($name) > 100) {
-            $errors['name'] = 'Nama maksimal 100 karakter.';
-        }
-
-        if ($nim === '') {
-            $errors['nim'] = 'NIM wajib diisi.';
-        } elseif (!preg_match('/^[A-Za-z0-9\-]{3,20}$/', $nim)) {
-            $errors['nim'] = 'NIM hanya boleh huruf, angka, atau tanda minus (3-20 karakter).';
-        } else {
-            $nimOwner = $userModel->findByNim($nim);
-            if ($nimOwner && (int) $nimOwner['id'] !== $userId) {
-                $errors['nim'] = 'NIM ini sudah terdaftar di akun lain.';
-            }
-        }
-
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'Format email tidak valid.';
-        } elseif (mb_strlen($email) > 150) {
-            $errors['email'] = 'Email maksimal 150 karakter.';
-        } else {
-            $currentEmail = (string) (($userModel->find($userId)['email']) ?? '');
-            // Domain hanya dicek bila email benar-benar diganti
-            if (strcasecmp($email, $currentEmail) !== 0 && !email_domain_allowed($email)) {
-                $errors['email'] = email_domain_hint();
-            } else {
-                $existing = $userModel->findByEmail($email);
-                if ($existing && (int) $existing['id'] !== $userId) {
-                    $errors['email'] = 'Email ini sudah dipakai akun lain.';
-                }
-            }
-        }
-
-        if ($class !== '' && !preg_match('/^[A-Z0-9\- ]{1,20}$/', $class)) {
-            $errors['class'] = 'Kelas hanya boleh huruf, angka, spasi, atau tanda minus (maks. 20 karakter).';
-        }
-
-        if ($semester < 1 || $semester > 5) {
-            $errors['semester'] = 'Semester harus antara 1 sampai 5.';
-        }
-
-        if ($errors) {
-            $this->editError('profile', $errors, [
-                'name' => $name, 'nim' => $nim, 'email' => $email, 'class' => $class, 'semester' => $semester,
-            ]);
-        }
-
-        $userModel->update($userId, [
-            'name'     => $name,
-            'nim'      => $nim,
-            'email'    => $email,
-            'class'    => $class !== '' ? $class : null,
-            'semester' => $semester,
+        $this->editError('profile', [
+            '_' => 'Identitas akademik hanya dapat diperbarui oleh Admin.',
         ]);
-
-        // Sinkronkan session supaya navbar & profil langsung berubah
-        Session::set('user_name', $name);
-        Session::set('user_nim', $nim);
-        Session::set('user_email', $email);
-        Session::set('user_class', $class !== '' ? $class : null);
-        Session::set('user_semester', $semester);
-
-        $this->redirectWithSuccess('/profile', 'Profil berhasil diperbarui.');
     }
 
     /**
@@ -338,8 +290,8 @@ class ProfileController extends Controller
             $errors['current_password'] = 'Password saat ini salah.';
         }
 
-        if (strlen($new) < 6) {
-            $errors['new_password'] = 'Password baru minimal 6 karakter.';
+        if (strlen($new) < 8) {
+            $errors['new_password'] = 'Password baru minimal 8 karakter.';
         } elseif ($current !== '' && hash_equals($current, $new)) {
             $errors['new_password'] = 'Password baru tidak boleh sama dengan yang lama.';
         }
@@ -352,12 +304,15 @@ class ProfileController extends Controller
             $this->editError('security', $errors);
         }
 
-        $userModel->update($userId, ['password' => $userModel->hashPassword($new)]);
+        if (!$userModel->updateStudentPassword($userId, $new)) {
+            throw new \RuntimeException('Password mahasiswa gagal diperbarui.');
+        }
 
         // Ganti ID session setelah perubahan kredensial
         session_regenerate_id(true);
+        Session::set('must_change_password', false);
 
-        $this->redirectWithSuccess('/profile', 'Password berhasil diganti.');
+        $this->redirectWithSuccess('/profile/edit#security', 'Password berhasil diganti.');
     }
 
     /**
@@ -391,6 +346,26 @@ class ProfileController extends Controller
             Session::set('group_id', (int) $result['group_id']);
         }
         $this->teamResult((bool) $result['success'], $result['message']);
+    }
+
+    public function linkClaimToGroup(string $id): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+            $this->redirect('/profile#tickets');
+        }
+
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        if ($groupId <= 0) {
+            Session::flash('error', 'Kelompok aktif tidak tersedia.');
+            $this->redirect('/profile#tickets');
+        }
+
+        $result = (new ProjectClaim())->linkToGroup((int) $id, (int) Auth::id(), $groupId);
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/profile#tickets');
     }
 
     public function updateGroupName(): void
@@ -436,9 +411,6 @@ class ProfileController extends Controller
         $message = null;
         if (!$rows) {
             $exactUser = (new User())->findByNim($q);
-            if (!$exactUser) {
-                $exactUser = (new User())->findByEmail($q);
-            }
             if (!$exactUser && mb_strlen($q) >= 3) {
                 $users = (new User())->searchAvailableStudents($q, 8);
                 $exactUser = $users[0] ?? null;
@@ -458,13 +430,14 @@ class ProfileController extends Controller
                     $message = (string) $exactUser['name'] . ' sudah tergabung aktif dalam kelompok ' . $existingGroup['name'] . '.';
                 }
             }
+            if ($message === null) {
+                $message = 'Tidak ada mahasiswa yang memenuhi syarat. Hanya mahasiswa berstatus akademik Aktif yang dapat diundang.';
+            }
         }
         $this->json(['message' => $message, 'results' => array_map(fn($r) => [
             'id'    => (int) $r['id'],
             'name'  => (string) $r['name'],
             'nim'   => (string) ($r['nim'] ?? ''),
-            'class' => (string) ($r['class'] ?? ''),
-            'email' => (string) ($r['email'] ?? ''),
         ], $rows)]);
     }
 
@@ -588,6 +561,37 @@ class ProfileController extends Controller
             (int) Auth::id(),
             (int) $this->input('membership_id', 0)
         );
+        $this->teamResult($res['success'], $res['message']);
+    }
+
+    public function updateMember(string $id): void
+    {
+        Auth::requireStudent();
+        if (!$this->validateCsrf()) {
+            $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $groupId = (int) Auth::groupId();
+        if ($groupId <= 0) {
+            $this->teamResult(false, 'Profil kelompok tidak tersedia.');
+        }
+
+        $name = (string) $this->input('member_name', '');
+        $nim = (string) $this->input('member_nim', '');
+        $class = (string) $this->input('member_class', '');
+        $res = (new ProjectGroup())->updateMemberDetails(
+            $groupId,
+            (int) Auth::id(),
+            (int) $this->input('membership_id', 0),
+            $name,
+            $nim,
+            $class
+        );
+        if ($res['success'] && (int) ($res['student_user_id'] ?? 0) === (int) Auth::id()) {
+            Session::set('user_name', trim($name));
+            Session::set('user_nim', trim($nim));
+            Session::set('user_class', strtoupper(trim($class)) ?: null);
+        }
         $this->teamResult($res['success'], $res['message']);
     }
 

@@ -318,9 +318,21 @@ $teamCnt     = count($teams ?? []);
     .team-role { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: .22rem .68rem; color: var(--primary-dark); background: var(--primary-light); }
     .team-role.is-lead { color: #92400e; background: #fef3c7; }
     .team-del { flex: none; }
+    .team-member-actions { display: flex; align-items: center; gap: .35rem; flex: none; }
+    .team-edit-toggle { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--primary); transition: background .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
+    .team-edit-toggle:hover { background: var(--primary-light); transform: scale(1.08); }
+    .team-edit-toggle .ico { width: 17px; height: 17px; }
     .team-del button { width: 34px; height: 34px; border-radius: 10px; border: 0; display: grid; place-items: center; cursor: pointer; background: #f1f7f9; color: var(--muted); transition: background .15s ease, color .15s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
     .team-del button:hover { background: #fee2e2; color: #b91c1c; transform: scale(1.08); }
     .team-del button .ico { width: 17px; height: 17px; }
+    .team-row.is-editing { flex-wrap: wrap; }
+    .team-edit-form { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; padding: .8rem; border-radius: 12px; background: #f7fbfc; border: 1px solid var(--border); }
+    .team-edit-form[hidden] { display: none; }
+    .team-edit-form label { display: grid; gap: .25rem; font-size: .73rem; font-weight: 700; color: var(--muted); }
+    .team-edit-form input { width: 100%; min-width: 0; padding: .58rem .65rem; border: 1px solid var(--border); border-radius: 9px; font: inherit; font-size: .82rem; background: #fff; }
+    .team-edit-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,121,146,.12); }
+    .team-edit-actions { grid-column: 1 / -1; display: flex; gap: .45rem; }
+    @media (max-width: 700px) { .team-edit-form { grid-template-columns: 1fr; } .team-edit-actions { grid-column: auto; } }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
@@ -426,7 +438,7 @@ $teamCnt     = count($teams ?? []);
                         <div><dt><?= icon('id-card') ?>NIM</dt><dd><?= e($user['nim'] ?? '-') ?></dd></div>
                         <div><dt><?= icon('mail') ?>Email</dt><dd class="is-email"><?= e($user['email'] ?? '-') ?></dd></div>
                         <div><dt><?= icon('users-class') ?>Kelas</dt><dd><?= e($user['class'] ?: '-') ?></dd></div>
-                        <div><dt><?= icon('calendar') ?>Semester</dt><dd><?= e((string) ($user['semester'] ?? '-')) ?></dd></div>
+                        <div><dt><?= icon('calendar') ?>Semester</dt><dd><?= e((string) ($user['semester_label'] ?? $user['semester'] ?? 'Belum Memulai')) ?></dd></div>
                         <div><dt><?= icon('graduation') ?>Prodi</dt><dd>Teknik Informatika</dd></div>
                         <div><dt><?= icon('shield') ?>Status</dt><dd><span class="pf-status">Aktif</span></dd></div>
                     </dl>
@@ -487,8 +499,13 @@ $teamCnt     = count($teams ?? []);
                             </div>
                             <h3><?= e($c['project_title']) ?></h3>
                             <div class="t-meta">
-                                <?= e($c['semester_name'] ?? '-') ?><?= !empty($c['academic_year']) ? ' · ' . e($c['academic_year']) : '' ?>
+                                <?= e($c['semester_name'] ?? '-') ?><?= !empty($c['academic_year']) ? ' · ' . e($c['academic_year']) : '' ?><?= !empty($c['claimed_term']) ? ' · ' . e($c['claimed_term']) : '' ?>
                                 · Diklaim <?= e(format_datetime($c['claimed_at'])) ?>
+                                <?php if (!empty($c['group_name'])): ?>
+                                    · <?= e($c['group_name']) ?>
+                                <?php else: ?>
+                                    · Pemilik: <?= e($c['student_name'] ?? $user['name']) ?><?= !empty($c['student_nim']) ? ' · ' . e($c['student_nim']) : '' ?>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div class="t-side">
@@ -496,6 +513,15 @@ $teamCnt     = count($teams ?? []);
                                 <span class="badge badge-success">● Terklaim</span>
                             <?php else: ?>
                                 <span class="badge badge-secondary"><?= e($c['status'] ?? '-') ?></span>
+                            <?php endif; ?>
+                            <?php if (!empty($c['can_link_to_group'])): ?>
+                            <form method="POST" action="/profile/claims/<?= (int) $c['id'] ?>/link"
+                                  data-confirm="Klaim akan dihubungkan ke kelompok aktif tanpa mengubah pemilik tiket."
+                                  data-confirm-title="Hubungkan klaim ke kelompok?"
+                                  data-confirm-ok="Ya, hubungkan">
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <button type="submit" class="btn btn-outline btn-sm">Hubungkan ke Kelompok</button>
+                            </form>
                             <?php endif; ?>
                             <a href="/claims/<?= (int) $c['id'] ?>" class="btn btn-outline btn-sm">Lihat detail →</a>
                         </div>
@@ -598,13 +624,35 @@ $teamCnt     = count($teams ?? []);
                                 <small><?= e($meta) ?></small>
                             </span>
                             <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
-                            <?php if ($isManager && !$isK): ?>
+                            <?php if ($isManager): ?>
+                            <div class="team-member-actions">
+                                <button type="button" class="team-edit-toggle" aria-expanded="false" aria-label="Edit data <?= e($m['name']) ?>" title="Edit data anggota"><?= icon('pencil') ?></button>
+                                <?php if (!$isK): ?>
                             <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                   data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
                                   data-confirm-title="Keluarkan anggota?" data-confirm-ok="Ya, keluarkan" data-confirm-variant="danger">
                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
                                 <button type="submit" aria-label="Keluarkan <?= e($m['name']) ?>" title="Keluarkan dari kelompok"><?= icon('trash') ?></button>
+                            </form>
+                                <?php endif; ?>
+                            </div>
+                            <form class="team-edit-form" method="POST" action="/profile/projects/<?= $pid ?>/members/update" hidden>
+                                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                                <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
+                                <label>Nama
+                                    <input type="text" name="member_name" value="<?= e($m['name']) ?>" minlength="3" maxlength="100" required>
+                                </label>
+                                <label>NIM
+                                    <input type="text" name="member_nim" value="<?= e($m['nim'] ?? '') ?>" minlength="3" maxlength="20" pattern="[A-Za-z0-9-]+" required>
+                                </label>
+                                <label>Kelas
+                                    <input type="text" name="member_class" value="<?= e($m['class'] ?? '') ?>" maxlength="20">
+                                </label>
+                                <div class="team-edit-actions">
+                                    <button type="submit" class="btn btn-primary btn-sm">Simpan</button>
+                                    <button type="button" class="btn btn-outline btn-sm team-edit-cancel">Batal</button>
+                                </div>
                             </form>
                             <?php endif; ?>
                         </li>
@@ -624,6 +672,15 @@ $teamCnt     = count($teams ?? []);
                     <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
+            </section>
+            <?php else: ?>
+            <section class="pf-panel" id="kelompok" data-pf-section="teams" data-reveal="up">
+                <div class="empty-state">
+                    <div class="icon"><?= icon('users') ?></div>
+                    <p><strong>Kamu belum tergabung dalam kelompok.</strong></p>
+                    <p class="text-sm">Kelola kelompok dan undangan melalui Profil.</p>
+                    <a href="/profile/edit#members" class="btn btn-primary btn-sm" style="margin-top:1rem;">Kelola Kelompok</a>
+                </div>
             </section>
             <?php endif; ?>
         </div>
@@ -761,6 +818,35 @@ $teamCnt     = count($teams ?? []);
         });
     }
 })();
+</script>
+<script>
+document.querySelectorAll('.team-edit-toggle').forEach(function (button) {
+    button.addEventListener('click', function () {
+        var row = button.closest('.team-row');
+        var form = row && row.querySelector('.team-edit-form');
+        if (!row || !form) return;
+        var open = form.hidden;
+        document.querySelectorAll('.team-edit-form').forEach(function (other) { other.hidden = true; });
+        document.querySelectorAll('.team-edit-toggle').forEach(function (toggle) { toggle.setAttribute('aria-expanded', 'false'); });
+        document.querySelectorAll('.team-row.is-editing').forEach(function (editing) { editing.classList.remove('is-editing'); });
+        if (open) {
+            form.hidden = false;
+            row.classList.add('is-editing');
+            button.setAttribute('aria-expanded', 'true');
+            form.querySelector('[name="member_name"]').focus();
+        }
+    });
+});
+document.querySelectorAll('.team-edit-cancel').forEach(function (button) {
+    button.addEventListener('click', function () {
+        var row = button.closest('.team-row');
+        var form = row && row.querySelector('.team-edit-form');
+        var toggle = row && row.querySelector('.team-edit-toggle');
+        if (form) form.hidden = true;
+        if (row) row.classList.remove('is-editing');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    });
+});
 </script>
 
 <script>
