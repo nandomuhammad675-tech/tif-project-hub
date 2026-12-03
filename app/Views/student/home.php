@@ -544,7 +544,7 @@ $statusMap = [
                             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </a>
                         <span class="war-note">✓ Diklaim <?= e(format_datetime($userClaim['claimed_at'] ?? null)) ?></span>
-                    <?php elseif ($isActive && !empty($studentSemester['id'])): ?>
+                    <?php elseif ($isActive && !empty($canOpenClaimSelection)): ?>
                         <a href="/claims/select" class="war-cta is-live" id="btn-klaim-sekarang">🎯 Klaim Proyek Sekarang!</a>
                     <?php elseif ($isActive): ?>
                         <button type="button" class="war-cta" disabled>🎯 Klaim Proyek Belum Tersedia</button>

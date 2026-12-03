@@ -35,12 +35,20 @@ class ClaimController extends Controller
 
         $studentSemester = (new Semester())->forStudent((int) Auth::id());
         $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
-        if ($studentSemesterId <= 0) {
+        $groupId = $this->activeGroupId();
+        $leaderSemester = $groupId > 0
+            ? (new ProjectGroup())->activeLeaderSemester($groupId)
+            : null;
+        $allSemesterEligible = $groupId > 0
+            ? !empty($leaderSemester['semester_id'])
+            : $studentSemesterId > 0;
+
+        if ($studentSemesterId <= 0 && !$allSemesterEligible) {
             $message = match ($studentSemester['status'] ?? '') {
-                'not_started' => 'Semester awal masuk Anda belum dimulai. Klaim proyek belum tersedia.',
-                'period_not_configured' => 'Periode akademik aktif belum diatur Admin.',
+                'not_started' => 'Semester awal masuk Anda belum dimulai dan Ketua Kelompok belum memiliki semester aktif.',
+                'calendar_not_configured' => 'Kalender akademik belum dikonfigurasi Admin.',
                 'cohort_incomplete' => 'Angkatan belum dilengkapi Admin.',
-                default => 'Data semester mahasiswa belum dapat dihitung. Hubungi Admin.',
+                default => 'Semester Anda atau Ketua Kelompok belum dapat dihitung. Hubungi Admin.',
             };
             Session::flash('error', $message);
             $this->redirect('/');
@@ -49,7 +57,6 @@ class ClaimController extends Controller
 
         $war = $this->warModel->current();
         $warActive = $this->warModel->isWarActive($war);
-        $groupId = $this->activeGroupId();
 
         $userClaim = $this->claimModel->findForStudentAndSemester(
             (int) Auth::id(),
@@ -77,6 +84,8 @@ class ClaimController extends Controller
             'war'             => $war,
             'projects'        => $projects,
             'studentSemester' => $studentSemester,
+            'studentSemesterId' => $studentSemesterId,
+            'allSemesterEligible' => $allSemesterEligible,
             'hasClaim'        => $userClaim !== null,
             'warActive'       => $warActive,
             'csrf'            => Session::getCsrfToken(),

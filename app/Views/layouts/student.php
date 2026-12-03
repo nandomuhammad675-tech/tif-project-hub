@@ -25,6 +25,27 @@
         <a href="/projects" class="<?= str_starts_with($uri, '/projects') ? 'active' : '' ?>">Proyek</a>
         <a href="/wishlists" class="<?= str_starts_with($uri, '/wishlists') ? 'active' : '' ?>">Wishlist</a>
         <a href="/profile" class="<?= str_starts_with($uri, '/profile') ? 'active' : '' ?>">Profil</a>
+
+        <div class="nav-notifications" id="notif-wrapper" data-csrf="<?= e(\App\Core\Session::getCsrfToken()) ?>" style="position:relative;">
+            <button type="button" id="notif-bell" class="btn-icon" aria-label="Notifikasi">
+                <?= icon('bell') ?>
+                <span id="notif-badge" class="notif-badge" style="display:none;">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown" hidden>
+                <div class="notif-header">
+                    <span>Notifikasi</span>
+                    <div class="notif-header-actions">
+                        <form method="POST" action="/notifications/read-all">
+                            <input type="hidden" name="_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <button type="submit" class="notif-mark-all">Tandai dibaca</button>
+                        </form>
+                        <a href="/notifications">Lihat Semua</a>
+                    </div>
+                </div>
+                <div id="notif-list"></div>
+            </div>
+        </div>
+
         <div class="user-chip">
             <?php if (!empty($user['avatar'])): ?>
             <a href="/profile" aria-label="Profil saya"><img class="avatar" style="object-fit:cover;" src="<?= e(\App\Helpers\ImageUploader::avatarUrl($user['avatar'])) ?>" alt="Foto <?= e($user['name'] ?? '') ?>"></a>

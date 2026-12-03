@@ -191,6 +191,7 @@ tr:hover .stu-av { transform: scale(1.08); }
     <div class="adm-head-actions">
         <span class="adm-badge adm-badge-info"><span class="adm-badge-dot"></span> <?= (int) $totalStudents ?> Terdaftar</span>
         <a href="/admin/academic-settings" class="btn btn-outline"><?= icon('calendar') ?> Pengaturan Akademik</a>
+        <a href="/admin/students/import" class="btn btn-outline"><?= icon('folder') ?> Import Excel</a>
         <a href="/admin/students/create" class="btn btn-primary"><?= icon('plus') ?> Tambah Mahasiswa</a>
     </div>
 </div>

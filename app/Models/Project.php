@@ -22,10 +22,11 @@ class Project extends Model
     private function memberCountSql(?int $claimSemesterId): string
     {
         if ($claimSemesterId !== null) {
-            $semesterId = max(0, $claimSemesterId);
+            // Proyek Semua Semester hanya memiliki satu slot klaim per periode,
+            // sehingga status terpakai tidak boleh bergantung pada semester viewer.
             return "(SELECT COUNT(*) FROM project_claims pc
                     WHERE pc.project_id = p.id
-                      AND pc.semester_id = CASE WHEN p.is_all_semesters = 1 THEN {$semesterId} ELSE p.semester_id END
+                      AND (p.is_all_semesters = 1 OR pc.semester_id = p.semester_id)
                       AND pc.claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                       AND pc.claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                       AND pc.status = 'claimed')";
@@ -183,17 +184,46 @@ class Project extends Model
         return $row ?: null;
     }
 
-    public function hasActiveClaim(int $projectId, int $groupId, int $semesterId): bool
+    /**
+     * Mengizinkan seluruh anggota aktif dari kelompok pemilik klaim mengedit
+     * pekerjaan proyek. Untuk klaim individu, hanya user pemilik klaim yang
+     * dapat mengeditnya. Hak edit tidak bergantung pada semester saat ini agar
+     * proyek tetap dapat dikerjakan setelah periode akademik berganti.
+     */
+    public function hasActiveClaim(int $projectId, int $userId, int $groupId, int $semesterId): bool
     {
+        if ($projectId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        if ($groupId > 0) {
+            $stmt = $this->db->prepare(
+                "SELECT 1
+                 FROM project_claims pc
+                 JOIN project_groups pg ON pg.id = pc.group_id
+                 JOIN project_group_members gm ON gm.group_id = pg.id AND gm.student_user_id = ?
+                 WHERE pc.project_id = ? AND pc.group_id = ?
+                   AND pc.status = 'claimed'
+                   AND pg.status = 'active'
+                   AND pg.active_project_id = pc.project_id
+                 LIMIT 1"
+            );
+            $stmt->execute([$userId, $projectId, $groupId]);
+            return (bool) $stmt->fetchColumn();
+        }
+
+        if ($semesterId <= 0) {
+            return false;
+        }
+
         $stmt = $this->db->prepare(
-            "SELECT id FROM project_claims
-             WHERE project_id = ? AND group_id = ? AND semester_id = ? AND status = 'claimed'
-               AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
-               AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
+            "SELECT 1 FROM project_claims
+             WHERE project_id = ? AND user_id = ? AND group_id IS NULL
+               AND semester_id = ? AND status = 'claimed'
              LIMIT 1"
         );
-        $stmt->execute([$projectId, $groupId, $semesterId]);
-        return (bool) $stmt->fetch();
+        $stmt->execute([$projectId, $userId, $semesterId]);
+        return (bool) $stmt->fetchColumn();
     }
 
     /**

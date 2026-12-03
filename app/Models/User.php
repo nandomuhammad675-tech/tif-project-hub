@@ -31,6 +31,27 @@ class User extends Model
     }
 
     /**
+     * Kumpulan NIM dan email yang sudah terdaftar, untuk validasi impor massal.
+     *
+     * @return array{nim: array<string,bool>, email: array<string,bool>}
+     */
+    public function identitySets(): array
+    {
+        $nim = [];
+        $email = [];
+        $rows = $this->db->query('SELECT nim, email FROM users')->fetchAll();
+        foreach ($rows as $row) {
+            if ($row['nim'] !== null && (string) $row['nim'] !== '') {
+                $nim[strtoupper((string) $row['nim'])] = true;
+            }
+            if ($row['email'] !== null && (string) $row['email'] !== '') {
+                $email[strtolower((string) $row['email'])] = true;
+            }
+        }
+        return ['nim' => $nim, 'email' => $email];
+    }
+
+    /**
      * Verifikasi password
      */
     public function verifyPassword(string $password, string $hash): bool
@@ -66,10 +87,10 @@ class User extends Model
         try {
             $stmt = $this->db->prepare(
                 "INSERT INTO users
-                    (nim, name, email, password, role, class, semester, admission_year,
+                    (nim, name, email, password, role, class, golongan, semester, admission_year,
                      entry_term, program, status, academic_status, must_change_password,
                      created_at, updated_at)
-                 VALUES (?, ?, ?, ?, 'mahasiswa', ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
+                 VALUES (?, ?, ?, ?, 'mahasiswa', ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
             );
             $stmt->execute([
                 $data['nim'],
@@ -77,6 +98,7 @@ class User extends Model
                 $data['email'],
                 $this->hashPassword($data['nim']),
                 $data['class'],
+                $data['golongan'] ?? null,
                 $data['semester'],
                 $data['admission_year'],
                 $data['entry_term'] ?? 'Ganjil',
@@ -95,13 +117,58 @@ class User extends Model
         }
     }
 
+    /**
+     * Buat banyak mahasiswa sekaligus dalam satu transaksi.
+     * Dipakai oleh impor Excel agar tidak ada akun setengah jadi.
+     */
+    public function createManagedStudentsBatch(array $rows): int
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "INSERT INTO users
+                    (nim, name, email, password, role, class, golongan, semester, admission_year,
+                     entry_term, program, status, academic_status, must_change_password,
+                     created_at, updated_at)
+                 VALUES (?, ?, ?, ?, 'mahasiswa', ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
+            );
+
+            $inserted = 0;
+            foreach ($rows as $data) {
+                $stmt->execute([
+                    $data['nim'],
+                    $data['name'],
+                    $data['email'],
+                    $this->hashPassword($data['nim']),
+                    $data['class'] ?? null,
+                    $data['golongan'] ?? null,
+                    $data['semester'] ?? null,
+                    $data['admission_year'],
+                    $data['entry_term'] ?? 'Ganjil',
+                    $data['program'],
+                    $data['status'] ?? 'active',
+                    $data['academic_status'] ?? 'aktif',
+                ]);
+                $inserted++;
+            }
+
+            $this->db->commit();
+            return $inserted;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function updateManagedStudent(int $id, array $data): bool
     {
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
                 "UPDATE users
-                 SET nim = ?, name = ?, email = ?, class = ?, semester = ?, admission_year = ?,
+                 SET nim = ?, name = ?, email = ?, class = ?, golongan = ?, semester = ?, admission_year = ?,
                      entry_term = ?, program = ?, status = ?, academic_status = ?, updated_at = NOW()
                  WHERE id = ? AND role = 'mahasiswa'"
             );
@@ -110,6 +177,7 @@ class User extends Model
                 $data['name'],
                 $data['email'],
                 $data['class'],
+                $data['golongan'] ?? null,
                 $data['semester'],
                 $data['admission_year'],
                 $data['entry_term'],
@@ -160,8 +228,7 @@ class User extends Model
              SET password = ?, must_change_password = 0, updated_at = NOW()
              WHERE id = ? AND role = 'mahasiswa'"
         );
-        return $stmt->execute([$this->hashPassword($password), $id])
-            && $stmt->rowCount() === 1;
+        return $stmt->execute([$this->hashPassword($password), $id]);
     }
 
     /**
@@ -175,10 +242,16 @@ class User extends Model
         $like = '%' . addcslashes($q, '\\%_') . '%';
         $stmt = $this->db->prepare(
             "SELECT id, nim, name, class FROM users
-             WHERE role = 'mahasiswa' AND status = 'active'
+             WHERE role = 'mahasiswa' AND status = 'active' AND academic_status = 'aktif'
                AND NOT EXISTS (
                    SELECT 1 FROM project_members pm
                    WHERE pm.user_id = users.id AND pm.removed_at IS NULL
+               )
+               AND NOT EXISTS (
+                   SELECT 1
+                   FROM project_group_members gm
+                   JOIN project_groups pg ON pg.id = gm.group_id
+                   WHERE gm.student_user_id = users.id AND pg.status = 'active'
                )
                AND (name LIKE ? OR nim LIKE ?)
              ORDER BY name ASC
@@ -205,6 +278,10 @@ class User extends Model
 
             if (empty($student['admission_year'])) {
                 $student['semester_label'] = 'Perlu dilengkapi Admin';
+                continue;
+            }
+            if (($period['status'] ?? '') !== 'active') {
+                $student['semester_label'] = 'Kalender akademik belum diatur';
                 continue;
             }
 

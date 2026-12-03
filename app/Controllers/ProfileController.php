@@ -72,23 +72,12 @@ class ProfileController extends Controller
             ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, (int) $studentSemester['id'])
             : null;
         $groupSemesterId = (int) ($group['semester_id'] ?? 0);
-        $claimedGroupSemesters = [];
-        foreach ($claims as $claim) {
-            if (!empty($claim['group_id'])
-                && ($claim['status'] ?? '') === 'claimed'
-                && ($claim['claimed_academic_year'] ?? null) === $academicYear
-                && ($claim['claimed_term'] ?? null) === $academicTerm) {
-                $claimedGroupSemesters[] = (int) $claim['semester_id'];
-            }
-        }
         foreach ($claims as &$claim) {
             $claim['can_link_to_group'] = $groupId > 0
                 && empty($claim['group_id'])
                 && ($claim['status'] ?? '') === 'claimed'
                 && ($claim['claimed_academic_year'] ?? null) === $academicYear
-                && ($claim['claimed_term'] ?? null) === $academicTerm
-                && (int) $claim['semester_id'] === $groupSemesterId
-                && !in_array((int) $claim['semester_id'], $claimedGroupSemesters, true);
+                && ($claim['claimed_term'] ?? null) === $academicTerm;
         }
         unset($claim);
 
@@ -127,9 +116,7 @@ class ProfileController extends Controller
         }
 
         $userId = (int) Auth::id();
-        $isManager = (int) ($group['account_user_id'] ?? 0) === $userId
-            || (int) ($group['manager_user_id'] ?? 0) === $userId
-            || (int) ($group['created_by_user_id'] ?? 0) === $userId;
+        $isManager = $groupModel->canManage($groupId, $userId);
         $leaderId = (int) ($group['leader_user_id'] ?? 0);
         $members = $groupModel->members($groupId);
         foreach ($members as &$member) {
@@ -152,6 +139,7 @@ class ProfileController extends Controller
             'semester_id' => (int) ($group['semester_id'] ?? 0),
             'members' => $members,
             'leader_members' => $leaderMembers,
+            'mismatched_members' => [],
         ]];
     }
 
@@ -292,7 +280,7 @@ class ProfileController extends Controller
 
         if (strlen($new) < 8) {
             $errors['new_password'] = 'Password baru minimal 8 karakter.';
-        } elseif ($current !== '' && hash_equals($current, $new)) {
+        } elseif ($row && $userModel->verifyPassword($new, $row['password'])) {
             $errors['new_password'] = 'Password baru tidak boleh sama dengan yang lama.';
         }
 
@@ -306,6 +294,12 @@ class ProfileController extends Controller
 
         if (!$userModel->updateStudentPassword($userId, $new)) {
             throw new \RuntimeException('Password mahasiswa gagal diperbarui.');
+        }
+
+        // Pastikan hash benar-benar tersimpan dan flag wajib ganti sudah bersih.
+        $fresh = $userModel->find($userId);
+        if (!$fresh || !$userModel->verifyPassword($new, (string) $fresh['password']) || !empty($fresh['must_change_password'])) {
+            throw new \RuntimeException('Verifikasi password baru gagal setelah disimpan.');
         }
 
         // Ganti ID session setelah perubahan kredensial
@@ -431,7 +425,7 @@ class ProfileController extends Controller
                 }
             }
             if ($message === null) {
-                $message = 'Tidak ada mahasiswa yang memenuhi syarat. Hanya mahasiswa berstatus akademik Aktif yang dapat diundang.';
+                $message = 'Tidak ada mahasiswa yang memenuhi syarat. Anggota harus berstatus akademik Aktif dan belum tergabung pada kelompok lain.';
             }
         }
         $this->json(['message' => $message, 'results' => array_map(fn($r) => [

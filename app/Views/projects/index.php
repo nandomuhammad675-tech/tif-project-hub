@@ -311,6 +311,7 @@ $csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
             'show_claim'    => true,
             'wishlisted'    => isset($wishlistSet[(int) $p['id']]),
             'student_semester_id' => (int) ($studentSemesterId ?? 0),
+            'all_semesters_eligible' => !empty($allSemesterEligible),
             'user_claim'    => $userClaim ?? null,
             'has_claim'     => !empty($hasClaim),
             'war_active'    => !empty($warActive),

@@ -130,7 +130,9 @@ $hasClaim = !empty($userClaim);
         $memberCount = (int) ($w['member_count'] ?? 0);
         $claimable   = (int) ($w['is_claimable'] ?? 1) === 1;
         $semesterMatches = !empty($w['is_all_semesters'])
-            || ((int) ($w['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0));
+            ? !empty($allSemesterEligible)
+            : ((int) ($studentSemester['id'] ?? 0) > 0
+                && (int) ($w['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0));
         $takenByOther = !$claimedByMe && $claimCount > 0;
         if (!$isPublished) {
             $statusClass = 'badge-secondary';
@@ -154,9 +156,11 @@ $hasClaim = !empty($userClaim);
             $note        = 'Admin belum membuka proyek ini untuk klaim.';
         } elseif (!$semesterMatches) {
             $statusClass = 'badge-secondary';
-            $statusLabel = 'Semester tidak sesuai';
+            $statusLabel = 'Belum memenuhi syarat klaim';
             $noteClass   = 'is-warn';
-            $note        = 'Proyek ini diperuntukkan bagi mahasiswa ' . ($w['semester_name'] ?? 'semester lain') . '.';
+            $note        = !empty($w['is_all_semesters'])
+                ? 'Kelompok harus memiliki Ketua Kelompok aktif dengan semester yang dapat dihitung untuk mengklaim proyek Semua Semester.'
+                : 'Proyek ini diperuntukkan bagi mahasiswa ' . ($w['semester_name'] ?? 'semester lain') . '.';
         } elseif ($hasClaim) {
             $statusClass = 'badge-info';
             $statusLabel = 'Tersedia';
@@ -225,7 +229,7 @@ $hasClaim = !empty($userClaim);
                 <?php elseif (!$claimable): ?>
                 <span class="wl-disabled"><?= icon('lock') ?> Proyek belum dibuka untuk klaim</span>
                 <?php elseif (!$semesterMatches): ?>
-                <span class="wl-disabled"><?= icon('calendar') ?> Semester proyek tidak sesuai</span>
+                <span class="wl-disabled"><?= icon('calendar') ?> <?= !empty($w['is_all_semesters']) ? 'Tentukan Ketua Kelompok terlebih dahulu' : 'Semester proyek tidak sesuai' ?></span>
                 <?php elseif ($hasClaim): ?>
                 <span class="wl-disabled"><?= icon('check-circle') ?> Kamu sudah punya proyek semester ini</span>
                 <?php elseif ($warActive): ?>

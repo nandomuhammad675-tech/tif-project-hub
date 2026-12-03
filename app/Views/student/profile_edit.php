@@ -355,7 +355,7 @@ $has = function (string $key) use ($errors) {
                     </div>
 
                     <div class="form-group">
-                        <label for="current_semester">Semester berjalan (otomatis)</label>
+                        <label for="current_semester">Semester</label>
                         <div class="ed-field">
                             <input class="form-control" id="current_semester" value="<?= e($user['semester_label'] ?? 'Perlu dilengkapi Admin') ?>" readonly>
                             <?= icon('calendar', 'ico-l') ?>
@@ -391,11 +391,6 @@ $has = function (string $key) use ($errors) {
                     <p>Masukkan password lama untuk memastikan ini benar-benar kamu.</p>
                 </div>
             </div>
-            <?php if (!empty($row['must_change_password'])): ?>
-                <div class="alert alert-info" role="status">
-                    Password awal akunmu masih menggunakan NIM. Ganti password di bagian ini untuk menjaga keamanan akun.
-                </div>
-            <?php endif; ?>
             <form class="ed-form" id="form-security" method="POST" action="/profile/password" novalidate>
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
@@ -612,7 +607,7 @@ $has = function (string $key) use ($errors) {
                         <?php if ($isManager): ?>
                         <div class="team-add">
                                             <h4>Cari &undang anggota</h4>
-                                            <p>Cari berdasarkan nama atau NIM. Hanya mahasiswa dengan status akademik Aktif yang dapat diundang; undangan harus diterima.</p>
+                                            <p>Cari berdasarkan nama atau NIM. Anggota lintas kelas dan semester diperbolehkan selama berstatus akademik Aktif; undangan harus diterima.</p>
                                             <form class="team-manual-form" method="POST" action="/profile/invitations">
                                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="_from" value="settings">

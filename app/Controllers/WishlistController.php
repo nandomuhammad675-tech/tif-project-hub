@@ -42,17 +42,27 @@ class WishlistController extends Controller
         $warActive = $warModel->isWarActive($war);
         $studentSemester = (new Semester())->forStudent((int) Auth::id());
         $semesterId = (int) ($studentSemester['id'] ?? 0);
+        $leaderSemester = $groupId > 0
+            ? (new ProjectGroup())->activeLeaderSemester($groupId)
+            : null;
+        $allSemesterEligible = $groupId > 0
+            ? !empty($leaderSemester['semester_id'])
+            : $semesterId > 0;
 
-        $wishlists = $this->wishlistModel->getForUser((int) Auth::id(), $groupId, $semesterId);
+        // For "Semua Semester" wishlist status, use the leader's snapshot
+        // semester when the student belongs to a group. Specific projects
+        // continue to compare against the claimant's own semester in the view
+        // and in ProjectClaim::claim().
+        $wishlistAllSemesterId = $groupId > 0
+            ? (int) ($leaderSemester['semester_id'] ?? 0)
+            : $semesterId;
+        $wishlists = $this->wishlistModel->getForUser((int) Auth::id(), $groupId, $wishlistAllSemesterId);
 
-        $userClaim = null;
-        if ($semesterId > 0) {
-            $userClaim = $claimModel->findForStudentAndSemester(
-                (int) Auth::id(),
-                $groupId,
-                $semesterId
-            );
-        }
+        $userClaim = $claimModel->findForStudentAndSemester(
+            (int) Auth::id(),
+            $groupId,
+            $semesterId
+        );
 
         $this->view('wishlists/index', [
             'title'     => 'Wishlist Saya - TIF Hub',
@@ -62,6 +72,7 @@ class WishlistController extends Controller
             'warActive' => $warActive,
             'userClaim' => $userClaim,
             'studentSemester' => $studentSemester,
+            'allSemesterEligible' => $allSemesterEligible,
             'csrf'      => Session::getCsrfToken(),
         ]);
     }

@@ -60,6 +60,12 @@ $router->post('/profile/invitations/{id}/reject', 'ProfileController@rejectInvit
 $router->post('/profile/invitations/{id}/cancel', 'ProfileController@cancelInvitation', ['student']);
 $router->post('/profile/group/leader', 'ProfileController@updateGroupLeader', ['student']);
 
+// Student - Notifications
+$router->get('/notifications', 'NotificationController@index', ['student']);
+$router->post('/notifications/{id}/read', 'NotificationController@markAsRead', ['student']);
+$router->post('/notifications/read-all', 'NotificationController@markAllAsRead', ['student']);
+$router->get('/notifications/fetch', 'NotificationController@fetchDropdown', ['student']);
+
 // Admin
 $router->get('/admin', 'AdminController@dashboard', ['admin']);
 $router->get('/admin/profile', 'AdminController@profile', ['admin']);
@@ -75,6 +81,12 @@ $router->post('/admin/profile/avatar/remove', 'AdminController@profileAvatarRemo
 $router->get('/admin/students',              'AdminController@students',       ['admin']);
 $router->get('/admin/students/create',       'AdminController@studentCreate',  ['admin']);
 $router->post('/admin/students',             'AdminController@studentStore',    ['admin']);
+$router->get('/admin/students/import',        'AdminController@studentImport',  ['admin']);
+$router->get('/admin/students/import/template','AdminController@studentImportTemplate', ['admin']);
+$router->post('/admin/students/import/preview','AdminController@studentImportPreview', ['admin']);
+$router->post('/admin/students/import/confirm','AdminController@studentImportConfirm', ['admin']);
+$router->get('/admin/students/import/result', 'AdminController@studentImportResult', ['admin']);
+$router->get('/admin/students/import/report', 'AdminController@studentImportReport', ['admin']);
 $router->get('/admin/students/{id}',          'AdminController@studentShow',    ['admin']);
 $router->get('/admin/students/{id}/edit',    'AdminController@studentEdit',    ['admin']);
 $router->post('/admin/students/{id}',        'AdminController@studentUpdate',   ['admin']);

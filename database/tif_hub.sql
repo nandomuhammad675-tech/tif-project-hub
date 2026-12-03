@@ -140,8 +140,6 @@ CREATE TABLE `project_claims` (
 -- Dumping data for table `project_claims`
 --
 
-INSERT INTO `project_claims` (`id`, `ticket_code`, `project_id`, `user_id`, `semester_id`, `claimed_at`, `status`, `created_at`) VALUES
-(1, 'CLAIM-2026-E03705', 3, 2, 1, '2026-11-23 16:17:13', 'claimed', '2026-11-23 16:17:13');
 
 -- --------------------------------------------------------
 
@@ -176,21 +174,6 @@ CREATE TABLE `project_members` (
 -- Dumping data for table `project_members`
 --
 
-INSERT INTO `project_members` (`id`, `project_id`, `user_id`, `role_in_project`, `created_at`) VALUES
-(1, 1, 2, 'Ketua', '2026-11-23 09:38:06'),
-(2, 1, 3, 'Anggota', '2026-11-23 09:38:06'),
-(3, 2, 2, 'Ketua', '2026-11-23 09:38:06'),
-(4, 3, 4, 'Ketua', '2026-11-23 09:38:06'),
-(5, 3, 5, 'Anggota', '2026-11-23 09:38:06'),
-(6, 4, 2, 'Ketua', '2026-11-23 09:38:06'),
-(7, 4, 3, 'Anggota', '2026-11-23 09:38:06'),
-(8, 5, 6, 'Ketua', '2026-11-23 09:38:06'),
-(9, 6, 4, 'Ketua', '2026-11-23 09:38:06'),
-(10, 6, 5, 'Anggota', '2026-11-23 09:38:06'),
-(11, 7, 5, 'Ketua', '2026-11-23 09:38:06'),
-(12, 8, 4, 'Ketua', '2026-11-23 09:38:06'),
-(13, 3, 2, 'Ketua', '2026-11-23 16:17:13'),
-(14, 1, 7, 'Anggota', '2026-11-25 13:53:23');
 
 -- --------------------------------------------------------
 
@@ -242,12 +225,6 @@ CREATE TABLE `tickets` (
 -- Dumping data for table `tickets`
 --
 
-INSERT INTO `tickets` (`id`, `ticket_code`, `user_id`, `category_id`, `title`, `description`, `priority`, `status`, `assigned_to`, `created_at`, `updated_at`, `closed_at`) VALUES
-(1, 'TIF-001', 2, 11, 'Permintaan Repository Project', 'Mohon dibuatkan repository GitHub untuk proyek Sistem Perpustakaan Digital kelompok kami.', 'normal', 'diproses', 1, '2026-11-23 09:38:06', '2026-11-23 09:38:06', NULL),
-(2, 'TIF-002', 3, 9, 'Jadwal Ujian Tengah Semester', 'Mohon informasi terkait jadwal UTS semester ini untuk mata kuliah Pemrograman Web.', 'tinggi', 'open', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06', NULL),
-(3, 'TIF-003', 4, 12, 'Akses Laboratorium Komputer', 'Saya membutuhkan akses lab komputer di luar jam kuliah untuk menyelesaikan proyek IoT.', 'normal', 'selesai', 1, '2026-11-23 09:38:06', '2026-11-23 09:38:06', NULL),
-(4, 'TIF-004', 2, 13, 'Gangguan WiFi di Lab', 'WiFi di laboratorium lantai 2 sering terputus sejak kemarin.', 'tinggi', 'open', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06', NULL),
-(5, 'TIF-005', 5, 10, 'Review Kode Project', 'Mohon review dan feedback untuk proyek Monitoring Absensi kami sebelum presentasi.', 'rendah', 'ditolak', 1, '2026-11-23 09:38:06', '2026-11-23 09:38:06', NULL);
 
 -- --------------------------------------------------------
 
@@ -286,12 +263,6 @@ CREATE TABLE `ticket_replies` (
 -- Dumping data for table `ticket_replies`
 --
 
-INSERT INTO `ticket_replies` (`id`, `ticket_id`, `user_id`, `message`, `is_internal`, `created_at`) VALUES
-(1, 1, 2, 'Halo Admin, kami sudah siapkan struktur folder project-nya. Mohon bantuannya.', 0, '2026-11-23 09:38:06'),
-(2, 1, 1, 'Baik, repository sedang diproses. Akan kami kabari setelah selesai dibuat.', 0, '2026-11-23 09:38:06'),
-(3, 3, 4, 'Saya sudah mengisi formulir peminjaman lab.', 0, '2026-11-23 09:38:06'),
-(4, 3, 1, 'Akses sudah diberikan. Silakan gunakan kartu mahasiswa Anda untuk masuk.', 0, '2026-11-23 09:38:06'),
-(5, 5, 1, 'Mohon maaf, saat ini kami belum bisa melakukan review kode secara mendalam karena keterbatasan waktu. Silakan konsultasi langsung dengan dosen pengampu.', 0, '2026-11-23 09:38:06');
 
 -- --------------------------------------------------------
 
@@ -319,15 +290,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `nim`, `name`, `email`, `password`, `role`, `class`, `semester`, `status`, `avatar`, `created_at`, `updated_at`) VALUES
-(1, NULL, 'Administrator', 'admin@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'admin', NULL, NULL, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06'),
-(2, 'E41252273', 'Muhammad Vernando Susanto', 'nandomuhammad675@gmail.com', '$2y$10$aJPhtyvl5rjuQRjbo8V69.wriyGJrrGpeRerZOTgvPfM0eBm3BQfi', 'mahasiswa', 'TI-3A', 5, 'active', 'u2ffeab1f6ff357334a4c3f46.jpg', '2026-11-23 09:38:06', '2026-11-25 10:20:49'),
-(3, '2021002', 'Siti Nurhaliza', 'siti@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'mahasiswa', 'TI-3A', 5, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06'),
-(4, '2022001', 'Budi Santoso', 'budi@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'mahasiswa', 'TI-2B', 3, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06'),
-(5, '2022002', 'Dewi Lestari', 'dewi@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'mahasiswa', 'TI-2B', 3, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06'),
-(6, '2023001', 'Eko Prasetyo', 'eko@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'mahasiswa', 'TI-1A', 1, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06'),
-(7, 'E4125009', 'ARIEF UDAH UGM', 'ariefugm@gmail.com', '$2y$10$DcGZ/v25HfEgBsiEYB7Oceif4Vn/f4a1iVa1V.5aTxCLyx/75aywq', 'mahasiswa', 'C', 3, 'active', NULL, '2026-11-25 11:01:00', '2026-11-25 11:01:00'),
-(8, '2333', 'fffff', 'dasd@ffdff.com', '$2y$10$uDbA3qi/RdfuHDrV5jiQjOCk3Uzf4q9NGlf/w4CPW7cUI5Rigv0Ua', 'mahasiswa', NULL, 1, 'active', NULL, '2026-11-25 11:57:30', '2026-11-25 11:57:30'),
-(9, 'E41256738', 'dicky ade novendy', 'dicky@gmail.com', '$2y$10$/MEZomiTAfvSPMwHUuXkVuiV0A3GfthLA8kaAeg.4i0o1G9ocN7qO', 'mahasiswa', NULL, 2, 'active', NULL, '2026-11-25 19:31:37', '2026-11-25 19:31:37');
+(1, NULL, 'Administrator', 'admin@tifhub.local', '$2y$10$T9BRb8dwv68Yhe4mcxFAIuBBkwjch9SsESafOKzNJiLPvrgZMuAHG', 'admin', NULL, NULL, 'active', NULL, '2026-11-23 09:38:06', '2026-11-23 09:38:06');
 
 -- --------------------------------------------------------
 
@@ -370,8 +333,6 @@ CREATE TABLE `wishlists` (
 -- Dumping data for table `wishlists`
 --
 
-INSERT INTO `wishlists` (`id`, `user_id`, `project_id`, `created_at`) VALUES
-(1, 2, 5, '2026-11-23 16:08:55');
 
 --
 -- Indexes for dumped tables

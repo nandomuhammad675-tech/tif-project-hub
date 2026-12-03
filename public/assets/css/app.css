@@ -765,7 +765,86 @@ img {
   height: 36px;
   padding: 0;
   border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  color: var(--text);
+  position: relative;
 }
+.btn-icon:hover {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  min-width: 18px;
+  text-align: center;
+}
+.notif-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 320px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  z-index: 1000;
+  margin-top: 0.5rem;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.notif-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  background: var(--grad-soft);
+}
+.notif-header-actions { display: inline-flex; align-items: center; gap: .65rem; }
+.notif-header-actions form { margin: 0; }
+.notif-mark-all {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-dark);
+  font: inherit;
+  font-size: .72rem;
+  cursor: pointer;
+}
+.notif-header-actions a { white-space: nowrap; font-size: .76rem; color: var(--primary-dark); }
+.notif-dropdown { max-width: calc(100vw - 2rem); }
+.notif-item {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.notif-item:hover { background: var(--bg); }
+.notif-item.unread { background: #f0f9ff; }
+.notif-item strong { display: block; font-size: 0.85rem; margin-bottom: 0.15rem; }
+.notif-item p { font-size: 0.78rem; color: var(--muted); margin: 0; }
+.notif-item small { font-size: 0.7rem; color: var(--muted); margin-top: 0.25rem; display: block; }
+
 
 /* ============================================================
    FORMS

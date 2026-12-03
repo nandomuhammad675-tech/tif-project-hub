@@ -4,8 +4,11 @@
 $taken = (int) ($p['member_count'] ?? 0) > 0;
 $imgCount = (int) ($p['image_count'] ?? 0);
 $studentSemesterId = (int) ($opts['student_semester_id'] ?? 0);
-$sameSemester = $studentSemesterId > 0
-    && (!empty($p['is_all_semesters']) || (int) ($p['semester_id'] ?? 0) === $studentSemesterId);
+$sameSemester = !empty($p['is_all_semesters'])
+    ? (array_key_exists('all_semesters_eligible', $opts)
+        ? !empty($opts['all_semesters_eligible'])
+        : $studentSemesterId > 0)
+    : ($studentSemesterId > 0 && (int) ($p['semester_id'] ?? 0) === $studentSemesterId);
 $userClaim = $opts['user_claim'] ?? null;
 $claimedByCurrentUser = $userClaim && (int) ($userClaim['project_id'] ?? 0) === (int) ($p['id'] ?? 0);
 ?>

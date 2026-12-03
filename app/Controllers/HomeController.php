@@ -31,11 +31,30 @@ class HomeController extends Controller
         Session::set('group_id', $groupId > 0 ? $groupId : null);
         $studentSemester = (new Semester())->forStudent((int) Auth::id());
         $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
+        $leaderSemester = $groupId > 0
+            ? (new ProjectGroup())->activeLeaderSemester($groupId)
+            : null;
+        $allSemesterEligible = $groupId > 0
+            ? !empty($leaderSemester['semester_id'])
+            : $studentSemesterId > 0;
+        $canOpenClaimSelection = $studentSemesterId > 0 || $allSemesterEligible;
+
         $availableCount = 0;
         $projects = $projectModel->getPublished([], 'newest', 6, 0, $studentSemesterId);
-        if ($studentSemesterId > 0) {
-            $userClaim = $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId);
-            $availableCount = count($claimModel->getAvailableProjects($studentSemesterId));
+        // This lookup is period/group scoped; it must also run when the
+        // current member has no semester but the group's leader does.
+        $userClaim = $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId);
+        $availableProjects = $claimModel->getAvailableProjects($studentSemesterId);
+        foreach ($availableProjects as $availableProject) {
+            if (!empty($availableProject['is_all_semesters'])) {
+                if ($allSemesterEligible) {
+                    $availableCount++;
+                }
+                continue;
+            }
+            if ($studentSemesterId > 0 && (int) ($availableProject['semester_id'] ?? 0) === $studentSemesterId) {
+                $availableCount++;
+            }
         }
 
         $this->view('student/home', [
@@ -50,6 +69,8 @@ class HomeController extends Controller
             'availableCount'  => $availableCount,
             'projects'        => $projects,
             'studentSemester' => $studentSemester,
+            'allSemesterEligible' => $allSemesterEligible,
+            'canOpenClaimSelection' => $canOpenClaimSelection,
             'csrf'            => Session::getCsrfToken(),
         ]);
     }

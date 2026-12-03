@@ -167,7 +167,9 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
         $hay   = mb_strtolower(($p['title'] ?? '') . ' ' . $techs . ' ' . ($p['course_name'] ?? '') . ' ' . ($p['short_desc'] ?? '') . ' ' . $cat);
         $isTaken = !empty($p['is_taken']);
         $semesterMatches = !empty($p['is_all_semesters'])
-            || (int) ($p['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0);
+            ? !empty($allSemesterEligible)
+            : ((int) ($studentSemesterId ?? ($studentSemester['id'] ?? 0)) > 0
+                && (int) ($p['semester_id'] ?? 0) === (int) ($studentSemesterId ?? ($studentSemester['id'] ?? 0)));
     ?>
     <article class="project-card cs-card" data-cat="<?= e($cat) ?>" data-hay="<?= e($hay) ?>">
         <a href="/projects/<?= e($p['slug']) ?>" class="thumb" aria-label="Lihat detail <?= e($p['title']) ?>">

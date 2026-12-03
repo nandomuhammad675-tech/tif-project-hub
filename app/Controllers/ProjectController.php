@@ -42,11 +42,14 @@ class ProjectController extends Controller
     {
         $studentSemester = $this->semesterModel->forStudent((int) Auth::id());
         $semesterId = (int) ($studentSemester['id'] ?? 0);
-        if ($semesterId <= 0) {
-            return false;
-        }
+        $groupId = $this->activeGroupId();
 
-        return $this->projectModel->hasActiveClaim($projectId, $this->activeGroupId(), $semesterId);
+        return $this->projectModel->hasActiveClaim(
+            $projectId,
+            (int) Auth::id(),
+            $groupId,
+            $semesterId
+        );
     }
 
     private function inputString(string $key): string
@@ -111,10 +114,14 @@ class ProjectController extends Controller
         $totalPages = max(1, (int) ceil($total / $perPage));
 
         $groupId = $this->activeGroupId();
-        $claimModel = new ProjectClaim();
-        $userClaim = $studentSemesterId > 0
-            ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId)
+        $leaderSemester = $groupId > 0
+            ? (new ProjectGroup())->activeLeaderSemester($groupId)
             : null;
+        $allSemesterEligible = $groupId > 0
+            ? !empty($leaderSemester['semester_id'])
+            : $studentSemesterId > 0;
+        $claimModel = new ProjectClaim();
+        $userClaim = $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId);
         $userProject = $userClaim
             ? ['title' => $userClaim['project_title'], 'slug' => $userClaim['project_slug']]
             : null;
@@ -137,6 +144,7 @@ class ProjectController extends Controller
             'wishlistIds' => $wishlistIds,
             'studentSemester' => $studentSemester,
             'studentSemesterId' => $studentSemesterId,
+            'allSemesterEligible' => $allSemesterEligible,
             'userClaim'   => $userClaim,
             'hasClaim'    => $userClaim !== null,
             'warActive'   => $warModel->isWarActive($war),
@@ -160,30 +168,40 @@ class ProjectController extends Controller
         $this->projectModel->incrementViews((int) $project['id']);
         $groupId = $this->activeGroupId();
         $claimModel = new ProjectClaim();
-        $claimSemesterId = !empty($project['is_all_semesters'])
-            ? $studentSemesterId
-            : (int) ($project['semester_id'] ?? 0);
-        $claimInfo = $claimSemesterId > 0
-            ? $claimModel->findByProjectAndSemester((int) $project['id'], $claimSemesterId)
+        $leaderSemester = $groupId > 0
+            ? (new ProjectGroup())->activeLeaderSemester($groupId)
             : null;
+        $allSemesterEligible = $groupId > 0
+            ? !empty($leaderSemester['semester_id'])
+            : $studentSemesterId > 0;
+        // findByProjectAndSemester is scoped to the active academic period;
+        // it does not use the semester argument to determine claim ownership.
+        $claimInfo = $claimModel->findByProjectAndSemester(
+            (int) $project['id'],
+            $studentSemesterId
+        );
         $members = $claimInfo && !empty($claimInfo['group_id'])
             ? $claimModel->getGroupMembers((int) $claimInfo['group_id'])
             : [];
-        $groupClaim = $studentSemesterId > 0
-            ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId)
-            : null;
+        $groupClaim = $claimModel->findForStudentAndSemester(
+            (int) Auth::id(),
+            $groupId,
+            $studentSemesterId
+        );
         $isOwnedByCurrentGroup = $groupId > 0 && $claimInfo && (int) $claimInfo['group_id'] === $groupId;
 
         $wishlistModel = new Wishlist();
         $isWishlisted = $wishlistModel->isWishlisted($groupId, (int) $project['id'], (int) Auth::id());
 
-        // Cek hak edit berdasarkan klaim yang sah
-        $canEdit = (bool) $isOwnedByCurrentGroup && $this->validateClaimOwnership((int) $project['id']);
+        // Semua anggota aktif dari kelompok pemilik klaim boleh mengedit pekerjaan;
+        // klaim individu hanya dapat diedit oleh mahasiswa yang mengklaim.
+        $canEdit = $this->validateClaimOwnership((int) $project['id']);
         $warModel = new WarSetting();
         $war = $warModel->current();
         $warActive = $warModel->isWarActive($war);
         $semesterMatches = !empty($project['is_all_semesters'])
-            || ($studentSemesterId > 0 && (int) ($project['semester_id'] ?? 0) === $studentSemesterId);
+            ? $allSemesterEligible
+            : ($studentSemesterId > 0 && (int) ($project['semester_id'] ?? 0) === $studentSemesterId);
         $isClaimable = !isset($project['is_claimable']) || (int) $project['is_claimable'] === 1;
 
         $this->view('projects/show', [
@@ -194,6 +212,7 @@ class ProjectController extends Controller
             'claimInfo'    => $claimInfo,
             'groupClaim'   => $groupClaim,
             'semesterMatches' => $semesterMatches,
+            'allSemesterEligible' => $allSemesterEligible,
             'isClaimable'  => $isClaimable,
             'studentSemester' => $studentSemester,
             'warActive'    => $warActive,
