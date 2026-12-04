@@ -93,6 +93,9 @@ class Project extends Model
             default   => 'p.created_at DESC',
         };
 
+        $limit = max(1, min(100, $limit));
+        $offset = max(0, $offset);
+
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug,
                        CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                        s.code AS semester_code,
@@ -326,13 +329,14 @@ class Project extends Model
 
     public function countByCategory(int $limit = 6): array
     {
+        $limit = max(1, min(50, $limit));
         return $this->db->query(
             "SELECT c.name, COUNT(p.id) AS total
              FROM categories c
              JOIN projects p ON p.category_id = c.id
              GROUP BY c.id, c.name
              ORDER BY total DESC, c.name ASC
-             LIMIT " . (int) $limit
+             LIMIT " . $limit
         )->fetchAll();
     }
 
@@ -353,6 +357,7 @@ class Project extends Model
      */
     public function getRecentWithLeader(int $limit = 6): array
     {
+        $limit = max(1, min(50, $limit));
         return $this->db->query(
             "SELECT p.*, c.name AS category_name,
                     CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
@@ -364,7 +369,7 @@ class Project extends Model
              LEFT JOIN categories c ON c.id = p.category_id
              LEFT JOIN semesters s ON s.id = p.semester_id
              ORDER BY p.created_at DESC
-             LIMIT " . (int) $limit
+             LIMIT " . $limit
         )->fetchAll();
     }
 
@@ -636,7 +641,10 @@ class Project extends Model
 
     private function makeSlug(string $title): string
     {
-        $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-'));
+        $slug = strtolower(trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-'));
+        if ($slug === '') {
+            $slug = 'proyek-' . bin2hex(random_bytes(4));
+        }
         $base = $slug;
         $i = 1;
         while ($this->findBy('slug', $slug)) {

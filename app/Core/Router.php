@@ -77,7 +77,7 @@ class Router
         // 404 Not Found
         http_response_code(404);
         echo '<h1>404 - Halaman Tidak Ditemukan</h1>';
-        echo '<p>URI: ' . htmlspecialchars($uri) . '</p>';
+        echo '<p>URI: ' . htmlspecialchars($uri, ENT_QUOTES, 'UTF-8') . '</p>';
         echo '<a href="/">Kembali ke Beranda</a>';
     }
 

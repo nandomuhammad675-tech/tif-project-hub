@@ -46,6 +46,20 @@ class ClaimViolation extends Model
         return (int) $stmt->fetchColumn();
     }
 
+    public function findWithProject(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT v.*, p.title AS project_title
+             FROM claim_violations v
+             LEFT JOIN projects p ON p.id = v.project_id
+             WHERE v.id = ?
+             LIMIT 1'
+        );
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     public function review(int $id, string $status, ?float $penaltyPoints, ?string $adminNote, int $adminId): bool
     {
         if (!in_array($status, ['approved', 'rejected'], true)) {

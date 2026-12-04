@@ -26,6 +26,10 @@ $fieldError = static fn(string $name): string => (string) (($errors[$name] ?? ''
         color: var(--ink);
     }
     .student-form-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    @media (max-width: 600px) {
+        .student-form { border-radius: 16px; }
+        .student-form-actions .btn { width: 100%; justify-content: center; min-height: 44px; }
+    }
 </style>
 
 <a href="<?= $isEdit ? '/admin/students/' . (int) $student['id'] : '/admin/students' ?>" class="back-link">

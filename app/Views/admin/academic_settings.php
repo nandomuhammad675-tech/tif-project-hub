@@ -141,17 +141,76 @@ $formatDate = static function ($value): string {
     }
 
     @media (max-width: 700px) {
+        .academic-current {
+            padding: .9rem 1rem;
+            font-size: .88rem;
+            line-height: 1.55;
+        }
         .academic-archive .table-wrap {
-            overflow-x: auto;
+            overflow: visible;
         }
-
-        .academic-archive table {
-            min-width: 650px;
+        .academic-table,
+        .academic-table tbody {
+            display: block;
+            width: 100%;
         }
-
-        .academic-archive th,
+        .academic-table thead {
+            display: none;
+        }
+        .academic-table tbody tr {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .52rem .6rem;
+            padding: .9rem;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: #fff;
+            box-shadow: 0 3px 10px rgba(2, 26, 38, .04);
+            margin-bottom: .75rem;
+        }
+        .academic-table tbody tr:last-child {
+            margin-bottom: 0;
+        }
+        .academic-table tbody tr:hover td {
+            background: transparent;
+        }
         .academic-archive td {
-            padding: .75rem;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: .2rem;
+            padding: .44rem .58rem;
+            border: 1px solid #e7f0f5;
+            border-radius: 10px;
+            background: #f8fbfd;
+            min-width: 0;
+            font-size: .82rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .academic-table td::before {
+            content: attr(data-label);
+            font-size: .61rem;
+            font-weight: 800;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            color: var(--muted);
+            line-height: 1.1;
+        }
+        .academic-table td.ac-td-note {
+            grid-column: 1 / -1;
+            padding: .5rem 0 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            border-top: 1px solid #eef4f7;
+        }
+        .academic-table td.ac-td-note::before { display: none; }
+    }
+    @media (max-width: 310px) {
+        .academic-table tbody tr {
+            grid-template-columns: minmax(0, 1fr);
         }
     }
 </style>
@@ -260,7 +319,7 @@ $formatDate = static function ($value): string {
 
             <div class="table-wrap">
 
-                <table class="adm-table">
+                <table class="adm-table academic-table">
 
                     <thead>
                         <tr>
@@ -286,27 +345,27 @@ $formatDate = static function ($value): string {
 
                             <tr>
 
-                                <td>
+                                <td data-label="Tahun Akademik">
                                     <strong>
                                         <?= e($entry['academic_year'] ?? '-') ?>
                                     </strong>
                                 </td>
 
-                                <td>
+                                <td data-label="Semester">
                                     <span class="academic-term <?= e($termClass) ?>">
                                         <?= e($entryTerm ?: '-') ?>
                                     </span>
                                 </td>
 
-                                <td>
+                                <td data-label="Tanggal Mulai">
                                     <?= e($formatDate($entry['starts_on'] ?? '')) ?>
                                 </td>
 
-                                <td>
+                                <td data-label="Tanggal Akhir">
                                     <?= e($formatDate($entry['ends_on'] ?? '')) ?>
                                 </td>
 
-                                <td>
+                                <td class="ac-td-note" data-label="Keterangan">
                                     <span class="academic-reference">
                                         Arsip saja
                                     </span>

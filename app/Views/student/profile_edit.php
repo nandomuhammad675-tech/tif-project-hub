@@ -196,7 +196,8 @@ $has = function (string $key) use ($errors) {
     .team-name-form label { grid-column: 1 / -1; font-size: .75rem; font-weight: 700; color: var(--muted); }
     .team-name-form input { min-width: 0; padding: .6rem .75rem; border: 1.5px solid var(--border); border-radius: 11px; font: inherit; font-size: .86rem; background: #fff; }
     .team-name-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
-    .team-name-form button { white-space: nowrap; }
+    .team-name-form .tdd-btn { min-height: 40px; padding: .52rem .75rem; border-radius: 11px; font-size: .86rem; }
+    .team-name-form > button { white-space: nowrap; }
     .team-count { flex: none; font-size: .75rem; font-weight: 800; color: var(--primary-dark); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: .26rem .8rem; }
     .team-list { list-style: none; margin: 0; padding: .45rem .8rem; background: #fff; }
     .team-row { display: flex; align-items: center; gap: .8rem; padding: .62rem .55rem; border-radius: 13px; transition: background .18s ease, transform .18s ease; }
@@ -231,7 +232,8 @@ $has = function (string $key) use ($errors) {
     .team-manual-form label { display: grid; gap: .3rem; font-size: .76rem; font-weight: 700; }
     .team-manual-form input { width: 100%; min-width: 0; padding: .68rem .75rem; border: 1.5px solid var(--border); border-radius: 12px; font: inherit; font-size: .86rem; background: #fff; }
     .team-manual-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
-    .team-manual-form button { grid-column: 1 / -1; justify-self: start; }
+    .team-manual-form .tdd-btn { min-height: 42px; padding: .58rem .75rem; font-size: .86rem; }
+    .team-manual-form > button { grid-column: 1 / -1; justify-self: start; }
     @media (max-width: 700px) { .team-manual-form, .team-edit-form { grid-template-columns: minmax(0, 1fr); } .team-edit-actions { grid-column: auto; } }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
@@ -569,7 +571,9 @@ $has = function (string $key) use ($errors) {
                                 <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
                                 <?php if ($isManager): ?>
                                 <div class="team-member-actions">
+                                    <?php if (empty($m['student_user_id'])): ?>
                                     <button type="button" class="team-edit-toggle" aria-expanded="false" aria-label="Edit data <?= e($m['name']) ?>" title="Edit data anggota"><?= icon('pencil') ?></button>
+                                    <?php endif; ?>
                                     <?php if (!$isK): ?>
                                 <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                       data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
@@ -582,6 +586,7 @@ $has = function (string $key) use ($errors) {
                                 </form>
                                     <?php endif; ?>
                                 </div>
+                                <?php if (empty($m['student_user_id'])): ?>
                                 <form class="team-edit-form" method="POST" action="/profile/projects/<?= $pid ?>/members/update" hidden>
                                     <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                     <input type="hidden" name="_from" value="settings">
@@ -600,6 +605,7 @@ $has = function (string $key) use ($errors) {
                                         <button type="button" class="btn btn-outline btn-sm team-edit-cancel">Batal</button>
                                     </div>
                                 </form>
+                                <?php endif; ?>
                                 <?php endif; ?>
                             </li>
                             <?php endforeach; ?>
@@ -713,8 +719,17 @@ $has = function (string $key) use ($errors) {
                 li.id = uid + '-' + i;
                 li.setAttribute('role', 'option');
                 li.dataset.value = o.value;
-                li.innerHTML = (isSem ? '<span class="cs-num">' + o.value + '</span>' : '') +
-                    '<span class="cs-txt">' + o.textContent + '</span>' + CHECK;
+                if (isSem) {
+                    var numSpan = document.createElement('span');
+                    numSpan.className = 'cs-num';
+                    numSpan.textContent = o.value;
+                    li.appendChild(numSpan);
+                }
+                var txtSpan = document.createElement('span');
+                txtSpan.className = 'cs-txt';
+                txtSpan.textContent = o.textContent;
+                li.appendChild(txtSpan);
+                li.insertAdjacentHTML('beforeend', CHECK);
                 menu.appendChild(li);
                 opts.push(li);
             });
@@ -838,10 +853,10 @@ $has = function (string $key) use ($errors) {
                         select.innerHTML = '';
                         var rows = data.results || [];
                         if (!rows.length) {
-                            select.innerHTML = '<option value="">Mahasiswa tidak ditemukan</option>';
-                            if (data.message) {
-                                select.innerHTML = '<option value="">'+data.message+'</option>';
-                            }
+                            var emptyOpt = document.createElement('option');
+                            emptyOpt.value = '';
+                            emptyOpt.textContent = data.message ? String(data.message) : 'Mahasiswa tidak ditemukan';
+                            select.appendChild(emptyOpt);
                             return;
                         }
                         rows.forEach(function (r) {

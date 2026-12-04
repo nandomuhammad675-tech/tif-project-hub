@@ -24,6 +24,22 @@ if (file_exists($envFile)) {
 
 date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'Asia/Jakarta');
 
+// HTTP Security Headers (Clickjacking, MIME sniffing, Referrer, CSP, hapus header versi PHP)
+if (!headers_sent()) {
+    header_remove('X-Powered-By');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+    $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    if ($isHttps) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
 if (getenv('APP_DEBUG') === 'true') {
     error_reporting(E_ALL);
     ini_set('display_errors', '1');
@@ -59,10 +75,12 @@ set_exception_handler(function (Throwable $e): void {
 
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<title>Terjadi kesalahan - TIF Hub</title>'
-        . '<style>body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;display:grid;place-items:center;min-height:100vh;padding:1rem}'
+        . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        . '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">'
+        . '<style>body{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;display:grid;place-items:center;min-height:100vh;padding:1rem}'
         . '.box{background:#fff;border-radius:16px;padding:2rem;max-width:640px;box-shadow:0 10px 30px rgba(0,0,0,.08)}'
         . 'h1{margin:0 0 .5rem;font-size:1.4rem}p{color:#475569;line-height:1.6}'
-        . 'pre{background:#0f172a;color:#e2e8f0;padding:1rem;border-radius:10px;overflow:auto;font-size:.8rem;white-space:pre-wrap}'
+        . 'pre{background:#0f172a;color:#e2e8f0;padding:1rem;border-radius:10px;overflow:auto;font-family:inherit;font-size:.8rem;white-space:pre-wrap}'
         . 'a{color:#037992;font-weight:600}</style></head><body><div class="box"><h1>Ups, terjadi kesalahan</h1>'
         . '<p>' . htmlspecialchars($hint ?: 'Halaman tidak dapat ditampilkan saat ini. Silakan coba lagi.', ENT_QUOTES, 'UTF-8') . '</p>';
     if ($debug) {

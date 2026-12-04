@@ -26,9 +26,6 @@ $endsVal   = !empty($war['ends_at'])   ? date('Y-m-d\TH:i', strtotime($war['ends
 $isOpen    = !empty($war['is_open']);
 ?>
 <style>
-    .wr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
-    .wr-head h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.4px; }
-    .wr-head p { color: var(--muted); font-size: .9rem; margin-top: .15rem; }
     .wr-pill { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem .9rem; border-radius: 999px; font-size: .85rem; font-weight: 800; background: #eef2f5; color: #475569; }
     .wr-pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; }
     .wr-pill.is-active { background: #dcfce7; color: #15803d; }
@@ -37,14 +34,9 @@ $isOpen    = !empty($war['is_open']);
     .wr-pill.is-scheduled .dot { background: #f59e0b; }
     @keyframes wrPulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70%,100% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } }
 
-    .wr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
-    .wr-stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 1.05rem 1.2rem; }
-    .wr-stat .l { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-    .wr-stat .v { font-size: 1.8rem; font-weight: 800; line-height: 1.15; margin-top: .25rem; color: var(--text); }
-    .wr-stat .v.primary { color: var(--primary-dark); }
-    .wr-bar { height: 8px; border-radius: 999px; background: #e6eff2; margin-top: .6rem; overflow: hidden; }
-    .wr-bar i { display: block; height: 100%; border-radius: 999px; background: var(--grad, var(--primary)); }
-    .wr-stat small { display: block; font-size: .76rem; color: var(--muted); margin-top: .4rem; }
+    .wr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .wr-bar { height: 7px; border-radius: 999px; background: #e6eff2; margin-top: .5rem; overflow: hidden; }
+    .wr-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #38bdf8); }
 
     .wr-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
     .wr-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 1.5rem; }
@@ -56,15 +48,15 @@ $isOpen    = !empty($war['is_open']);
     .wr-step .hint { font-size: .84rem; color: var(--muted); margin: .15rem 0 .8rem; line-height: 1.5; }
 
     /* Saklar buka/tutup */
-    .wr-switch { display: flex; align-items: center; gap: .9rem; padding: .85rem 1rem; border: 1.5px solid var(--border); border-radius: 14px; cursor: pointer; transition: border-color .15s, background .15s; user-select: none; }
+    .wr-switch { width: 100%; display: flex; align-items: center; gap: .9rem; padding: .85rem 1rem; font: inherit; color: inherit; text-align: left; background: #fff; border: 1.5px solid var(--border); border-radius: 14px; cursor: pointer; transition: border-color .15s, background .15s; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     .wr-switch:hover { border-color: var(--primary); }
     .wr-switch.on { border-color: #86efac; background: #f0fdf4; }
-    .wr-switch input { position: absolute; opacity: 0; pointer-events: none; }
     .wr-track { width: 48px; height: 28px; border-radius: 999px; background: #cbd5e1; position: relative; flex: none; transition: background .2s; }
     .wr-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: transform .2s; }
     .wr-switch.on .wr-track { background: #22c55e; }
     .wr-switch.on .wr-track::after { transform: translateX(20px); }
-    .wr-switch input:focus-visible + .wr-track { outline: 3px solid rgba(3,121,146,.35); outline-offset: 2px; }
+    .wr-switch:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,121,146,.18); }
+    .wr-switch .t { min-width: 0; }
     .wr-switch .t b { display: block; font-size: .95rem; }
     .wr-switch .t span { font-size: .8rem; color: var(--muted); }
 
@@ -79,9 +71,11 @@ $isOpen    = !empty($war['is_open']);
     .wr-dt.has-value .wr-dt-btn { color: var(--text); font-weight: 700; }
     .wr-dt-text { flex: 1; min-width: 0; line-height: 1.3; }
     .wr-dt-text small { display: block; font-weight: 600; color: var(--muted); font-size: .76rem; }
-    .wr-dt-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: 292px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(2,37,51,.28); padding: .8rem; }
-    .wr-dt-pop.up { top: auto; bottom: calc(100% + 8px); }
+    .wr-dt-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: 292px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(2,37,51,.28); padding: .8rem; animation: wrPopDown .18s cubic-bezier(.22,1,.36,1); }
+    .wr-dt-pop.up { top: auto; bottom: calc(100% + 8px); animation-name: wrPopUp; }
     .wr-dt-pop[hidden] { display: none; }
+    @keyframes wrPopDown { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes wrPopUp { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
     .wr-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
     .wr-cal-head b { font-size: .95rem; }
     .wr-nav { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #eef5f8; cursor: pointer; font-size: 1rem; color: var(--primary-dark); line-height: 1; }
@@ -125,41 +119,63 @@ $isOpen    = !empty($war['is_open']);
 
     @media (max-width: 1100px) { .wr-layout { grid-template-columns: 1fr; } .wr-side { position: static; } }
     @media (max-width: 640px) {
-        .wr-stats { grid-template-columns: 1fr; gap: .75rem; }
+        .wr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
         .wr-times { grid-template-columns: 1fr; }
-        .wr-step { flex-direction: column; gap: .6rem; }
-        .wr-card { padding: 1.1rem; border-radius: 18px; }
+        .wr-step { position: relative; display: block; padding-bottom: 1.15rem; margin-bottom: 1.15rem; }
+        .wr-step .n { position: absolute; top: 0; left: 0; width: 26px; height: 26px; font-size: .78rem; }
+        .wr-step h2 { padding-left: 34px; min-height: 26px; display: flex; align-items: center; font-size: .98rem; line-height: 1.25; }
+        .wr-step .hint { margin-top: .4rem; }
+        .wr-card { padding: 1.05rem; border-radius: 18px; }
         .wr-dt-pop,
-        .wr-field:nth-child(2) .wr-dt-pop { left: 0; right: auto; width: 100%; min-width: 256px; max-width: calc(100vw - 44px); }
+        .wr-field:nth-child(2) .wr-dt-pop { left: 0; right: auto; width: 100%; min-width: 0; max-width: calc(100vw - 2rem); }
+    }
+    @media (max-width: 340px) {
+        .wr-kpis { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 420px) {
         .wr-row { flex-direction: column; gap: .2rem; }
         .wr-row b { text-align: left; }
+        .wr-chips { gap: .35rem; }
+        .wr-chip { font-size: .78rem; padding: .38rem .65rem; }
     }
 </style>
 
-<div class="wr-head page-head">
-    <div>
-        <h1>Project War</h1>
-        <p>Atur semester aktif, jadwal, dan periode klaim proyek.</p>
+<div class="adm-head adm-spot" data-reveal="up">
+    <div class="adm-head-main">
+        <div class="adm-head-ico"><?= icon('zap') ?></div>
+        <div>
+            <h1>Project War</h1>
+            <p>Atur semester aktif, jadwal, dan periode klaim proyek.</p>
+        </div>
     </div>
-    <span class="wr-pill <?= e($statusCls) ?>"><span class="dot"></span><?= e($statusLabel) ?></span>
+    <div class="adm-head-actions">
+        <span class="wr-pill <?= e($statusCls) ?>"><span class="dot"></span><?= e($statusLabel) ?></span>
+    </div>
 </div>
 
-<div class="wr-stats">
-    <div class="wr-stat" data-reveal="zoom">
-        <div class="l">Tersedia diklaim</div>
-        <div class="v primary"><?= $available ?></div>
-        <small>Proyek yang masih bisa dipilih mahasiswa</small>
+<div class="adm-kpis wr-kpis">
+    <div class="adm-kpi" style="--c1:#015e7a;--c2:#2cb5d0" data-reveal="zoom" data-delay="0.04">
+        <div class="adm-kpi-top">
+            <span class="adm-kpi-lbl">Tersedia diklaim</span>
+            <span class="adm-kpi-ico"><?= icon('box') ?></span>
+        </div>
+        <div class="adm-kpi-val" data-count="<?= $available ?>"><?= $available ?></div>
+        <div class="adm-kpi-sub">Proyek yang masih bisa dipilih mahasiswa</div>
     </div>
-    <div class="wr-stat" data-reveal="zoom">
-        <div class="l">Sudah diklaim</div>
-        <div class="v"><?= $claimed ?></div>
-        <small>dari <?= $totalProj ?> proyek terdaftar</small>
+    <div class="adm-kpi" style="--c1:#059669;--c2:#34d399" data-reveal="zoom" data-delay="0.09">
+        <div class="adm-kpi-top">
+            <span class="adm-kpi-lbl">Sudah diklaim</span>
+            <span class="adm-kpi-ico"><?= icon('check-circle') ?></span>
+        </div>
+        <div class="adm-kpi-val" data-count="<?= $claimed ?>"><?= $claimed ?></div>
+        <div class="adm-kpi-sub">dari <?= $totalProj ?> proyek terdaftar</div>
     </div>
-    <div class="wr-stat" data-reveal="zoom">
-        <div class="l">Progres klaim</div>
-        <div class="v"><?= $pct ?>%</div>
+    <div class="adm-kpi" style="--c1:#0284c7;--c2:#38bdf8" data-reveal="zoom" data-delay="0.14">
+        <div class="adm-kpi-top">
+            <span class="adm-kpi-lbl">Progres klaim</span>
+            <span class="adm-kpi-ico"><?= icon('zap') ?></span>
+        </div>
+        <div class="adm-kpi-val"><?= $pct ?>%</div>
         <div class="wr-bar"><i style="width:<?= $pct ?>%"></i></div>
     </div>
 </div>
@@ -174,7 +190,7 @@ $isOpen    = !empty($war['is_open']);
             <div class="body">
                 <h2>Semester aktif</h2>
                 <p class="hint">Semester ini otomatis digunakan untuk semua proyek baru dan validasi klaim Project War.</p>
-                <select name="active_semester_id" class="form-control" required>
+                <select name="active_semester_id" class="form-control" data-tdd-icon="calendar" required>
                     <?php foreach ($semesters as $semester): ?>
                     <option value="<?= (int) $semester['id'] ?>" <?= (int) $semester['id'] === (int) $activeSemesterId ? 'selected' : '' ?>>
                         <?= e($semester['name']) ?><?= !empty($semester['academic_year']) ? ' - ' . e($semester['academic_year']) : '' ?>
@@ -190,12 +206,11 @@ $isOpen    = !empty($war['is_open']);
             <div class="body">
                 <h2>Buka war</h2>
                 <p class="hint">Saklar utama. Kalau mati, tombol klaim terkunci walaupun jadwal sudah diisi.</p>
-                <label class="wr-switch <?= $isOpen ? 'on' : '' ?>" id="wr-switch">
-                    <input type="hidden" name="is_open" value="0">
-                    <input type="checkbox" name="is_open" value="1" id="wr-open" <?= $isOpen ? 'checked' : '' ?>>
-                    <span class="wr-track"></span>
+                <input type="hidden" name="is_open" id="wr-open" value="<?= $isOpen ? '1' : '0' ?>">
+                <button type="button" class="wr-switch <?= $isOpen ? 'on' : '' ?>" id="wr-switch" role="switch" aria-checked="<?= $isOpen ? 'true' : 'false' ?>" aria-labelledby="wr-open-label">
+                    <span class="wr-track" aria-hidden="true"></span>
                     <span class="t"><b id="wr-open-label"><?= $isOpen ? 'War dibuka' : 'War ditutup' ?></b><span>Klaim berlaku untuk semua semester di antara waktu mulai dan berakhir (waktu server).</span></span>
-                </label>
+                </button>
             </div>
         </section>
 
@@ -288,7 +303,7 @@ $isOpen    = !empty($war['is_open']);
                     <?= ($integrityDocument['status'] ?? 'draft') === 'published' ? 'Diterbitkan' : 'Draft' ?>
                 </span>
                 <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
-                    <a href="/admin/pakta/view/<?= (int) $integrityDocument['id'] ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Lihat Dokumen</a>
+                    <a href="/admin/pakta/view/<?= (int) $integrityDocument['id'] ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Lihat Dokumen</a>
                     <?php if (($integrityDocument['status'] ?? 'draft') === 'published'): ?>
                     <form method="POST" action="/admin/war/pakta/<?= (int) $integrityDocument['id'] ?>/unpublish">
                         <input type="hidden" name="_token" value="<?= e($csrf) ?>">
@@ -332,23 +347,34 @@ $isOpen    = !empty($war['is_open']);
 
 <script>
 (function () {
-    var MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-    var MON_S  = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-    var DAY_S  = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
-    var DAY_L  = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-    var DOW    = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+    function isEn() { return !!(window.TifI18n && window.TifI18n.getLang() === 'en'); }
+    var MONTHS_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    var MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    var MON_S_ID  = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    var MON_S_EN  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var DAY_S_ID  = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+    var DAY_S_EN  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var DOW_ID    = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+    var DOW_EN    = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function fmtVal(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
     function parseVal(v) { var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
-    function dateStr(d) { return DAY_S[d.getDay()] + ', ' + d.getDate() + ' ' + MON_S[d.getMonth()] + ' ' + d.getFullYear(); }
+    function dateStr(d) {
+        var dayArr = isEn() ? DAY_S_EN : DAY_S_ID;
+        var monArr = isEn() ? MON_S_EN : MON_S_ID;
+        return dayArr[d.getDay()] + ', ' + d.getDate() + ' ' + monArr[d.getMonth()] + ' ' + d.getFullYear();
+    }
     function timeStr(d) { return pad(d.getHours()) + '.' + pad(d.getMinutes()); }
     function human(d) { return dateStr(d) + ' · ' + timeStr(d); }
     function nowRounded() { var d = new Date(); d.setSeconds(0, 0); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5); return d; }
     function span(ms) {
+        var en = isEn();
         var m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60, out = [];
-        if (d) out.push(d + ' hari'); if (h) out.push(h + ' jam'); if (mm && !d) out.push(mm + ' menit');
-        return out.length ? out.join(' ') : '0 menit';
+        if (d) out.push(d + (en ? (d === 1 ? ' day' : ' days') : ' hari'));
+        if (h) out.push(h + (en ? (h === 1 ? ' hr' : ' hrs') : ' jam'));
+        if (mm && !d) out.push(mm + (en ? ' min' : ' menit'));
+        return out.length ? out.join(' ') : (en ? '0 min' : '0 menit');
     }
 
     var pickers = [], onChange = function () {};
@@ -366,7 +392,7 @@ $isOpen    = !empty($war['is_open']);
         pop.innerHTML =
             '<div class="wr-cal-head"><button type="button" class="wr-nav" data-nav="-1" aria-label="Bulan sebelumnya">‹</button><b></b><button type="button" class="wr-nav" data-nav="1" aria-label="Bulan berikutnya">›</button></div>' +
             '<div class="wr-cal"></div>' +
-            '<div class="wr-time"><label>Jam (24 jam)</label><select data-h aria-label="Jam"></select><span class="colon">:</span><select data-m aria-label="Menit"></select></div>' +
+            '<div class="wr-time"><label>Jam (24 jam)</label><select data-h data-tdd-compact data-tdd-min="74" aria-label="Jam"></select><span class="colon">:</span><select data-m data-tdd-compact data-tdd-min="74" aria-label="Menit"></select></div>' +
             '<div class="wr-chips"><button type="button" class="wr-chip" data-t="08:00">08.00</button><button type="button" class="wr-chip" data-t="12:00">12.00</button><button type="button" class="wr-chip" data-t="16:00">16.00</button><button type="button" class="wr-chip" data-t="23:59">23.59</button></div>' +
             '<div class="wr-pop-foot"><button type="button" class="wr-link danger" data-clear>Hapus</button><button type="button" class="wr-link" data-done>Selesai</button></div>';
 
@@ -376,8 +402,10 @@ $isOpen    = !empty($war['is_open']);
         for (var j = 0; j < 60; j++) selM.add(new Option(pad(j), j));
 
         function renderCal() {
-            title.textContent = MONTHS[view.getMonth()] + ' ' + view.getFullYear();
-            var html = DOW.map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+            var monNames = isEn() ? MONTHS_EN : MONTHS_ID;
+            var dowNames = isEn() ? DOW_EN : DOW_ID;
+            title.textContent = monNames[view.getMonth()] + ' ' + view.getFullYear();
+            var html = dowNames.map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
             var first = new Date(view.getFullYear(), view.getMonth(), 1);
             var offset = (first.getDay() + 6) % 7;
             var days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
@@ -392,12 +420,30 @@ $isOpen    = !empty($war['is_open']);
             grid.innerHTML = html;
         }
         function sync() {
+            var en = isEn();
+            var curPh = root.getAttribute('data-ph') || ph;
             input.value = value ? fmtVal(value) : '';
             root.classList.toggle('has-value', !!value);
-            text.innerHTML = value ? dateStr(value) + '<small>pukul ' + timeStr(value) + '</small>' : ph;
+            if (value) {
+                text.textContent = '';
+                text.appendChild(document.createTextNode(dateStr(value)));
+                var sm = document.createElement('small');
+                sm.textContent = (en ? 'at ' : 'pukul ') + timeStr(value);
+                text.appendChild(sm);
+            } else {
+                text.textContent = curPh;
+            }
             if (value) { selH.value = value.getHours(); selM.value = value.getMinutes(); }
+            if (window.TifSelect) { window.TifSelect.sync(selH); window.TifSelect.sync(selM); }
+            var timeLbl = pop.querySelector('.wr-time label');
+            if (timeLbl) timeLbl.textContent = en ? 'Time (24h)' : 'Jam (24 jam)';
+            var clearBtn = pop.querySelector('[data-clear]');
+            if (clearBtn) clearBtn.textContent = en ? 'Clear' : 'Hapus';
+            var doneBtn = pop.querySelector('[data-done]');
+            if (doneBtn) doneBtn.textContent = en ? 'Done' : 'Selesai';
             renderCal();
         }
+        this.refreshLang = sync;
         function setTimeParts(h, m) {
             var base = value ? new Date(value) : new Date();
             base.setHours(h, m, 0, 0);
@@ -448,6 +494,7 @@ $isOpen    = !empty($war['is_open']);
     pickers = [pStart, pEnd];
 
     document.addEventListener('mousedown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.tdd-pop')) return;
         pickers.forEach(function (p) { if (!p.root.contains(e.target)) p.close(); });
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pickers.forEach(function (p) { p.close(); }); });
@@ -458,31 +505,57 @@ $isOpen    = !empty($war['is_open']);
     var pill = document.getElementById('pv-pill'), $ = function (id) { return document.getElementById(id); };
 
     function summary() {
-        var s = pStart.get(), e = pEnd.get(), open = openBox.checked, now = new Date();
+        var en = isEn();
+        var s = pStart.get(), e = pEnd.get(), open = openBox.value === '1', now = new Date();
         sw.classList.toggle('on', open);
-        openLbl.textContent = open ? 'War dibuka' : 'War ditutup';
+        sw.setAttribute('aria-checked', open ? 'true' : 'false');
+        openLbl.textContent = open ? (en ? 'War is open' : 'War dibuka') : (en ? 'War is closed' : 'War ditutup');
 
         var label, cls, note;
-        if (!open) { label = 'Ditutup'; cls = ''; note = 'Kelompok belum bisa mengklaim proyek. Nyalakan saklar "Buka war" untuk memulai.'; }
-        else if (s && now < s) { label = 'Terjadwal'; cls = 'is-scheduled'; note = 'War akan dimulai ' + span(s - now) + ' lagi. Tombol klaim aktif otomatis saat waktunya tiba.'; }
-        else if (e && now > e) { label = 'Selesai'; cls = ''; note = 'Waktu berakhir sudah lewat, jadi klaim ditutup. Ubah jadwal untuk membuka kembali.'; }
-        else { label = 'Sedang berlangsung'; cls = 'is-active'; note = e ? 'Mahasiswa bisa klaim sekarang. War berakhir ' + span(e - now) + ' lagi.' : 'Mahasiswa bisa klaim sekarang. Tidak ada batas waktu berakhir.'; }
+        if (!open) {
+            label = en ? 'Closed' : 'Ditutup';
+            cls = '';
+            note = en ? 'Teams cannot claim projects yet. Turn on the "Open war" switch to begin.' : 'Kelompok belum bisa mengklaim proyek. Nyalakan saklar "Buka war" untuk memulai.';
+        } else if (s && now < s) {
+            label = en ? 'Scheduled' : 'Terjadwal';
+            cls = 'is-scheduled';
+            note = en ? ('War starts in ' + span(s - now) + '. The claim button activates automatically when time arrives.') : ('War akan dimulai ' + span(s - now) + ' lagi. Tombol klaim aktif otomatis saat waktunya tiba.');
+        } else if (e && now > e) {
+            label = en ? 'Ended' : 'Selesai';
+            cls = '';
+            note = en ? 'The end time has passed, so claims are closed. Update the schedule to reopen.' : 'Waktu berakhir sudah lewat, jadi klaim ditutup. Ubah jadwal untuk membuka kembali.';
+        } else {
+            label = en ? 'Live now' : 'Sedang berlangsung';
+            cls = 'is-active';
+            note = e
+                ? (en ? ('Students can claim now. War ends in ' + span(e - now) + '.') : ('Mahasiswa bisa klaim sekarang. War berakhir ' + span(e - now) + ' lagi.'))
+                : (en ? 'Students can claim now. No end deadline set.' : 'Mahasiswa bisa klaim sekarang. Tidak ada batas waktu berakhir.');
+        }
         pill.className = 'wr-pill ' + cls;
         $('pv-status').textContent = label;
         $('pv-note').textContent = note;
 
-        $('pv-start').textContent = s ? human(s) : 'Tanpa batas';
-        $('pv-end').textContent = e ? human(e) : 'Tanpa batas';
+        var noLimit = en ? 'No limit' : 'Tanpa batas';
+        $('pv-start').textContent = s ? human(s) : noLimit;
+        $('pv-end').textContent = e ? human(e) : noLimit;
         $('pv-dur').textContent = (s && e && e > s) ? span(e - s) : '-';
 
         var err = '';
-        if (s && e && e <= s) err = 'Waktu berakhir harus setelah waktu mulai.';
+        if (s && e && e <= s) err = en ? 'End time must be after start time.' : 'Waktu berakhir harus setelah waktu mulai.';
         errBox.textContent = err;
         errBox.classList.toggle('show', !!err);
         saveBtn.disabled = !!err;
     }
     onChange = summary;
-    openBox.addEventListener('change', summary);
+    sw.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        openBox.value = openBox.value === '1' ? '0' : '1';
+        summary();
+    });
+    window.addEventListener('tif:langchange', function () {
+        pickers.forEach(function (p) { if (p.refreshLang) p.refreshLang(); });
+        summary();
+    });
 
     /* ---------- atur cepat ---------- */
     document.querySelector('[data-start-now]').addEventListener('click', function () { pStart.set(nowRounded()); });

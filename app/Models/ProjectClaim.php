@@ -736,6 +736,35 @@ class ProjectClaim extends Model
                 );
             }
 
+            // Kabari mahasiswa lain yang menyimpan proyek ini di wishlist agar segera memilih alternatif
+            try {
+                $wlStmt = $this->db->prepare(
+                    "SELECT DISTINCT u.id
+                     FROM wishlists w
+                     LEFT JOIN project_group_members gm ON w.group_id IS NOT NULL AND gm.group_id = w.group_id
+                     JOIN users u ON (u.id = w.user_id OR u.id = gm.student_user_id)
+                     WHERE w.project_id = ?
+                       AND u.role = 'mahasiswa'
+                       AND u.status = 'active'"
+                );
+                $wlStmt->execute([$projectId]);
+                foreach ($wlStmt->fetchAll(PDO::FETCH_COLUMN) as $wlUserId) {
+                    $wlUserId = (int) $wlUserId;
+                    if ($wlUserId > 0 && !in_array($wlUserId, $recipients, true)) {
+                        $notificationModel->createUnique(
+                            $wlUserId,
+                            'wishlist_project_claimed',
+                            'Proyek Wishlist Sudah Diklaim',
+                            'Proyek "' . $project['title'] . '" di wishlist-mu baru saja diklaim mahasiswa/kelompok lain. Cek wishlist untuk memilih proyek cadangan!',
+                            'wl_claim_' . $claimId,
+                            '/wishlists'
+                        );
+                    }
+                }
+            } catch (PDOException $wlErr) {
+                error_log('[ProjectClaim::notifyWishlist] ' . $wlErr->getMessage());
+            }
+
             return [
                 'success'     => true,
                 'message'     => $groupId > 0

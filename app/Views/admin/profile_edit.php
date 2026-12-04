@@ -246,7 +246,8 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
     }
     .crop-modal[hidden] { display: none; }
     .crop-dialog {
-        width: 100%; max-width: 380px; background: #fff; border-radius: 22px; padding: 1.4rem;
+        width: 100%; max-width: 380px; max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain;
+        background: #fff; border-radius: 22px; padding: 1.4rem;
         text-align: center; box-shadow: 0 30px 80px rgba(2,37,51,.4); animation: cfPop .22s ease;
     }
     .crop-dialog h3 { font-size: 1.15rem; font-weight: 800; color: var(--ink); }
@@ -440,7 +441,7 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
                 <ul class="ed-tips">
-                    <li>Minimal 6 karakter, makin panjang makin aman.</li>
+                    <li>Minimal 8 karakter, makin panjang makin aman.</li>
                     <li>Kombinasikan huruf besar, huruf kecil, angka, dan simbol.</li>
                 </ul>
 
@@ -462,7 +463,7 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
                         <label for="new_password">Password baru</label>
                         <div class="ed-field has-eye">
                             <input type="password" class="form-control<?= $has('new_password') ?>" id="new_password"
-                                   name="new_password" autocomplete="new-password" minlength="6" required>
+                                   name="new_password" autocomplete="new-password" minlength="8" required>
                             <?= icon('lock', 'ico-l') ?>
                             <button type="button" class="ed-eye" data-eye="new_password" aria-label="Tampilkan password">
                                 <?= icon('eye', 'on') ?><?= icon('eye-off', 'off') ?>
@@ -671,7 +672,7 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
             if (pc.value === '') { pm.textContent = ''; pm.className = 'pw-match'; }
             else if (pc.value === pw.value) { pm.textContent = 'Password cocok'; pm.className = 'pw-match ok'; }
             else { pm.textContent = 'Password belum cocok'; pm.className = 'pw-match no'; }
-            ss.disabled = !(cur.value !== '' && pw.value.length >= 6 && pw.value === pc.value);
+            ss.disabled = !(cur.value !== '' && pw.value.length >= 8 && pw.value === pc.value);
         }
         [cur, pw, pc].forEach(function (i) { i.addEventListener('input', checkSec); });
         checkSec();

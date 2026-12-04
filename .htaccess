@@ -1,6 +1,6 @@
 # Dipakai bila hosting (mis. InfinityFree) menaruh project di htdocs/ dan
 # document root TIDAK bisa diarahkan ke public/. Semua request diteruskan ke public/.
-# Folder app/, config/, database/, .env tidak pernah ikut terlayani.
+# Folder app/, config/, database/, storage/, .env tidak pernah ikut terlayani.
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -10,6 +10,6 @@ Options -Indexes
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
-<FilesMatch "^\.(env|git)">
+<FilesMatch "(^\.(env|git|htaccess)|composer\.(json|lock)$|\.(sql|md|bat|sh|log)$|^apply_migration\.php$)">
     Require all denied
 </FilesMatch>

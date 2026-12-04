@@ -9,11 +9,19 @@
  */
 $notifMeta = static function (string $type): array {
     return match ($type) {
-        'claim_success', 'group_member_added'          => ['check-circle', 'success'],
-        'group_invite'                                 => ['users', 'info'],
+        'war_started'                                     => ['zap', 'war'],
+        'war_scheduled'                                   => ['calendar', 'info'],
+        'war_closed'                                      => ['lock', 'warn'],
+        'project_published'                               => ['box', 'info'],
+        'wishlist_project_claimed'                        => ['bookmark', 'warn'],
+        'integrity_published'                             => ['shield', 'info'],
+        'violation_approved'                              => ['alert', 'danger'],
+        'violation_rejected'                              => ['shield', 'success'],
+        'claim_success', 'group_member_added'             => ['check-circle', 'success'],
+        'group_invite'                                    => ['users', 'info'],
         'group_invite_rejected', 'group_invite_cancelled' => ['alert', 'warn'],
-        'group_member_removed'                         => ['alert', 'danger'],
-        default                                        => ['bell', 'info'],
+        'group_member_removed'                            => ['alert', 'danger'],
+        default                                           => ['bell', 'info'],
     };
 };
 $unreadOnPage = 0;
@@ -42,6 +50,7 @@ foreach ($notifications as $n) {
     .nl-ico.tone-success { background: #dcfce7; color: #15803d; }
     .nl-ico.tone-warn    { background: #fef3c7; color: #b45309; }
     .nl-ico.tone-danger  { background: #fee2e2; color: #b91c1c; }
+    .nl-ico.tone-war     { background: linear-gradient(135deg, #fef08a, #facc15); color: #713f12; box-shadow: 0 4px 12px rgba(234, 179, 8, .32); }
     .nl-body { flex: 1; min-width: 0; }
     .nl-top { display: flex; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; flex-wrap: wrap; }
     .nl-title { font-size: .95rem; font-weight: 700; overflow-wrap: anywhere; }
@@ -72,7 +81,7 @@ foreach ($notifications as $n) {
     <div class="page-head">
         <div>
             <h1>Semua Notifikasi</h1>
-            <p>Riwayat aktivitas, undangan, dan kabar terbaru dari kelompokmu.</p>
+            <p>Kabar Project War, proyek baru, wishlist, pelanggaran, dan aktivitas kelompokmu.</p>
         </div>
         <?php if (!empty($notifications)): ?>
         <div>
@@ -89,7 +98,7 @@ foreach ($notifications as $n) {
         <div class="empty-state">
             <div class="icon"><?= icon('bell') ?></div>
             <p><strong>Belum ada notifikasi.</strong></p>
-            <p class="text-sm">Kabar soal klaim proyek dan kelompokmu akan muncul di sini.</p>
+            <p class="text-sm">Kabar jadwal Project War, proyek baru, klaim, dan kelompokmu akan muncul di sini.</p>
             <a href="/projects" class="btn btn-primary btn-sm" style="margin-top:1rem;">Jelajahi Proyek</a>
         </div>
     </div>

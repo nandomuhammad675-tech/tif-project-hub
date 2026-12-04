@@ -80,12 +80,18 @@ class WishlistController extends Controller
     private function resolveBackUrl(string $fallback): string
     {
         $back = $this->input('_back', '');
-        if (is_string($back) && $back !== '' && str_starts_with($back, '/') && !str_starts_with($back, '//')) {
-            return $back;
+        if (is_string($back) && $back !== '') {
+            $safe = $this->sanitizeRedirectUrl($back, '');
+            if ($safe !== '') {
+                return $safe;
+            }
         }
         $referer = $_SERVER['HTTP_REFERER'] ?? '';
         if (is_string($referer) && $referer !== '') {
-            return $referer;
+            $safe = $this->sanitizeRedirectUrl($referer, '');
+            if ($safe !== '') {
+                return $safe;
+            }
         }
         return $fallback;
     }

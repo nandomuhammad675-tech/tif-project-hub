@@ -9,6 +9,33 @@ function e(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Validasi tautan eksternal: hanya izinkan skema http:// atau https:// dengan host valid
+ * untuk mencegah Stored XSS melalui skema berbahaya (seperti javascript: atau data:).
+ */
+function safe_external_url(?string $url): ?string
+{
+    $url = trim((string) $url);
+    if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+        return null;
+    }
+    $parts = parse_url($url);
+    if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+        return null;
+    }
+    $scheme = strtolower((string) $parts['scheme']);
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        return null;
+    }
+    return $url;
+}
+
+function current_lang(): string
+{
+    $lang = strtolower(trim((string) ($_COOKIE['tif_lang'] ?? 'id')));
+    return $lang === 'en' ? 'en' : 'id';
+}
+
 function asset(string $path): string
 {
     $path = ltrim($path, '/');
@@ -120,6 +147,7 @@ function icon(string $name, string $class = ''): string
         'home'        => '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
         'log-out'     => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
         'users-class' => '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+        'zap'         => '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     ];
     $body = $paths[$name] ?? $paths['box'];
     return '<svg class="ico' . ($class ? ' ' . e($class) : '') . '" viewBox="0 0 24 24" fill="none" stroke="currentColor"'

@@ -125,8 +125,9 @@ class Auth
         Session::set('user_semester', $user['semester'] ?? null);
         Session::set('must_change_password', !empty($user['must_change_password']));
 
-        // Regenerasi session ID untuk keamanan
+        // Regenerasi session ID & rotasi token CSRF untuk mencegah session fixation / CSRF replay
         session_regenerate_id(true);
+        Session::generateCsrfToken();
     }
 
     /**
@@ -160,6 +161,19 @@ class Auth
             header('Location: /');
             exit;
         }
+
+        $user = (new \App\Models\User())->find((int) Session::get('user_id'));
+        if (!$user || ($user['role'] ?? '') !== 'admin' || ($user['status'] ?? 'active') !== 'active') {
+            self::logout();
+            Session::flash('error', 'Sesi akun administrator tidak lagi valid. Silakan login kembali.');
+            header('Location: /login');
+            exit;
+        }
+
+        if (!headers_sent()) {
+            header('Cache-Control: private, no-store, max-age=0');
+            header('Pragma: no-cache');
+        }
     }
 
     /**
@@ -182,8 +196,23 @@ class Auth
             exit;
         }
 
-        Session::set('must_change_password', !empty($user['must_change_password']));
+        $mustChange = !empty($user['must_change_password']);
+        Session::set('must_change_password', $mustChange);
+        if ($mustChange) {
+            $path = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
+            $allowedPaths = ['/profile/edit', '/profile/password', '/change-password', '/logout', '/notifications/fetch'];
+            if (!in_array($path, $allowedPaths, true)) {
+                Session::flash('error', 'Demi keamanan akun, wajib ganti password awal (NIM) terlebih dahulu sebelum melanjutkan.');
+                Session::flash('tab', 'security');
+                header('Location: /profile/edit#security');
+                exit;
+            }
+        }
         (new \App\Models\AcademicPeriod())->current();
+        if (!headers_sent()) {
+            header('Cache-Control: private, no-store, max-age=0');
+            header('Pragma: no-cache');
+        }
     }
 
     /**

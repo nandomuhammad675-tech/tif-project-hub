@@ -103,17 +103,77 @@ class StudentExcelImport
         return $spreadsheet;
     }
 
+    private const MAX_XLSX_ENTRIES = 500;
+    private const MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024; // 50 MB anti zip-bomb
+    private const MAX_COLUMNS = 50;
+
+    /**
+     * Inspeksi keamanan arsip ZIP (.xlsx) sebelum dimuat PhpSpreadsheet
+     * untuk mencegah ZIP bomb & path traversal di entry arsip.
+     */
+    private static function inspectXlsxArchive(string $path): ?string
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return null;
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true) {
+            return 'Arsip workbook .xlsx rusak atau tidak valid.';
+        }
+
+        $numFiles = $zip->numFiles;
+        if ($numFiles <= 0 || $numFiles > self::MAX_XLSX_ENTRIES) {
+            $zip->close();
+            return 'Struktur arsip Excel tidak valid atau terlalu banyak komponen internal.';
+        }
+
+        $totalUncompressed = 0;
+        for ($i = 0; $i < $numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if (!is_array($stat)) {
+                continue;
+            }
+            $entryName = (string) ($stat['name'] ?? '');
+            if ($entryName === '' || str_contains($entryName, "\0")
+                || str_starts_with($entryName, '/') || str_starts_with($entryName, '\\')
+                || preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $entryName)) {
+                $zip->close();
+                return 'Struktur internal file Excel tidak aman.';
+            }
+            $totalUncompressed += max(0, (int) ($stat['size'] ?? 0));
+            if ($totalUncompressed > self::MAX_XLSX_UNCOMPRESSED_BYTES) {
+                $zip->close();
+                return 'Ukuran isi file Excel setelah diekstrak melebihi batas aman (50 MB).';
+            }
+        }
+        $zip->close();
+        return null;
+    }
+
     /**
      * @return array{rows: array<int,array<string,mixed>>, fatal: string|null}
      */
-    public static function parse(string $path): array
+    public static function parse(string $path, ?string $extension = null): array
     {
+        $ext = strtolower(trim((string) ($extension ?? pathinfo($path, PATHINFO_EXTENSION))));
+        if (!in_array($ext, ['xlsx', 'xls'], true)) {
+            return ['rows' => [], 'fatal' => 'Format file harus .xlsx atau .xls yang valid.'];
+        }
+
+        if ($ext === 'xlsx') {
+            $archiveErr = self::inspectXlsxArchive($path);
+            if ($archiveErr !== null) {
+                return ['rows' => [], 'fatal' => $archiveErr];
+            }
+        }
+
         try {
-            $reader = IOFactory::createReaderForFile($path);
-            $reader->setReadDataOnly(false);
+            $reader = IOFactory::createReader($ext === 'xlsx' ? 'Xlsx' : 'Xls');
+            $reader->setReadDataOnly(true);
             $spreadsheet = $reader->load($path);
         } catch (\Throwable $e) {
-            return ['rows' => [], 'fatal' => 'File tidak dapat dibaca sebagai Excel: ' . $e->getMessage()];
+            error_log('[StudentExcelImport::parse] ' . $e->getMessage());
+            return ['rows' => [], 'fatal' => 'File tidak dapat dibaca sebagai workbook Excel yang valid.'];
         }
 
         $sheet = $spreadsheet->getActiveSheet();
@@ -121,6 +181,10 @@ class StudentExcelImport
             $sheet->getHighestDataColumn()
         );
         $highestRow = (int) $sheet->getHighestDataRow();
+        if ($highestColumnIndex > self::MAX_COLUMNS) {
+            $spreadsheet->disconnectWorksheets();
+            return ['rows' => [], 'fatal' => 'Jumlah kolom file terlalu banyak (maksimal 50 kolom). Gunakan template resmi.'];
+        }
         if ($highestRow > 5001) {
             $spreadsheet->disconnectWorksheets();
             return ['rows' => [], 'fatal' => 'File berisi terlalu banyak baris. Maksimal 5.000 data mahasiswa per proses impor.'];
@@ -281,7 +345,7 @@ class StudentExcelImport
         $safeCsvValue = static function (mixed $value): string {
             $text = (string) ($value ?? '');
             // Prevent spreadsheet formula execution when an admin opens the CSV report.
-            if (preg_match('/^[\s\x00-\x1F]*[=+@-]/u', $text)) {
+            if (preg_match('/^[\s\x00-\x1F]*[=+\-@\t\r]/u', $text)) {
                 return "'" . $text;
             }
             return $text;

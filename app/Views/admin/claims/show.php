@@ -12,7 +12,7 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
     .cd-hero::before { content: ""; position: absolute; inset: 0; opacity: .45; background-image: radial-gradient(rgba(255,255,255,.16) 1.2px, transparent 1.4px); background-size: 22px 22px; pointer-events: none; }
     .cd-hero > * { position: relative; }
     .cd-hero small { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; opacity: .8; }
-    .cd-code { margin-top: .3rem; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: clamp(1.3rem, 2.4vw, 1.9rem); font-weight: 800; letter-spacing: .5px; word-break: break-all; }
+    .cd-code { margin-top: .3rem; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: clamp(1.3rem, 2.4vw, 1.9rem); font-weight: 800; letter-spacing: .5px; word-break: break-all; }
     .cd-copy { display: inline-flex; align-items: center; gap: .4rem; margin-top: .8rem; font: inherit; font-size: .8rem; font-weight: 800; color: #fff; padding: .4rem .85rem; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); cursor: pointer; transition: background .2s ease; }
     .cd-copy:hover { background: rgba(255,255,255,.26); }
     .cd-copy svg { width: 14px; height: 14px; }
@@ -27,7 +27,9 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
     .cd-av { width: 54px; height: 54px; border-radius: 17px; flex: none; overflow: hidden; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--grad); }
     .cd-av img { width: 100%; height: 100%; object-fit: cover; }
     .cd-thumb { width: 54px; height: 54px; border-radius: 17px; flex: none; overflow: hidden; display: grid; place-items: center; background: var(--grad-soft); color: var(--primary); }
-    .cd-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .cd-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cd-thumb .thumb-icon { width: 100%; height: 100%; border-radius: 0; background: none; box-shadow: none; color: var(--primary); }
+    .cd-thumb .thumb-icon .ico { width: 22px; height: 22px; stroke-width: 1.9; }
     .cd-who strong { display: block; font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
     .cd-who span { display: block; font-size: .82rem; color: var(--muted); }
     .cd-rows { display: grid; gap: 0; }
@@ -49,10 +51,13 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
 
 <a href="/admin/claims" class="back-link">← Kembali ke tiket klaim</a>
 
-<div class="page-head mt-2">
-    <div>
-        <h1>Detail Tiket Klaim</h1>
-        <p>Informasi lengkap klaim proyek oleh mahasiswa.</p>
+<div class="adm-head adm-spot mt-2" data-reveal="up">
+    <div class="adm-head-main">
+        <div class="adm-head-ico"><?= icon('ticket') ?></div>
+        <div>
+            <h1>Detail Tiket Klaim</h1>
+            <p>Informasi lengkap klaim proyek oleh mahasiswa.</p>
+        </div>
     </div>
 </div>
 
@@ -121,7 +126,8 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
     if (!btn || !code) return;
     btn.addEventListener('click', function () {
         var label = btn.querySelector('span'), txt = code.textContent.trim();
-        function done() { label.textContent = 'Tersalin!'; setTimeout(function () { label.textContent = 'Salin kode'; }, 1600); }
+        function tr(s) { return (window.TifI18n && window.TifI18n.translateString) ? window.TifI18n.translateString(s) : s; }
+        function done() { label.textContent = tr('Tersalin!'); setTimeout(function () { label.textContent = tr('Salin kode'); }, 1600); }
         if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, done); }
         else { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); done(); }
     });

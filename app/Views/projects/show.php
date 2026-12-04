@@ -502,11 +502,13 @@ $imgCount  = count($imageUrls);
                 <?php endif; ?>
 
                 <div class="pd-actions">
-                    <?php if (!empty($project['github_url'])): ?>
-                    <a href="<?= e($project['github_url']) ?>" target="_blank" rel="noopener" class="btn btn-outline"><?= icon('git-branch') ?> Repository GitHub</a>
+                    <?php $safeGithub = safe_external_url($project['github_url'] ?? null); ?>
+                    <?php $safeDemo = safe_external_url($project['demo_url'] ?? null); ?>
+                    <?php if ($safeGithub): ?>
+                    <a href="<?= e($safeGithub) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline"><?= icon('git-branch') ?> Repository GitHub</a>
                     <?php endif; ?>
-                    <?php if (!empty($project['demo_url'])): ?>
-                    <a href="<?= e($project['demo_url']) ?>" target="_blank" rel="noopener" class="btn btn-primary"><?= icon('external') ?> Lihat Demo</a>
+                    <?php if ($safeDemo): ?>
+                    <a href="<?= e($safeDemo) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary"><?= icon('external') ?> Lihat Demo</a>
                     <?php endif; ?>
 
                     <?php if ($isWishlisted): ?>

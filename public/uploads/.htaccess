@@ -1,5 +1,13 @@
-# Blokir eksekusi script di folder upload
-<FilesMatch "\.(php|phtml|phar|php5|php7|php8)$">
+# Blokir eksekusi script & konten aktif di folder upload
+Options -Indexes
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+<FilesMatch "\.(php|phtml|phar|php3|php4|php5|php7|php8|cgi|pl|py|sh|exe|html|htm|shtml|svg|svgz|js)$">
     Require all denied
 </FilesMatch>
-Options -Indexes

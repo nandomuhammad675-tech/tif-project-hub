@@ -6,6 +6,7 @@ use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
 use App\Helpers\ImageUploader;
+use App\Helpers\RateLimiter;
 use App\Models\User;
 use App\Models\Project;
 use App\Models\ProjectClaim;
@@ -18,6 +19,9 @@ class ProfileController extends Controller
     public function redirectPasswordChange(): void
     {
         Auth::requireStudent();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+        }
         $this->redirect('/profile/edit#security');
     }
 
@@ -42,12 +46,18 @@ class ProfileController extends Controller
             echo 'Dokumen Pakta Integritas belum tersedia.';
             return;
         }
-        $originalName = preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) $document['original_name']);
+        $originalName = ltrim((string) preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) ($document['original_name'] ?? '')), '.');
+        if ($originalName === '' || !str_ends_with(strtolower($originalName), '.pdf')) {
+            $originalName = 'pakta_integritas.pdf';
+        }
         header('Content-Type: application/pdf');
         header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . $originalName . '"');
         header('Content-Length: ' . filesize($path));
         header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, no-store');
+        header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: default-src 'none'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
         readfile($path);
         exit;
     }
@@ -228,7 +238,9 @@ class ProfileController extends Controller
             'row'     => $row,
             'old'     => is_array($old) ? $old : [],
             'errors'  => is_array($errors) ? $errors : [],
-            'tab'     => in_array($tab, ['profile', 'security', 'members'], true) ? $tab : 'profile',
+            'tab'     => in_array($tab, ['profile', 'security', 'members'], true)
+                ? $tab
+                : (!empty($user['must_change_password']) ? 'security' : 'profile'),
             'teams'   => $teams,
             'teamCnt' => count($teams),
             'csrf'    => Session::getCsrfToken(),
@@ -265,21 +277,35 @@ class ProfileController extends Controller
         }
 
         $userId    = (int) Auth::id();
+        $pwRateKey = 'student_pw:' . $userId . '|' . RateLimiter::clientIp();
+        $pwWindow  = 600;
+        $pwLimit   = RateLimiter::check($pwRateKey, 6, $pwWindow);
+        if ($pwLimit['blocked']) {
+            $mins = max(1, (int) ceil($pwLimit['retry_after'] / 60));
+            $this->editError('security', ['_' => "Terlalu banyak percobaan ganti password gagal. Coba lagi dalam {$mins} menit."]);
+        }
+
         $userModel = new User();
         $row       = $userModel->find($userId);
 
-        $current = (string) $this->input('current_password', '');
-        $new     = (string) $this->input('new_password', '');
-        $confirm = (string) $this->input('new_password_confirm', '');
+        $rawCurrent = $this->input('current_password', '');
+        $rawNew     = $this->input('new_password', '');
+        $rawConfirm = $this->input('new_password_confirm', '');
+        $current = is_string($rawCurrent) ? $rawCurrent : '';
+        $new     = is_string($rawNew) ? $rawNew : '';
+        $confirm = is_string($rawConfirm) ? $rawConfirm : '';
 
         $errors = [];
 
-        if (!$row || $current === '' || !$userModel->verifyPassword($current, $row['password'])) {
+        if (!$row || $current === '' || strlen($current) > 255 || !$userModel->verifyPassword($current, $row['password'])) {
+            RateLimiter::hit($pwRateKey, $pwWindow);
             $errors['current_password'] = 'Password saat ini salah.';
         }
 
-        if (strlen($new) < 8) {
+        if (mb_strlen($new) < 8) {
             $errors['new_password'] = 'Password baru minimal 8 karakter.';
+        } elseif (strlen($new) > 255) {
+            $errors['new_password'] = 'Password baru maksimal 255 karakter.';
         } elseif ($row && $userModel->verifyPassword($new, $row['password'])) {
             $errors['new_password'] = 'Password baru tidak boleh sama dengan yang lama.';
         }
@@ -292,6 +318,7 @@ class ProfileController extends Controller
             $this->editError('security', $errors);
         }
 
+        RateLimiter::clear($pwRateKey);
         if (!$userModel->updateStudentPassword($userId, $new)) {
             throw new \RuntimeException('Password mahasiswa gagal diperbarui.');
         }
@@ -302,8 +329,9 @@ class ProfileController extends Controller
             throw new \RuntimeException('Verifikasi password baru gagal setelah disimpan.');
         }
 
-        // Ganti ID session setelah perubahan kredensial
+        // Ganti ID session & rotasi token CSRF setelah perubahan kredensial
         session_regenerate_id(true);
+        Session::generateCsrfToken();
         Session::set('must_change_password', false);
 
         $this->redirectWithSuccess('/profile/edit#security', 'Password berhasil diganti.');
@@ -396,8 +424,16 @@ class ProfileController extends Controller
             $this->json(['results' => []], 403);
         }
 
-        $q = trim((string) $this->query('q', ''));
-        if (mb_strlen($q) < 2) {
+        $searchKey = 'student_search:' . (int) Auth::id();
+        $searchLimit = RateLimiter::check($searchKey, 60, 60);
+        if ($searchLimit['blocked']) {
+            $this->json(['message' => 'Terlalu banyak pencarian. Tunggu sebentar lalu coba lagi.', 'results' => []], 429);
+        }
+        RateLimiter::hit($searchKey, 60);
+
+        $rawQ = $this->query('q', '');
+        $q = is_string($rawQ) ? trim($rawQ) : '';
+        if (mb_strlen($q) < 2 || mb_strlen($q) > 100) {
             $this->json(['results' => []]);
         }
 
@@ -405,6 +441,9 @@ class ProfileController extends Controller
         $message = null;
         if (!$rows) {
             $exactUser = (new User())->findByNim($q);
+            if ($exactUser && (($exactUser['role'] ?? '') !== 'mahasiswa' || ($exactUser['status'] ?? '') !== 'active')) {
+                $exactUser = null;
+            }
             if (!$exactUser && mb_strlen($q) >= 3) {
                 $users = (new User())->searchAvailableStudents($q, 8);
                 $exactUser = $users[0] ?? null;

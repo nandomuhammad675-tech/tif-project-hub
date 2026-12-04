@@ -296,7 +296,8 @@ $updatedAt = $row['updated_at'] ?? ($row['created_at'] ?? null);
 }
 .ap-crop-modal[hidden] { display: none; }
 .ap-crop-dialog {
-    width: 100%; max-width: 380px; background: #fff; border-radius: 22px; padding: 1.45rem;
+    width: 100%; max-width: 380px; max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain;
+    background: #fff; border-radius: 22px; padding: 1.45rem;
     text-align: center; box-shadow: 0 30px 80px rgba(2,37,51,.4);
     animation: apPopIn .24s cubic-bezier(.16,1,.3,1);
 }
@@ -564,7 +565,7 @@ $updatedAt = $row['updated_at'] ?? ($row['created_at'] ?? null);
                 <div class="ap-tips-box">
                     <div class="ap-tip-item">
                         <?= icon('check-circle') ?>
-                        <span>Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol minimal 6 karakter saat mengganti kata sandi.</span>
+                        <span>Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol minimal 8 karakter saat mengganti kata sandi.</span>
                     </div>
                     <div class="ap-tip-item">
                         <?= icon('check-circle') ?>

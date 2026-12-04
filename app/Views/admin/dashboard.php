@@ -74,11 +74,12 @@ $semLabel = function (string $name): string {
     .dsh-orb.o3 { width: 90px; height: 90px; left: 44%; top: -34px; }
     .dsh-pill { display: inline-flex; align-items: center; gap: .45rem; font-size: .74rem; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(6px); }
     .dsh-pill i { width: 7px; height: 7px; border-radius: 50%; background: #6ee7b7; box-shadow: 0 0 0 0 rgba(110,231,183,.7); }
-    .dsh-hero h1 { font-size: clamp(1.6rem, 2.6vw, 2.25rem); font-weight: 800; letter-spacing: -.8px; line-height: 1.15; margin: .85rem 0 .4rem; }
+    .dsh-hero h1 { font-size: clamp(1.38rem, 2.15vw, 2.05rem); font-weight: 800; letter-spacing: -.6px; line-height: 1.2; margin: .75rem 0 .4rem; }
+    .dsh-name-wave { display: inline-flex; align-items: baseline; white-space: nowrap; }
     .dsh-wave { display: inline-block; transform-origin: 70% 70%; }
-    .dsh-hero p { max-width: 520px; color: rgba(255,255,255,.86); font-size: .95rem; line-height: 1.6; }
+    .dsh-hero p { max-width: 520px; color: rgba(255,255,255,.86); font-size: .92rem; line-height: 1.55; }
 
-    .dsh-side { display: grid; gap: .8rem; min-width: 270px; }
+    .dsh-side { display: grid; gap: .7rem; min-width: 248px; }
     .dsh-clock { padding: 1.1rem 1.3rem; border-radius: 20px; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); backdrop-filter: blur(10px); }
     .dsh-clock b { display: block; font-size: 2.1rem; font-weight: 800; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; }
     .dsh-clock span { display: block; margin-top: .35rem; font-size: .8rem; color: rgba(255,255,255,.82); font-weight: 600; }
@@ -92,23 +93,23 @@ $semLabel = function (string $name): string {
     .dsh-war em { display: block; font-style: normal; font-size: .76rem; opacity: .85; margin-top: .1rem; }
 
     /* ================= KPI ================= */
-    .dsh-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
-    .dsh-kpi { --mx: 50%; --my: 0%; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .9rem; padding: 1.15rem 1.15rem 1.05rem; background: var(--card); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow-sm); color: var(--text); transition: transform .28s cubic-bezier(.34,1.56,.64,1), box-shadow .28s ease, border-color .25s ease; }
-    .dsh-kpi::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
-    .dsh-kpi::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--c2) 22%, transparent), transparent 62%); }
-    .dsh-kpi:hover { transform: translateY(-6px); box-shadow: 0 20px 40px color-mix(in srgb, var(--c1) 22%, transparent); border-color: color-mix(in srgb, var(--c2) 45%, var(--border)); }
+    .dsh-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .85rem; }
+    .dsh-kpi { --mx: 50%; --my: 0%; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .7rem; padding: 1rem 1.05rem .95rem; background: var(--card); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-sm); color: var(--text); transition: transform .28s cubic-bezier(.34,1.56,.64,1), box-shadow .28s ease, border-color .25s ease; min-width: 0; }
+    .dsh-kpi::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3.5px; background: linear-gradient(90deg, var(--c1), var(--c2)); }
+    .dsh-kpi::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s ease; background: radial-gradient(240px circle at var(--mx) var(--my), color-mix(in srgb, var(--c2) 22%, transparent), transparent 62%); }
+    .dsh-kpi:hover { transform: translateY(-5px); box-shadow: 0 18px 36px color-mix(in srgb, var(--c1) 20%, transparent); border-color: color-mix(in srgb, var(--c2) 45%, var(--border)); }
     .dsh-kpi:hover::after { opacity: 1; }
-    .dsh-kpi-top { display: flex; align-items: center; justify-content: space-between; }
-    .dsh-kpi-ico { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 10px 20px color-mix(in srgb, var(--c1) 35%, transparent); transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
-    .dsh-kpi-ico svg { width: 22px; height: 22px; }
-    .dsh-kpi:hover .dsh-kpi-ico { transform: rotate(-8deg) scale(1.12); }
-    .dsh-kpi-go { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: #f1f7f9; transition: background .2s ease, color .2s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
-    .dsh-kpi-go svg { width: 15px; height: 15px; }
+    .dsh-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+    .dsh-kpi-ico { width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 8px 18px color-mix(in srgb, var(--c1) 32%, transparent); transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+    .dsh-kpi-ico svg { width: 19px; height: 19px; }
+    .dsh-kpi:hover .dsh-kpi-ico { transform: rotate(-8deg) scale(1.1); }
+    .dsh-kpi-go { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: #f1f7f9; transition: background .2s ease, color .2s ease, transform .3s cubic-bezier(.34,1.56,.64,1); }
+    .dsh-kpi-go svg { width: 14px; height: 14px; }
     .dsh-kpi:hover .dsh-kpi-go { background: var(--c1); color: #fff; transform: translateX(3px); }
-    .dsh-kpi-val { display: block; font-size: 2.15rem; font-weight: 800; letter-spacing: -1.2px; line-height: 1; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
-    .dsh-kpi-lbl { display: block; margin-top: .4rem; font-size: .86rem; font-weight: 800; position: relative; z-index: 1; }
-    .dsh-kpi small { display: block; margin-top: .15rem; font-size: .76rem; color: var(--muted); font-weight: 600; position: relative; z-index: 1; }
-    .dsh-kpi-bar { height: 6px; border-radius: 6px; background: #e8f1f5; overflow: hidden; position: relative; z-index: 1; margin-top: auto; }
+    .dsh-kpi-val { display: block; font-size: 1.85rem; font-weight: 800; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+    .dsh-kpi-lbl { display: block; margin-top: .32rem; font-size: .83rem; font-weight: 800; line-height: 1.25; position: relative; z-index: 1; }
+    .dsh-kpi small { display: block; margin-top: .14rem; font-size: .73rem; color: var(--muted); font-weight: 600; line-height: 1.3; position: relative; z-index: 1; }
+    .dsh-kpi-bar { height: 5px; border-radius: 5px; background: #e8f1f5; overflow: hidden; position: relative; z-index: 1; margin-top: auto; }
     .dsh-kpi-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 1.2s cubic-bezier(.22,1,.36,1) .3s; }
     .dsh-go .dsh-kpi-bar i { width: var(--w); }
     .dsh-kpi.is-alert .dsh-kpi-ico { animation: dshShake 3.6s ease-in-out infinite; }
@@ -182,7 +183,7 @@ $semLabel = function (string $name): string {
     .dsh-edit { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--muted); background: #f1f7f9; transition: background .2s ease, color .2s ease, transform .25s cubic-bezier(.34,1.56,.64,1); }
     .dsh-edit svg { width: 16px; height: 16px; }
     .dsh-edit:hover { background: var(--primary); color: #fff; transform: scale(1.1) rotate(-6deg); }
-    .dsh-info .dsh-code { width: fit-content; max-width: 100%; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: .72rem; font-weight: 700; color: var(--primary-dark); background: var(--primary-light); padding: .18rem .55rem; border-radius: 8px; display: inline-block; margin-bottom: .2rem; }
+    .dsh-info .dsh-code { width: fit-content; max-width: 100%; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: .72rem; font-weight: 700; color: var(--primary-dark); background: var(--primary-light); padding: .18rem .55rem; border-radius: 8px; display: inline-block; margin-bottom: .2rem; }
     .dsh-av { width: 42px; height: 42px; border-radius: 14px; flex: none; overflow: hidden; display: grid; place-items: center; font-size: .8rem; font-weight: 800; color: #fff; background: var(--grad); }
     .dsh-av img { width: 100%; height: 100%; object-fit: cover; }
     .dsh-av svg { width: 20px; height: 20px; }
@@ -206,9 +207,18 @@ $semLabel = function (string $name): string {
     @media (max-width: 1280px) {
         .dsh-row2 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
         .dsh-tag { min-width: 0; }
-        .dsh-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .dsh-kpis { gap: .72rem; }
+        .dsh-kpi { padding: .92rem .9rem .88rem; border-radius: 18px; }
+        .dsh-kpi-ico { width: 38px; height: 38px; border-radius: 12px; }
+        .dsh-kpi-ico svg { width: 18px; height: 18px; }
+        .dsh-kpi-val { font-size: 1.72rem; }
+        .dsh-kpi-lbl { font-size: .8rem; }
+        .dsh-kpi small { font-size: .71rem; }
         .dsh-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .dsh-row3 > :last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 1060px) {
+        .dsh-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 1000px) {
         .dsh-hero { grid-template-columns: 1fr; }
@@ -216,19 +226,58 @@ $semLabel = function (string $name): string {
         .dsh-row2 { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
-        .dsh-hero { padding: 1.4rem 1.15rem; border-radius: 22px; }
-        .dsh-side { grid-template-columns: 1fr; }
-        .dsh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-        .dsh-kpi { padding: 1rem .95rem; border-radius: 18px; }
-        .dsh-kpi-val { font-size: 1.75rem; }
-        .dsh-card { padding: 1.05rem; border-radius: 18px; }
-        .dsh-ch { flex-wrap: wrap; }
-        .dsh-row3 { grid-template-columns: 1fr; }
+        .dsh { gap: 1rem; }
+        .dsh-hero { padding: 1.15rem 1.05rem; gap: .95rem; border-radius: 20px; }
+        .dsh-pill { font-size: .66rem; padding: .28rem .68rem; }
+        .dsh-hero h1 { font-size: 1.32rem; margin: .58rem 0 .32rem; line-height: 1.24; }
+        .dsh-hero p { font-size: .81rem; line-height: 1.48; }
+        .dsh-side { grid-template-columns: 1fr; gap: .55rem; }
+        .dsh-clock {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: .3rem .65rem;
+            padding: .72rem .92rem;
+            border-radius: 14px;
+        }
+        .dsh-clock b { font-size: 1.48rem; }
+        .dsh-clock span { margin-top: 0; font-size: .76rem; }
+        .dsh-war { padding: .75rem .92rem; border-radius: 14px; gap: .7rem; }
+        .dsh-war .dot { width: 34px; height: 34px; border-radius: 10px; }
+        .dsh-war .dot svg { width: 17px; height: 17px; }
+        .dsh-war strong { font-size: .9rem; }
+        .dsh-war em { font-size: .72rem; line-height: 1.35; }
+
+        .dsh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .68rem; }
+        .dsh-kpi { padding: .88rem .88rem .84rem; gap: .55rem; border-radius: 16px; }
+        .dsh-kpi-ico { width: 36px; height: 36px; border-radius: 11px; }
+        .dsh-kpi-ico svg { width: 17px; height: 17px; }
+        .dsh-kpi-go { width: 26px; height: 26px; }
+        .dsh-kpi-val { font-size: 1.58rem; }
+        .dsh-kpi-lbl { font-size: .8rem; }
+        .dsh-kpi small { font-size: .71rem; }
+
+        .dsh-card { padding: 1rem; border-radius: 18px; }
+        .dsh-ch { flex-wrap: wrap; gap: .55rem; margin-bottom: .9rem; }
+        .dsh-donut { width: 146px; height: 146px; margin: .1rem auto .85rem; }
+        .dsh-donut .mid b { font-size: 1.72rem; }
+        .dsh-row3 { grid-template-columns: 1fr; gap: .9rem; }
+        .dsh-row2 { gap: .9rem; }
+        .dsh-stack { gap: .9rem; }
         .dsh-tag { display: none; }
-        .dsh-cols { gap: .3rem; }
+        .dsh-cols { height: 175px; padding-top: 1.1rem; gap: .3rem; }
     }
-    @media (max-width: 400px) {
-        .dsh-kpis { grid-template-columns: 1fr; }
+    @media (max-width: 480px) {
+        .dsh-hero h1 { font-size: 1.26rem; }
+        .dsh-hero p { font-size: .79rem; }
+        .dsh-clock b { font-size: 1.38rem; }
+        .dsh-item { gap: .62rem; padding: .55rem .45rem; }
+        .dsh-thumb { width: 42px; height: 42px; border-radius: 12px; }
+        .dsh-av { width: 36px; height: 36px; border-radius: 11px; }
+    }
+    @media (max-width: 340px) {
+        .dsh-kpis { grid-template-columns: minmax(0, 1fr); }
     }
 </style>
 
@@ -239,7 +288,7 @@ $semLabel = function (string $name): string {
         <span class="dsh-orb o1"></span><span class="dsh-orb o2"></span><span class="dsh-orb o3"></span>
         <div>
             <span class="dsh-pill"><i></i> Panel Admin</span>
-            <h1><span id="dsh-greet">Halo</span>, <?= e($first) ?> <span class="dsh-wave">👋</span></h1>
+            <h1><span id="dsh-greet">Halo</span>, <span class="dsh-name-wave"><?= e($first) ?>&nbsp;<span class="dsh-wave">👋</span></span></h1>
             <p>Pantau proyek, mahasiswa, dan jalannya Project War dalam satu tampilan. Semua yang perlu perhatianmu hari ini ada di bawah.</p>
         </div>
         <div class="dsh-side">
@@ -266,7 +315,7 @@ $semLabel = function (string $name): string {
                 <span class="dsh-kpi-ico"><?= $ic($k['icon']) ?></span>
                 <span class="dsh-kpi-go"><?= $ic('arrow') ?></span>
             </span>
-            <span>
+            <span class="dsh-kpi-body">
                 <b class="dsh-kpi-val" data-count="<?= (int) $k['value'] ?>"><?= (int) $k['value'] ?></b>
                 <span class="dsh-kpi-lbl"><?= e($k['label']) ?></span>
                 <small><?= e($k['sub']) ?></small>
@@ -434,15 +483,21 @@ $semLabel = function (string $name): string {
     var greet = $('dsh-greet'), timeEl = $('dsh-time'), dateEl = $('dsh-date');
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function tick() {
+        var isEn = !!(window.TifI18n && window.TifI18n.getLang() === 'en');
         var d = new Date(), h = d.getHours();
-        if (greet) greet.textContent = h < 4 ? 'Selamat malam' : h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam';
+        if (greet) {
+            greet.textContent = isEn
+                ? (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')
+                : (h < 4 ? 'Selamat malam' : h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 19 ? 'Selamat sore' : 'Selamat malam');
+        }
         if (timeEl) timeEl.textContent = pad(h) + ':' + pad(d.getMinutes());
         if (dateEl) {
-            try { dateEl.textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
+            try { dateEl.textContent = d.toLocaleDateString(isEn ? 'en-US' : 'id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) {}
         }
     }
     tick();
     setInterval(tick, 20000);
+    window.addEventListener('tif:langchange', tick);
 
     /* ---------- Grafik & bar baru bergerak saat terlihat ---------- */
     var watch = document.querySelectorAll('[data-watch]');

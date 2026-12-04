@@ -221,6 +221,48 @@ class User extends Model
             && $stmt->rowCount() === 1;
     }
 
+    /**
+     * Ubah status akun mahasiswa secara atomik (hanya baris dengan role = 'mahasiswa').
+     * Bila dinonaktifkan, undangan kelompok yang masih pending ikut dibatalkan.
+     */
+    public function setStudentAccountStatus(int $id, string $status): bool
+    {
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            return false;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $check = $this->db->prepare("SELECT id FROM users WHERE id = ? AND role = 'mahasiswa' FOR UPDATE");
+            $check->execute([$id]);
+            if (!$check->fetch()) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $stmt = $this->db->prepare(
+                "UPDATE users SET status = ?, updated_at = NOW() WHERE id = ? AND role = 'mahasiswa'"
+            );
+            $stmt->execute([$status, $id]);
+
+            if ($status !== 'active') {
+                $this->db->prepare(
+                    "UPDATE group_invitations
+                     SET status = 'cancelled', resolved_at = NOW()
+                     WHERE invitee_user_id = ? AND status = 'pending'"
+                )->execute([$id]);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function updateStudentPassword(int $id, string $password): bool
     {
         $stmt = $this->db->prepare(

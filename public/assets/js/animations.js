@@ -60,11 +60,23 @@
     var RULES = [
         ['.hero', 'zoom'],
         ['.page-head', 'up'],
+        ['.catalog-head', 'up'],
+        ['.wl-head', 'up'],
+        ['.cs-hero', 'zoom'],
         ['.back-link', 'left'],
         ['.section-title', 'left'],
+        ['.work-banner', 'soft'],
+        ['.wl-banner', 'soft'],
         ['.filter-bar', 'up'],
+        ['.filter-panel', 'up'],
+        ['.wl-tools', 'soft'],
+        ['.cs-toolbar', 'soft'],
         ['.project-grid > *', 'up'],
+        ['.wl-grid > *', 'up'],
+        ['.cs-grid > *', 'up'],
         ['.ticket-grid > *', 'up'],
+        ['.ticket-sheet', 'zoom'],
+        ['.nl-list > *', 'soft', true],
         ['.stats-grid > *', 'zoom'],
         ['.kpi-grid > *', 'zoom'],
         ['.dash-grid > *', 'up'],
@@ -82,8 +94,7 @@
         ['.mini-list li', 'left', true],
         ['.progress-row', 'soft', true],
         ['.form-group:not(.filter-bar .form-group)', 'soft', true],
-        ['.form-actions', 'up', true],
-        ['tbody tr', 'soft', true]
+        ['.form-actions', 'up', true]
     ];
 
     var hero = doc.querySelector('.hero');
@@ -92,6 +103,9 @@
 
     /* ---------- Judul: pecah jadi kata-kata bertopeng ---------- */
     function splitWords(el) {
+        if (!el.hasAttribute('data-split-orig')) {
+            el.setAttribute('data-split-orig', el.getAttribute('data-i18n-orig') || el.innerHTML);
+        }
         var frag = doc.createDocumentFragment(), i = 0;
         Array.prototype.slice.call(el.childNodes).forEach(function (n) {
             if (n.nodeType !== 3) { frag.appendChild(n.cloneNode(true)); return; }
@@ -118,11 +132,21 @@
         var search = hero.querySelector('.hero-search');
         var stats = hero.querySelector('.hero-stats');
 
-        if (logo) { logo.setAttribute('data-h', 'pop'); logo.style.setProperty('--hd', '.2s'); }
+        if (logo) { logo.setAttribute('data-h', 'pop'); logo.style.setProperty('--hd', '.06s'); }
         if (h1) splitWords(h1);
-        if (p) { p.setAttribute('data-h', ''); p.style.setProperty('--hd', '.85s'); }
-        if (search) { search.setAttribute('data-h', ''); search.style.setProperty('--hd', '1s'); }
-        if (stats) { stats.setAttribute('data-h', ''); stats.style.setProperty('--hd', '1.15s'); }
+        if (p) { p.setAttribute('data-h', ''); p.style.setProperty('--hd', '.22s'); }
+        if (search) { search.setAttribute('data-h', ''); search.style.setProperty('--hd', '.3s'); }
+        if (stats) { stats.setAttribute('data-h', ''); stats.style.setProperty('--hd', '.38s'); }
+
+        var dots = doc.createElement('span');
+        dots.className = 'hero-grid-dots';
+        dots.setAttribute('aria-hidden', 'true');
+        hero.appendChild(dots);
+
+        var shine = doc.createElement('span');
+        shine.className = 'hero-shine';
+        shine.setAttribute('aria-hidden', 'true');
+        hero.appendChild(shine);
 
         for (var i = 0; i < 12; i++) {          // gelembung laut
             var b = doc.createElement('span'), size = 6 + Math.random() * 20;
@@ -148,18 +172,23 @@
 
         var input = hero.querySelector('.hero-search input');   // placeholder "diketik" otomatis
         if (input) {
-            var base = input.getAttribute('placeholder') || '';
-            var words = ['Sistem informasi kampus…', 'Aplikasi mobile…', 'Website toko online…', 'PHP, MySQL, JavaScript…'];
+            var wordsId = ['Sistem informasi kampus…', 'Aplikasi mobile…', 'Website toko online…', 'PHP, MySQL, JavaScript…'];
+            var wordsEn = ['Campus information system…', 'Mobile application…', 'Online store website…', 'PHP, MySQL, JavaScript…'];
             var wi = 0, ci = 0, del = false;
+            window.addEventListener('tif:langchange', function () { ci = 0; del = false; });
             (function tick() {
+                var isEn = !!(window.TifI18n && window.TifI18n.getLang() === 'en');
+                var words = isEn ? wordsEn : wordsId;
+                var base = isEn ? 'Search projects, tech stack, or cool ideas…' : 'Cari proyek, teknologi, atau ide seru…';
                 if (doc.activeElement === input || input.value) {
                     input.setAttribute('placeholder', base);
                     ci = 0; del = false;
                     setTimeout(tick, 900);
                     return;
                 }
-                var w = words[wi], wait = del ? 32 : 70;
+                var w = words[wi % words.length], wait = del ? 32 : 70;
                 ci += del ? -1 : 1;
+                if (ci > w.length) ci = w.length;
                 input.setAttribute('placeholder', w.slice(0, ci) + '|');
                 if (!del && ci === w.length) { del = true; wait = 1500; }
                 else if (del && ci === 0) { del = false; wi = (wi + 1) % words.length; wait = 400; }
@@ -171,14 +200,14 @@
     /* ---------- Reveal ---------- */
     function reveal(el, i) {
         if (el.classList.contains('is-in')) return;
-        var d = el.hasAttribute('data-delay') ? (parseFloat(el.getAttribute('data-delay')) || 0) : Math.min(i, 9) * 0.08;
+        var d = el.hasAttribute('data-delay') ? Math.min(0.28, parseFloat(el.getAttribute('data-delay')) || 0) : Math.min(i, 6) * 0.04;
         el.style.setProperty('--d', d + 's');
         el.classList.add('is-in');
         // Setelah selesai, lepas atribut supaya properti asli elemen (hover dll) kembali normal
         setTimeout(function () {
             el.removeAttribute('data-reveal');
             el.style.removeProperty('--d');
-        }, (d + 1) * 1000 + 100);
+        }, (d + 0.55) * 1000 + 80);
     }
 
     function byPosition(a, b) { return (a.top - b.top) || (a.left - b.left); }
@@ -194,7 +223,14 @@
     }
 
     function boot() {
+        window.__tifAnimBooted = true;
         html.classList.add('anim');
+        window.addEventListener('pagereveal', function (e) {
+            if (e && e.viewTransition) {
+                html.classList.add('vt-active');
+                e.viewTransition.finished.finally(function () { html.classList.remove('vt-active'); });
+            }
+        });
         counts.forEach(function (c) { setCount(c, 0); });
 
         if (hero) initHero();
@@ -232,8 +268,8 @@
         first.sort(byPosition).forEach(function (o, i) { reveal(o.el, i); });
 
         // Pengaman: apa pun yang sudah di layar tapi masih tersembunyi akan dimunculkan
-        setTimeout(revealVisibleNow, 1200);
-        setTimeout(revealVisibleNow, 3000);
+        setTimeout(revealVisibleNow, 500);
+        setTimeout(revealVisibleNow, 1500);
 
         /* Angka & progress bar: jalan saat terlihat */
         io2 = new IntersectionObserver(function (entries) {
@@ -242,12 +278,12 @@
                 io2.unobserve(e.target);
                 var el = e.target;
                 if (el.tagName === 'I' && el.hasAttribute('data-w')) {
-                    setTimeout(function () { el.style.width = el.getAttribute('data-w') + '%'; }, 250);
+                    setTimeout(function () { el.style.width = el.getAttribute('data-w') + '%'; }, 140);
                 } else if (el.__cnt) {
-                    runCount(el.__cnt, el.closest('.hero') ? 1000 : 150);
+                    runCount(el.__cnt, el.closest('.hero') ? 320 : 80);
                 }
             });
-        }, { threshold: 0.4 });
+        }, { threshold: 0.35 });
         counts.forEach(function (c) { c.el.__cnt = c; io2.observe(c.el); });
         bars.forEach(function (b) { io2.observe(b); });
         // pengaman angka/progress
@@ -338,8 +374,9 @@
         });
 
         if (fine) {
-            $$('.project-card, .stat-card, .ticket-card, .kpi').forEach(function (el) {
-                var max = el.classList.contains('project-card') ? 5 : 7, raf = 0;
+            $$('.project-card, .wl-card, .cs-card, .stat-card, .ticket-card, .kpi').forEach(function (el) {
+                var isCard = el.classList.contains('project-card') || el.classList.contains('wl-card') || el.classList.contains('cs-card');
+                var max = isCard ? 4 : 6, raf = 0;
                 el.addEventListener('pointermove', function (e) {
                     var cx = e.clientX, cy = e.clientY;
                     if (raf) return;
@@ -350,13 +387,28 @@
                         el.style.setProperty('--mx', (x * 100) + '%');
                         el.style.setProperty('--my', (y * 100) + '%');
                         if (el.hasAttribute('data-reveal')) return;   // jangan ganggu animasi masuk
-                        el.style.transform = 'perspective(900px) rotateX(' + ((.5 - y) * max * 2).toFixed(2) + 'deg) rotateY(' + ((x - .5) * max * 2).toFixed(2) + 'deg) translateY(-6px)';
+                        el.style.transform = 'perspective(900px) rotateX(' + ((.5 - y) * max * 2).toFixed(2) + 'deg) rotateY(' + ((x - .5) * max * 2).toFixed(2) + 'deg) translateY(-5px)';
                     });
                 });
                 el.addEventListener('pointerleave', function () {
                     if (raf) { cancelAnimationFrame(raf); raf = 0; }
                     el.style.transform = '';
                 });
+            });
+
+            // Spotlight halus tanpa 3D tilt untuk kartu daftar & panel teks agar tetap tajam dibaca
+            $$('.war-step, .wr-card, .war-fact, .nl-item, .pf-stat, .pf-ticket, .team-card, .ticket-sheet').forEach(function (el) {
+                var rafSpot = 0;
+                el.addEventListener('pointermove', function (e) {
+                    var cx = e.clientX, cy = e.clientY;
+                    if (rafSpot) return;
+                    rafSpot = requestAnimationFrame(function () {
+                        rafSpot = 0;
+                        var r = el.getBoundingClientRect();
+                        el.style.setProperty('--mx', (cx - r.left).toFixed(1) + 'px');
+                        el.style.setProperty('--my', (cy - r.top).toFixed(1) + 'px');
+                    });
+                }, { passive: true });
             });
 
             $$('.btn-primary:not(.btn-sm):not(.btn-block)').forEach(function (el) {   // tombol "magnetik"
@@ -368,8 +420,25 @@
             });
         }
 
-        doc.addEventListener('click', function (e) {            // ripple
-            var b = e.target.closest ? e.target.closest('.btn') : null;
+        // Efek detak halus pada kotak countdown Project War tiap angkanya berubah
+        if ('MutationObserver' in window) {
+            $$('.war-timer .t-cell b').forEach(function (num) {
+                var cell = num.closest('.t-cell');
+                if (!cell) return;
+                var prev = num.textContent;
+                var mo = new MutationObserver(function () {
+                    if (num.textContent === prev) return;
+                    prev = num.textContent;
+                    cell.classList.remove('is-tick');
+                    void cell.offsetWidth;
+                    cell.classList.add('is-tick');
+                });
+                mo.observe(num, { childList: true, characterData: true, subtree: true });
+            });
+        }
+
+        doc.addEventListener('click', function (e) {            // ripple tombol & chip filter
+            var b = e.target.closest ? e.target.closest('.btn, .chip, .wl-chip, .cs-filter') : null;
             if (!b || b.disabled) return;
             var r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2;
             var sp = doc.createElement('span');
@@ -379,7 +448,32 @@
             setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
         });
 
-        doc.addEventListener('click', function (e) {            // fade antar halaman
+        /* ---------- Transisi antar halaman halus + top route progress bar ---------- */
+        var routeLoader = doc.createElement('div');
+        routeLoader.className = 'route-loader';
+        routeLoader.setAttribute('aria-hidden', 'true');
+        doc.body.appendChild(routeLoader);
+
+        var nativeVT = !!(window.CSS && CSS.supports && CSS.supports('view-transition-name', 'x') && ('onpagereveal' in window));
+        var leaveTimer = 0;
+
+        function startRouteLoader() {
+            routeLoader.classList.remove('is-done');
+            void routeLoader.offsetWidth;
+            routeLoader.classList.add('is-active');
+        }
+        function resetRouteState() {
+            clearTimeout(leaveTimer);
+            html.classList.remove('leaving', 'vt-active');
+            routeLoader.classList.remove('is-active');
+            routeLoader.classList.add('is-done');
+            setTimeout(function () { routeLoader.classList.remove('is-done'); }, 320);
+        }
+        function isDownloadOrBypassPath(pathname) {
+            return /\/(logout|download|template|report)$|\/pakta\/(view|download)/i.test(pathname);
+        }
+
+        doc.addEventListener('click', function (e) {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             var a = e.target.closest ? e.target.closest('a[href]') : null;
             if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-no-transition')) return;
@@ -389,12 +483,36 @@
             try { u = new URL(a.href, location.href); } catch (err) { return; }
             if (u.origin !== location.origin) return;
             if (u.pathname === location.pathname && u.search === location.search) return;
+            if (isDownloadOrBypassPath(u.pathname)) return;
+
+            startRouteLoader();
+            try { sessionStorage.setItem('tif_pt', '1'); } catch (err) {}
+
+            // Browser modern dengan @view-transition: biarkan navigasi native langsung tanpa delay buatan
+            if (nativeVT) return;
+
+            // Fallback mulus (Firefox / browser lama): animasi keluar hanya konten <main> 135ms
             e.preventDefault();
             html.classList.add('leaving');
-            setTimeout(function () { location.href = a.href; }, 220);
-            setTimeout(function () { html.classList.remove('leaving'); }, 2500);   // jaga-jaga navigasi batal
+            clearTimeout(leaveTimer);
+            leaveTimer = setTimeout(function () { location.href = a.href; }, 135);
+            setTimeout(resetRouteState, 2500);
         });
-        window.addEventListener('pageshow', function (e) { if (e.persisted) html.classList.remove('leaving'); });
+
+        doc.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            var f = e.target;
+            if (!f || f.tagName !== 'FORM' || (f.target && f.target !== '_self')) return;
+            startRouteLoader();
+        });
+
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) resetRouteState();
+            else {
+                html.classList.remove('leaving');
+                routeLoader.classList.remove('is-active', 'is-done');
+            }
+        });
     }
 
     /* ---------- Jalankan, dengan pengaman ---------- */

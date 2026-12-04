@@ -14,7 +14,9 @@ use App\Models\WarSetting;
 use App\Models\ProjectClaim;
 use App\Models\ClaimViolation;
 use App\Models\IntegrityDocument;
+use App\Models\Notification;
 use App\Helpers\ImageUploader;
+use App\Helpers\RateLimiter;
 use App\Helpers\StudentExcelImport;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -94,7 +96,7 @@ class AdminController extends Controller
         $userId = (int) Auth::id();
         $userModel = new User();
         $name = trim((string) $this->input('name', ''));
-        $email = trim((string) $this->input('email', ''));
+        $email = strtolower(trim((string) $this->input('email', '')));
         $errors = [];
 
         if ($name === '') {
@@ -103,9 +105,11 @@ class AdminController extends Controller
             $errors['name'] = 'Nama minimal 3 karakter.';
         } elseif (mb_strlen($name) > 100) {
             $errors['name'] = 'Nama maksimal 100 karakter.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', $name)) {
+            $errors['name'] = 'Nama mengandung karakter yang tidak valid.';
         }
 
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\x00-\x1F\x7F]/', $email)) {
             $errors['email'] = 'Format email tidak valid.';
         } elseif (mb_strlen($email) > 150) {
             $errors['email'] = 'Email maksimal 150 karakter.';
@@ -142,6 +146,14 @@ class AdminController extends Controller
         }
 
         $userId = (int) Auth::id();
+        $pwRateKey = 'admin_pw:' . $userId . '|' . RateLimiter::clientIp();
+        $pwWindow = 600;
+        $pwLimit = RateLimiter::check($pwRateKey, 6, $pwWindow);
+        if ($pwLimit['blocked']) {
+            $mins = max(1, (int) ceil($pwLimit['retry_after'] / 60));
+            $this->profileError("Terlalu banyak percobaan ubah kata sandi gagal. Coba lagi dalam {$mins} menit.", '/admin/profile/password');
+        }
+
         $userModel = new User();
         $row = $userModel->find($userId);
         if (!$row) {
@@ -156,13 +168,14 @@ class AdminController extends Controller
         if ($currentPassword === '') {
             $errors['current_password'] = 'Kata sandi saat ini wajib diisi.';
         } elseif (!$userModel->verifyPassword($currentPassword, $row['password'] ?? '')) {
+            RateLimiter::hit($pwRateKey, $pwWindow);
             $errors['current_password'] = 'Kata sandi saat ini tidak cocok.';
         }
 
         if ($newPassword === '') {
             $errors['new_password'] = 'Kata sandi baru wajib diisi.';
-        } elseif (mb_strlen($newPassword) < 6) {
-            $errors['new_password'] = 'Kata sandi baru minimal 6 karakter.';
+        } elseif (mb_strlen($newPassword) < 8) {
+            $errors['new_password'] = 'Kata sandi baru minimal 8 karakter.';
         } elseif (mb_strlen($newPassword) > 255) {
             $errors['new_password'] = 'Kata sandi baru terlalu panjang.';
         } elseif ($currentPassword !== '' && hash_equals($currentPassword, $newPassword)) {
@@ -182,11 +195,15 @@ class AdminController extends Controller
             $this->redirect('/admin/profile/password');
         }
 
+        RateLimiter::clear($pwRateKey);
         $userModel->update($userId, [
             'password' => $userModel->hashPassword($newPassword),
+            'must_change_password' => 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         session_regenerate_id(true);
+        Session::generateCsrfToken();
+        Session::set('must_change_password', false);
 
         $this->redirectWithSuccess('/admin/profile', 'Kata sandi administrator berhasil diperbarui.');
     }
@@ -513,6 +530,7 @@ class AdminController extends Controller
     public function studentImportPreview(): void
     {
         Auth::requireAdmin();
+        $this->checkPostTooLarge('/admin/students/import');
         if (!$this->validateCsrf()) {
             $this->backWithError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
@@ -551,7 +569,7 @@ class AdminController extends Controller
             $this->redirect('/admin/students/import');
         }
 
-        $parsed = StudentExcelImport::parse((string) $file['tmp_name']);
+        $parsed = StudentExcelImport::parse((string) $file['tmp_name'], $extension);
         if (!empty($parsed['fatal'])) {
             Session::flash('import_errors', [(string) $parsed['fatal']]);
             $this->redirect('/admin/students/import');
@@ -596,6 +614,9 @@ class AdminController extends Controller
             Session::flash('error', 'Tidak ada baris valid yang dapat disimpan.');
             $this->redirect('/admin/students/import');
         }
+
+        // Kosongkan pratinjau segera sebelum transaksi agar klik ganda tidak memicu impor ulang
+        Session::remove('admin_student_import_rows');
 
         // Recalculate semester at confirmation time; the preview may have stayed open
         // while the official calendar period changed.
@@ -681,7 +702,9 @@ class AdminController extends Controller
         $csv = StudentExcelImport::csv($report);
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="laporan_impor_mahasiswa_' . date('Ymd_His') . '.csv"');
-        header('Cache-Control: no-store');
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
+        header('X-Content-Type-Options: nosniff');
         echo "\xEF\xBB\xBF" . $csv;
         exit;
     }
@@ -899,13 +922,15 @@ class AdminController extends Controller
     private function validateStudentData(array $data): array
     {
         $errors = [];
-        if ($data['nim'] === '' || mb_strlen($data['nim']) > 20) {
-            $errors['nim'] = 'NIM wajib diisi dan maksimal 20 karakter.';
+        if (!preg_match('/^[A-Za-z0-9-]{3,20}$/', $data['nim'])) {
+            $errors['nim'] = 'NIM wajib diisi, hanya boleh berisi huruf, angka, atau tanda minus (3–20 karakter).';
         }
-        if ($data['name'] === '' || mb_strlen($data['name']) < 3 || mb_strlen($data['name']) > 100) {
-            $errors['name'] = 'Nama wajib diisi (3–100 karakter).';
+        if ($data['name'] === '' || mb_strlen($data['name']) < 3 || mb_strlen($data['name']) > 100
+            || preg_match('/[\x00-\x1F\x7F]/', $data['name'])) {
+            $errors['name'] = 'Nama wajib diisi (3–100 karakter) tanpa karakter kontrol.';
         }
-        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($data['email']) > 150) {
+        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($data['email']) > 150
+            || preg_match('/[\x00-\x1F\x7F]/', $data['email'])) {
             $errors['email'] = 'Email tidak valid atau melebihi 150 karakter.';
         }
         if (!preg_match('/^\d{4}$/', $data['admission_year'])
@@ -970,10 +995,10 @@ class AdminController extends Controller
         }
 
         $userModel = new User();
-        $student = $userModel->find((int) $id);
-        if ($student && $student['role'] === 'mahasiswa') {
-            $userModel->update((int) $id, ['status' => 'inactive', 'updated_at' => date('Y-m-d H:i:s')]);
+        if ($userModel->setStudentAccountStatus((int) $id, 'inactive')) {
             Session::flash('success', 'Akun mahasiswa dinonaktifkan. Riwayat dan tiket tetap tersimpan.');
+        } else {
+            Session::flash('error', 'Mahasiswa tidak ditemukan.');
         }
         $this->redirect('/admin/students');
     }
@@ -987,9 +1012,7 @@ class AdminController extends Controller
         }
 
         $userModel = new User();
-        $student = $userModel->find((int) $id);
-        if ($student && $student['role'] === 'mahasiswa') {
-            $userModel->update((int) $id, ['status' => 'active', 'updated_at' => date('Y-m-d H:i:s')]);
+        if ($userModel->setStudentAccountStatus((int) $id, 'active')) {
             Session::flash('success', 'Akun mahasiswa berhasil diaktifkan dan dapat login kembali.');
         } else {
             Session::flash('error', 'Mahasiswa tidak ditemukan.');
@@ -1075,19 +1098,25 @@ class AdminController extends Controller
             $this->redirect('/admin/projects/create');
         }
 
+        $categoryId = (int) $this->input('category_id', 0);
+        if ($categoryId > 0 && !(new Category())->find($categoryId)) {
+            Session::flash('error', 'Kategori proyek tidak valid.');
+            $this->redirect('/admin/projects/create');
+        }
+
         $projectModel = new Project();
         $data = [
-            'title'         => trim($this->input('title', '')),
-            'description'   => trim($this->input('description', '')),
-            'short_desc'    => trim($this->input('short_desc', '')),
-            'category_id'   => (int) $this->input('category_id', 0) ?: null,
+            'title'         => trim((string) $this->input('title', '')),
+            'description'   => trim((string) $this->input('description', '')),
+            'short_desc'    => trim((string) $this->input('short_desc', '')),
+            'category_id'   => $categoryId > 0 ? $categoryId : null,
             'semester_id'   => $semesterSelection['semester_id'],
             'is_all_semesters' => $semesterSelection['is_all_semesters'],
-            'course_name'   => trim($this->input('course_name', '')),
-            'technologies'  => trim($this->input('technologies', '')),
-            'github_url'    => trim($this->input('github_url', '')),
-            'demo_url'      => trim($this->input('demo_url', '')),
-            'is_published'  => (int) $this->input('is_published', 1),
+            'course_name'   => trim((string) $this->input('course_name', '')),
+            'technologies'  => trim((string) $this->input('technologies', '')),
+            'github_url'    => trim((string) $this->input('github_url', '')),
+            'demo_url'      => trim((string) $this->input('demo_url', '')),
+            'is_published'  => (string) $this->input('is_published', '1') === '0' ? 0 : 1,
             'created_by'    => Auth::id(),
         ];
 
@@ -1095,11 +1124,35 @@ class AdminController extends Controller
             Session::flash('error', 'Judul dan deskripsi wajib diisi.');
             $this->redirect('/admin/projects/create');
         }
+        if (mb_strlen($data['title']) > 200 || mb_strlen($data['short_desc']) > 300
+            || mb_strlen($data['description']) > 20000
+            || mb_strlen($data['course_name']) > 150 || mb_strlen($data['technologies']) > 500
+            || mb_strlen($data['github_url']) > 500 || mb_strlen($data['demo_url']) > 500) {
+            Session::flash('error', 'Beberapa isian proyek melebihi batas panjang karakter.');
+            $this->redirect('/admin/projects/create');
+        }
+        if (($data['github_url'] !== '' && safe_external_url($data['github_url']) === null)
+            || ($data['demo_url'] !== '' && safe_external_url($data['demo_url']) === null)) {
+            Session::flash('error', 'Tautan GitHub dan demo harus menggunakan http:// atau https:// yang valid.');
+            $this->redirect('/admin/projects/create');
+        }
 
         $id = $projectModel->createProject($data);
+        $createdProject = $projectModel->find($id);
+        $projectUrl = !empty($createdProject['slug']) ? '/projects/' . $createdProject['slug'] : '/projects';
 
         $uploaded = $this->handleImageUpload($projectModel, $id);
         // Foto pertama yang diunggah otomatis menjadi cover.
+
+        if (!empty($data['is_published'])) {
+            (new Notification())->notifyActiveStudents(
+                'project_published',
+                'Proyek Baru di Katalog',
+                'Proyek baru "' . $data['title'] . '" sudah dipublikasikan ke katalog. Cek detailnya dan simpan ke wishlist-mu!',
+                'proj_pub_' . $id,
+                $projectUrl
+            );
+        }
 
         if (!Session::has('_flash_error')) {
             Session::flash('success', 'Proyek berhasil ditambahkan' . ($uploaded ? " dengan {$uploaded} foto." : '.'));
@@ -1164,22 +1217,56 @@ class AdminController extends Controller
             $this->redirect('/admin/projects/' . (int) $id . '/edit');
         }
 
+        $categoryId = (int) $this->input('category_id', 0);
+        if ($categoryId > 0 && !(new Category())->find($categoryId)) {
+            Session::flash('error', 'Kategori proyek tidak valid.');
+            $this->redirect('/admin/projects/' . (int) $id . '/edit');
+        }
+
         $data = [
-            'title'         => trim($this->input('title', '')),
-            'description'   => trim($this->input('description', '')),
-            'short_desc'    => trim($this->input('short_desc', '')),
-            'category_id'   => (int) $this->input('category_id', 0) ?: null,
+            'title'         => trim((string) $this->input('title', '')),
+            'description'   => trim((string) $this->input('description', '')),
+            'short_desc'    => trim((string) $this->input('short_desc', '')),
+            'category_id'   => $categoryId > 0 ? $categoryId : null,
             'semester_id'   => $semesterSelection['semester_id'],
             'is_all_semesters' => $semesterSelection['is_all_semesters'],
-            'course_name'   => trim($this->input('course_name', '')),
-            'technologies'  => trim($this->input('technologies', '')),
-            'github_url'    => trim($this->input('github_url', '')),
-            'demo_url'      => trim($this->input('demo_url', '')),
-            'is_published'  => (int) $this->input('is_published', 1),
+            'course_name'   => trim((string) $this->input('course_name', '')),
+            'technologies'  => trim((string) $this->input('technologies', '')),
+            'github_url'    => trim((string) $this->input('github_url', '')),
+            'demo_url'      => trim((string) $this->input('demo_url', '')),
+            'is_published'  => (string) $this->input('is_published', '1') === '0' ? 0 : 1,
             'updated_at'    => date('Y-m-d H:i:s'),
         ];
 
+        if ($data['title'] === '' || $data['description'] === '') {
+            Session::flash('error', 'Judul dan deskripsi wajib diisi.');
+            $this->redirect('/admin/projects/' . (int) $id . '/edit');
+        }
+        if (mb_strlen($data['title']) > 200 || mb_strlen($data['short_desc']) > 300
+            || mb_strlen($data['description']) > 20000
+            || mb_strlen($data['course_name']) > 150 || mb_strlen($data['technologies']) > 500
+            || mb_strlen($data['github_url']) > 500 || mb_strlen($data['demo_url']) > 500) {
+            Session::flash('error', 'Beberapa isian proyek melebihi batas panjang karakter.');
+            $this->redirect('/admin/projects/' . (int) $id . '/edit');
+        }
+        if (($data['github_url'] !== '' && safe_external_url($data['github_url']) === null)
+            || ($data['demo_url'] !== '' && safe_external_url($data['demo_url']) === null)) {
+            Session::flash('error', 'Tautan GitHub dan demo harus menggunakan http:// atau https:// yang valid.');
+            $this->redirect('/admin/projects/' . (int) $id . '/edit');
+        }
+
         $projectModel->update((int) $id, $data);
+
+        if (empty($project['is_published']) && !empty($data['is_published'])) {
+            $projectUrl = !empty($project['slug']) ? '/projects/' . $project['slug'] : '/projects';
+            (new Notification())->notifyActiveStudents(
+                'project_published',
+                'Proyek Baru di Katalog',
+                'Proyek "' . $data['title'] . '" kini sudah dipublikasikan di katalog. Yuk cek detailnya dan simpan ke wishlist!',
+                'proj_pub_' . (int) $id,
+                $projectUrl
+            );
+        }
 
         // Foto: hapus yang dicentang, tambah baru, lalu atur cover
         $projectModel->deleteImages((int) $id, (array) ($this->input('delete_images', []) ?: []));
@@ -1245,10 +1332,36 @@ class AdminController extends Controller
             return;
         }
 
-        $starts = trim($this->input('starts_at', ''));
-        $ends = trim($this->input('ends_at', ''));
-        $starts = $starts !== '' ? str_replace('T', ' ', $starts) . (strlen($starts) === 16 ? ':00' : '') : null;
-        $ends = $ends !== '' ? str_replace('T', ' ', $ends) . (strlen($ends) === 16 ? ':00' : '') : null;
+        $parseStrictDateTime = static function (string $raw): ?\DateTimeImmutable {
+            $raw = trim($raw);
+            if ($raw === '') {
+                return null;
+            }
+            $normalized = str_replace('T', ' ', $raw);
+            if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $normalized)) {
+                $normalized .= ':00';
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $normalized)) {
+                return null;
+            }
+            $dt = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $normalized);
+            return ($dt && $dt->format('Y-m-d H:i:s') === $normalized) ? $dt : null;
+        };
+
+        $startsRaw = trim((string) $this->input('starts_at', ''));
+        $endsRaw = trim((string) $this->input('ends_at', ''));
+        $startsDt = $startsRaw !== '' ? $parseStrictDateTime($startsRaw) : null;
+        $endsDt = $endsRaw !== '' ? $parseStrictDateTime($endsRaw) : null;
+        if (($startsRaw !== '' && $startsDt === null) || ($endsRaw !== '' && $endsDt === null)) {
+            $this->backWithError('Format waktu tidak valid.');
+            return;
+        }
+        if ($startsDt !== null && $endsDt !== null && $endsDt <= $startsDt) {
+            $this->backWithError('Waktu berakhir harus setelah waktu mulai.');
+            return;
+        }
+        $starts = $startsDt ? $startsDt->format('Y-m-d H:i:s') : null;
+        $ends = $endsDt ? $endsDt->format('Y-m-d H:i:s') : null;
 
         $warModel = new WarSetting();
         $semesterModel = new Semester();
@@ -1259,23 +1372,39 @@ class AdminController extends Controller
         }
 
         $data = [
-            'is_open'            => (int) $this->input('is_open', 0),
+            'is_open'            => (string) $this->input('is_open', '0') === '1' ? 1 : 0,
             'starts_at'          => $starts,
             'ends_at'            => $ends,
             'active_semester_id' => $activeSemesterId,
         ];
 
-        // Validasi jadwal
-        if ($starts !== null && strtotime($starts) === false || $ends !== null && strtotime($ends) === false) {
-            $this->backWithError('Format waktu tidak valid.');
-            return;
-        }
-        if ($starts !== null && $ends !== null && strtotime($ends) <= strtotime($starts)) {
-            $this->backWithError('Waktu berakhir harus setelah waktu mulai.');
-            return;
-        }
+        $prevWar = $warModel->current();
+        $prevStatus = $warModel->statusLabel($prevWar);
 
         $warModel->updateSettings($data, (int) Auth::id());
+
+        $newWar = $warModel->current();
+        $newStatus = $warModel->statusLabel($newWar);
+        $notifModel = new Notification();
+        $warPayload = Notification::buildWarPayload($newWar, $newStatus);
+        if ($warPayload !== null) {
+            $notifModel->notifyActiveStudents(
+                $warPayload['type'],
+                $warPayload['title'],
+                $warPayload['message'],
+                $warPayload['ref'],
+                $warPayload['url']
+            );
+        } elseif ($newStatus === 'closed' && $prevStatus !== 'closed') {
+            $notifModel->notifyActiveStudents(
+                'war_closed',
+                'Project War Ditutup',
+                'Sesi Project War saat ini telah ditutup oleh Admin. Pantau pengumuman jadwal berikutnya di halaman Beranda.',
+                'war_close_' . date('YmdHi'),
+                '/'
+            );
+        }
+
         Session::flash('success', 'Pengaturan Project War disimpan.');
         $this->redirect('/admin/war');
     }
@@ -1283,6 +1412,7 @@ class AdminController extends Controller
     public function integrityUpload(): void
     {
         Auth::requireAdmin();
+        $this->checkPostTooLarge('/admin/war');
         if (!$this->validateCsrf()) {
             Session::flash('error', 'Token keamanan tidak valid.');
             $this->redirect('/admin/war');
@@ -1309,6 +1439,15 @@ class AdminController extends Controller
             $this->redirect('/admin/war');
         }
         $result = (new IntegrityDocument())->publish((int) $id, (int) Auth::id());
+        if (!empty($result['success'])) {
+            (new Notification())->notifyActiveStudents(
+                'integrity_published',
+                'Pakta Integritas Baru Tersedia',
+                'Dokumen Pakta Integritas terbaru telah dipublikasikan oleh Admin. Cek informasinya melalui halaman Profil.',
+                'int_pub_' . (int) $id,
+                '/profile'
+            );
+        }
         Session::flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect('/admin/war');
     }
@@ -1351,10 +1490,18 @@ class AdminController extends Controller
             echo 'Dokumen tidak ditemukan.';
             return;
         }
+        $safeName = ltrim((string) preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) ($document['original_name'] ?? '')), '.');
+        if ($safeName === '' || !str_ends_with(strtolower($safeName), '.pdf')) {
+            $safeName = 'pakta_integritas.pdf';
+        }
         header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) $document['original_name']) . '"');
+        header('Content-Disposition: inline; filename="' . $safeName . '"');
         header('Content-Length: ' . filesize($path));
         header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: default-src 'none'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
         readfile($path);
         exit;
     }
@@ -1395,7 +1542,8 @@ class AdminController extends Controller
     public function violations(): void
     {
         Auth::requireAdmin();
-        $status = $this->query('status', '');
+        $statusRaw = trim((string) $this->query('status', ''));
+        $status = in_array($statusRaw, ['pending', 'approved', 'rejected'], true) ? $statusRaw : '';
         $model = new ClaimViolation();
 
         $this->view('admin/violations/index', [
@@ -1415,13 +1563,65 @@ class AdminController extends Controller
             return;
         }
 
-        $status = $this->input('status', '');
-        $note = trim($this->input('admin_note', ''));
-        $penalty = $this->input('penalty_points', '');
-        $penaltyVal = $penalty === '' ? null : (float) $penalty;
+        $status = trim((string) $this->input('status', ''));
+        $note = trim((string) $this->input('admin_note', ''));
+        $penalty = trim((string) $this->input('penalty_points', ''));
+        if (!in_array($status, ['approved', 'rejected'], true)) {
+            Session::flash('error', 'Keputusan tinjauan tidak valid.');
+            $this->redirect('/admin/violations');
+            return;
+        }
+        if (mb_strlen($note) > 1000) {
+            Session::flash('error', 'Catatan admin maksimal 1000 karakter.');
+            $this->redirect('/admin/violations');
+            return;
+        }
 
-        $ok = (new ClaimViolation())->review((int) $id, $status, $penaltyVal, $note !== '' ? $note : null, (int) Auth::id());
+        $penaltyVal = null;
+        if ($status === 'approved') {
+            if ($penalty === '' || !is_numeric($penalty)) {
+                Session::flash('error', 'Poin pengurangan nilai wajib berupa angka (0–100) saat menyetujui sanksi.');
+                $this->redirect('/admin/violations');
+                return;
+            }
+            $penaltyFloat = (float) $penalty;
+            if (!is_finite($penaltyFloat) || $penaltyFloat < 0 || $penaltyFloat > 100) {
+                Session::flash('error', 'Poin pengurangan nilai harus berada di antara 0 sampai 100.');
+                $this->redirect('/admin/violations');
+                return;
+            }
+            $penaltyVal = round($penaltyFloat, 2);
+        }
+
+        $violationModel = new ClaimViolation();
+        $violation = $violationModel->findWithProject((int) $id);
+        $ok = $violationModel->review((int) $id, $status, $penaltyVal, $note !== '' ? $note : null, (int) Auth::id());
         if ($ok) {
+            if ($violation && !empty($violation['user_id'])) {
+                $projTitle = trim((string) ($violation['project_title'] ?? ''));
+                $projPart = $projTitle !== '' ? ' pada proyek "' . $projTitle . '"' : '';
+                $notePart = $note !== '' ? ' Catatan Admin: ' . $note : '';
+                if ($status === 'approved') {
+                    $penPart = $penaltyVal !== null ? ' dengan pengurangan ' . $penaltyVal . ' poin' : '';
+                    (new Notification())->createUnique(
+                        (int) $violation['user_id'],
+                        'violation_approved',
+                        'Hasil Tinjauan Pelanggaran Klaim',
+                        'Laporan percobaan klaim ganda' . $projPart . ' disetujui sebagai pelanggaran' . $penPart . '.' . $notePart,
+                        'viol_' . (int) $id,
+                        '/profile'
+                    );
+                } elseif ($status === 'rejected') {
+                    (new Notification())->createUnique(
+                        (int) $violation['user_id'],
+                        'violation_rejected',
+                        'Laporan Pelanggaran Ditolak',
+                        'Laporan percobaan klaim ganda' . $projPart . ' ditolak oleh Admin dan tidak dikenai sanksi.' . $notePart,
+                        'viol_' . (int) $id,
+                        '/profile'
+                    );
+                }
+            }
             Session::flash('success', 'Pelanggaran berhasil ditinjau.');
         } else {
             Session::flash('error', 'Gagal meninjau pelanggaran (mungkin sudah diproses).');

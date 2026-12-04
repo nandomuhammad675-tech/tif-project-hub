@@ -59,7 +59,10 @@ $loAvatar = !empty($loUser['avatar']) ? \App\Helpers\ImageUploader::avatarUrl($l
         </div>
 
         <div class="lo-btns">
-            <button type="button" class="lo-btn danger" id="lo-confirm">Ya, keluar</button>
+            <form method="POST" action="/logout" id="lo-form" style="margin:0;">
+                <input type="hidden" name="_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <button type="submit" class="lo-btn danger" id="lo-confirm" style="width:100%;">Ya, keluar</button>
+            </form>
             <button type="button" class="lo-btn ghost" id="lo-cancel">Batal</button>
         </div>
     </div>
@@ -95,11 +98,13 @@ $loAvatar = !empty($loUser['avatar']) ? \App\Helpers\ImageUploader::avatarUrl($l
         open(a);
     });
 
-    okBtn.addEventListener('click', function () {
-        okBtn.disabled = true;
-        okBtn.textContent = 'Keluar…';
-        window.location.href = href;
-    });
+    var loForm = document.getElementById('lo-form');
+    if (loForm) {
+        loForm.addEventListener('submit', function () {
+            okBtn.disabled = true;
+            okBtn.textContent = 'Keluar…';
+        });
+    }
     noBtn.addEventListener('click', close);
     modal.addEventListener('mousedown', function (e) { if (e.target === modal) close(); });
 

@@ -1,6 +1,6 @@
 <?php $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'; ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= current_lang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -11,8 +11,11 @@
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/animations.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/responsive-fixes.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/student-ux.css') ?>">
+    <script>(function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;if(!r&&'IntersectionObserver'in window){var d=document.documentElement;d.classList.add('anim');window.addEventListener('pagereveal',function(e){if(e&&e.viewTransition){d.classList.add('vt-active');e.viewTransition.finished.finally(function(){d.classList.remove('vt-active');});}});setTimeout(function(){if(!window.__tifAnimBooted)d.classList.remove('anim');},3000);try{if(sessionStorage.getItem('tif_nav_chrome'))d.classList.add('chrome-ready');else sessionStorage.setItem('tif_nav_chrome','1');if(sessionStorage.getItem('tif_pt')){d.classList.add('pt-in');sessionStorage.removeItem('tif_pt');}}catch(e){}}})();</script>
 </head>
 <body style="display:flex;flex-direction:column;">
+<div class="stu-aurora" aria-hidden="true"><span></span><span></span></div>
 <nav class="navbar" id="site-nav" aria-label="Navigasi utama">
     <a href="/" class="brand" aria-label="TIF Hub - Beranda">
         <img src="<?= asset('images/logo-jti.png') ?>" alt="Logo JTI">
@@ -40,6 +43,27 @@
                     <small class="user-role">Mahasiswa</small>
                 </span>
                 <a href="/logout" class="btn btn-sm btn-outline user-logout" aria-label="Keluar dari akun"><?= icon('log-out', 'nav-ico') ?><span>Keluar</span></a>
+            </div>
+        </div>
+
+        <div class="lang-dd" data-lang-dd data-no-translate>
+            <button type="button" class="lang-dd-btn" data-lang-dd-btn aria-haspopup="menu" aria-expanded="false" aria-label="Pilih bahasa / Choose language" title="Pilih bahasa / Choose language">
+                <?= icon('globe', 'lang-ico') ?>
+                <span class="lang-code" data-lang-current><?= current_lang() === 'en' ? 'EN' : 'ID' ?></span>
+                <svg class="lang-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="lang-dd-pop" data-lang-dd-pop role="menu" hidden>
+                <div class="lang-dd-head">Pilih Bahasa / Language</div>
+                <button type="button" class="lang-opt<?= current_lang() === 'id' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'id' ? 'true' : 'false' ?>" data-lang-set="id">
+                    <span class="lang-tag">ID</span>
+                    <span class="lang-opt-txt"><strong>Bahasa Indonesia</strong><small>Indonesia (Default)</small></span>
+                    <svg class="lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                </button>
+                <button type="button" class="lang-opt<?= current_lang() === 'en' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'en' ? 'true' : 'false' ?>" data-lang-set="en">
+                    <span class="lang-tag">EN</span>
+                    <span class="lang-opt-txt"><strong>English</strong><small>Bahasa Inggris</small></span>
+                    <svg class="lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                </button>
             </div>
         </div>
 
@@ -79,6 +103,7 @@
 </footer>
 <?php include __DIR__ . '/../partials/logout_modal.php'; ?>
 <?php include __DIR__ . '/../partials/confirm_modal.php'; ?>
+<script src="<?= asset('js/i18n.js') ?>"></script>
 <script src="<?= asset('js/app.js') ?>"></script>
 <script src="<?= asset('js/animations.js') ?>"></script>
 </body>

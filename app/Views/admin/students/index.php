@@ -41,6 +41,22 @@ foreach ($students as $stItem) {
     transition: border-color .2s;
 }
 .stu-size select:focus { border-color: var(--primary); }
+.stu-size .tdd { width: auto; min-width: 112px; }
+.stu-size .tdd-btn {
+    min-height: 32px;
+    padding: .28rem .65rem .28rem .78rem;
+    gap: .38rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-size: .79rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.stu-size .tdd-chev { width: 15px; height: 15px; }
+.stu-per-page .tdd { min-width: 74px; }
 
 .stu-av {
     width: 38px;
@@ -103,6 +119,7 @@ tr:hover .stu-av { transform: scale(1.08); }
 .academic-panel-title p { margin: .15rem 0 0; color: var(--muted); font-size: .8rem; font-weight: 500; }
 .academic-panel-body { padding: 1.25rem; }
 .cohort-alert {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -113,9 +130,54 @@ tr:hover .stu-av { transform: scale(1.08); }
     border-radius: 14px;
     background: #fffbeb;
     color: #854d0e;
+    transition: opacity .16s ease, transform .16s ease;
+}
+.cohort-alert.is-closing {
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+}
+.cohort-alert[hidden],
+.cohort-alert.is-dismissed {
+    display: none !important;
 }
 .cohort-alert p { margin: 0; }
+.cohort-alert-actions {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-shrink: 0;
+}
 .cohort-alert a { color: var(--primary-dark); font-weight: 800; white-space: nowrap; }
+.cohort-alert-close {
+    position: relative;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(180, 83, 9, .32);
+    background: #fff;
+    color: #92400e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 1px 2px rgba(133, 77, 14, .08);
+    transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.cohort-alert-close svg {
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+}
+.cohort-alert-close:hover {
+    background: #fef3c7;
+    color: #78350f;
+    border-color: rgba(180, 83, 9, .55);
+    transform: scale(1.05);
+}
 .period-summary {
     display: inline-flex;
     align-items: center;
@@ -169,20 +231,313 @@ tr:hover .stu-av { transform: scale(1.08); }
 }
 .student-pages a.disabled { pointer-events: none; opacity: .42; }
 
+/* ===== Header & Toolbar filter ===== */
+.stu-head-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+}
+.stu-controls { width: 100%; }
+.stu-controls .adm-search-wrap { flex: 1 1 260px; }
+.stu-submit { flex-shrink: 0; }
+
+@media (max-width: 1180px) {
+    .stu-controls {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: .6rem;
+        align-items: stretch;
+    }
+    .stu-controls .adm-search-wrap { grid-column: 1 / -1; max-width: none; }
+    .stu-filter {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .3rem;
+        min-width: 0;
+        padding: .5rem .6rem .6rem;
+        border-radius: 12px;
+        font-size: .66rem;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+    }
+    .stu-filter select {
+        width: 100%;
+        min-width: 0;
+        border-radius: 9px;
+        padding: .42rem .6rem;
+        font-size: .82rem;
+        letter-spacing: 0;
+        text-transform: none;
+        text-overflow: ellipsis;
+    }
+    .stu-filter .tdd { width: 100%; min-width: 0; }
+    .stu-filter .tdd-btn {
+        width: 100%;
+        min-height: 36px;
+        border-radius: 10px;
+        padding: .4rem .58rem .4rem .68rem;
+        font-size: .82rem;
+        font-weight: 700;
+    }
+    .stu-controls .adm-pills { grid-column: span 2; justify-content: center; align-self: center; }
+    .stu-controls .adm-pills .adm-pill { flex: 1 1 0; justify-content: center; }
+    .stu-controls .stu-per-page {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+        padding: .35rem .5rem .35rem .72rem;
+        min-height: 44px;
+        align-self: center;
+    }
+    .stu-controls .stu-per-page select { width: auto; min-width: 68px; }
+    .stu-controls .stu-per-page .tdd { width: auto; min-width: 76px; }
+    .stu-controls .stu-per-page .tdd-btn { min-height: 34px; padding: .3rem .56rem .3rem .68rem; border-radius: 999px; }
+    .stu-submit { width: 100%; justify-content: center; align-self: center; min-height: 44px; }
+}
+
+/* ===== Responsif: Tabel jadi kartu rapi di HP ===== */
+@media (max-width: 760px) {
+    .stu-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+    .stu-controls .stu-filter {
+        padding: .46rem .56rem .54rem;
+        gap: .26rem;
+        font-size: .65rem;
+        background: #f8fafc;
+    }
+    .stu-controls .stu-filter select {
+        font-size: .82rem;
+        padding: .42rem .55rem;
+        min-height: 36px;
+    }
+    .stu-controls .adm-pills {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .22rem;
+        width: 100%;
+        padding: .24rem;
+        border-radius: 13px;
+        overflow: visible;
+    }
+    .stu-controls .adm-pills .adm-pill {
+        flex: none;
+        min-width: 0;
+        min-height: 36px;
+        padding: .38rem .32rem;
+        font-size: .74rem;
+        gap: .26rem;
+        justify-content: center;
+        white-space: nowrap;
+    }
+    .stu-controls .adm-pills .adm-pill-cnt {
+        padding: .06rem .34rem;
+        font-size: .68rem;
+    }
+    .stu-controls .stu-per-page {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: .35rem .5rem .35rem .72rem;
+        min-height: 44px;
+        align-self: stretch;
+    }
+    .stu-controls .stu-per-page select { width: auto; min-width: 68px; }
+    .stu-controls .stu-per-page .tdd { width: auto; min-width: 76px; }
+    .stu-submit { align-self: stretch; min-height: 44px; }
+
+    .stu-table-card {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        overflow: visible;
+    }
+    .stu-table-card .table-wrap { overflow: visible; }
+    .stu-table { display: block; width: 100%; }
+    .stu-table tbody { display: flex; flex-direction: column; gap: .75rem; width: 100%; }
+    .stu-table thead { display: none; }
+    .stu-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .52rem .6rem;
+        padding: .9rem;
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 3px 12px rgba(2, 26, 38, .05);
+    }
+    .stu-table tbody tr:hover { background: #fff; }
+    .stu-table tbody tr:hover td { background: transparent; }
+    .stu-table td {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: .2rem;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        font-size: .82rem;
+    }
+    .stu-table td::before {
+        content: attr(data-label);
+        font-size: .61rem;
+        font-weight: 800;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--muted);
+        line-height: 1.1;
+    }
+    .stu-table td.stu-td-name {
+        grid-column: 1 / -1;
+        order: 1;
+        padding-bottom: .62rem;
+        border-bottom: 1px solid #eef4f7;
+    }
+    .stu-table td.stu-td-name::before,
+    .stu-table td.stu-td-actions::before { display: none; }
+    .stu-table td.stu-td-nim { order: 2; padding: .15rem 0; }
+    .stu-table td.stu-td-nim .adm-copy { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .76rem; padding: .2rem .52rem; }
+    .stu-table td.stu-td-account { order: 3; align-items: flex-end; text-align: right; padding: .15rem 0; }
+    .stu-table td.stu-td-account .adm-badge { font-size: .72rem; padding: .2rem .58rem; }
+    .stu-table td.stu-td-email {
+        grid-column: 1 / -1;
+        order: 4;
+        padding: .44rem .6rem;
+        border-radius: 10px;
+        background: #f8fbfd;
+        border: 1px solid #e7f0f5;
+        overflow-wrap: anywhere;
+        font-size: .79rem;
+        color: var(--ink);
+    }
+    .stu-table td.stu-td-cohort,
+    .stu-table td.stu-td-semester,
+    .stu-table td.stu-td-program,
+    .stu-table td.stu-td-academic {
+        padding: .44rem .58rem;
+        border-radius: 10px;
+        background: #f8fbfd;
+        border: 1px solid #e7f0f5;
+    }
+    .stu-table td.stu-td-cohort { order: 5; }
+    .stu-table td.stu-td-semester { order: 6; }
+    .stu-table td.stu-td-program { order: 7; }
+    .stu-table td.stu-td-academic { order: 8; }
+    .stu-table td.stu-td-cohort .stu-chip,
+    .stu-table td.stu-td-semester .stu-chip,
+    .stu-table td.stu-td-program .stu-chip,
+    .stu-table td.stu-td-academic .stu-chip {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+        font-size: .79rem;
+        font-weight: 700;
+        color: var(--ink);
+        white-space: normal;
+        line-height: 1.25;
+        max-width: 100%;
+        overflow-wrap: break-word;
+    }
+    .stu-table td.stu-td-actions {
+        grid-column: 1 / -1;
+        order: 9;
+        padding-top: .62rem;
+        border-top: 1px solid #eef4f7;
+    }
+    .stu-table .row-actions { width: 100%; display: flex; align-items: center; gap: .5rem; }
+    .stu-table .row-actions .btn-icon { width: 40px; height: 40px; flex-shrink: 0; justify-content: center; }
+    .stu-table .row-actions form { flex: 1 1 auto; min-width: 0; }
+    .stu-table .student-status-action { width: 100%; min-height: 40px; }
+    .stu-name-cell { min-width: 0; width: 100%; }
+    .stu-name-cell > div { min-width: 0; flex: 1; }
+    .stu-name-cell strong { overflow-wrap: break-word; font-size: .95rem; line-height: 1.28; }
+    .stu-chip { white-space: normal; max-width: 100%; }
+
+    .stu-table-card #stu-filter-empty {
+        border: 1.5px dashed rgba(3, 121, 146, .24) !important;
+        border-radius: 16px !important;
+    }
+    .stu-foot {
+        margin-top: .75rem;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: var(--shadow-sm);
+    }
+}
+
 @media (max-width: 640px) {
+    .stu-head-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+        width: 100%;
+    }
+    .stu-head-actions .adm-badge {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+    .stu-head-actions .btn {
+        flex: none;
+        width: 100%;
+        min-height: 42px;
+        padding: .52rem .65rem;
+        font-size: .8rem;
+        line-height: 1.25;
+        white-space: normal;
+        text-align: center;
+        justify-content: center;
+        gap: .4rem;
+    }
+    .stu-head-actions .btn svg { flex-shrink: 0; }
+    .stu-head-actions .btn-primary {
+        grid-column: 1 / -1;
+        font-size: .86rem;
+        padding: .6rem .9rem;
+    }
     .stu-foot { flex-direction: column; align-items: flex-start; gap: .75rem; padding: .85rem .95rem; }
     .student-pages { flex-wrap: wrap; }
-    .cohort-alert { align-items: flex-start; flex-direction: column; }
+    .cohort-alert {
+        display: block;
+        padding: .9rem 3.1rem .95rem .95rem;
+        font-size: .85rem;
+        line-height: 1.5;
+    }
+    .cohort-alert-actions { display: block; margin-top: .65rem; }
+    .cohort-alert a {
+        display: inline-flex;
+        align-items: center;
+        white-space: normal;
+        padding: .42rem .75rem;
+        border-radius: 10px;
+        background: #fff;
+        border: 1px solid #fcd34d;
+        font-size: .8rem;
+    }
+    .cohort-alert-close { position: absolute; top: .6rem; right: .6rem; }
     .academic-panel > summary { align-items: flex-start; padding: .9rem 1rem; }
     .academic-panel-body { padding: .95rem; }
     .period-summary { white-space: normal; }
+}
+
+@media (max-width: 340px) {
+    .stu-head-actions { grid-template-columns: minmax(0, 1fr); }
+    .stu-controls { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 310px) {
+    .stu-table tbody tr { grid-template-columns: minmax(0, 1fr); }
+    .stu-table td.stu-td-account { align-items: flex-start; text-align: left; }
+    .stu-table .row-actions { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
     .stu-av, .student-pages a { transition: none; }
 }
 </style>
 
-<div class="adm-head adm-spot" data-reveal="up">
+<div class="adm-head adm-spot stu-head" data-reveal="up">
     <div class="adm-head-main">
         <div class="adm-head-ico"><?= icon('users') ?></div>
         <div>
@@ -190,7 +545,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             <p>Pantau daftar akun mahasiswa TIF Hub, cek identitas akademik, serta aktif/nonaktifkan akses login.</p>
         </div>
     </div>
-    <div class="adm-head-actions">
+    <div class="adm-head-actions stu-head-actions">
         <span class="adm-badge adm-badge-info"><span class="adm-badge-dot"></span> <?= (int) $totalStudents ?> Terdaftar</span>
         <a href="/admin/academic-settings" class="btn btn-outline"><?= icon('calendar') ?> Pengaturan Akademik</a>
         <a href="/admin/students/import" class="btn btn-outline"><?= icon('folder') ?> Import Excel</a>
@@ -234,11 +589,48 @@ tr:hover .stu-av { transform: scale(1.08); }
 </div>
 
 <?php if (!empty($studentsNeedingCohort)): ?>
-<div class="cohort-alert" role="status" data-reveal="up">
+<div class="cohort-alert" id="cohortAlertBanner" data-missing="<?= (int) $studentsNeedingCohort ?>" role="status">
     <p><strong><?= (int) $studentsNeedingCohort ?> data mahasiswa perlu dilengkapi.</strong>
         Angkatan yang kosong tidak ditebak; lengkapi melalui aksi Edit Mahasiswa. Semester awal masuk yang kosong otomatis dianggap Ganjil.</p>
-    <a href="/admin/students?admission_year=missing">Tampilkan data yang perlu dilengkapi</a>
+    <div class="cohort-alert-actions">
+        <a href="/admin/students?admission_year=missing">Tampilkan data yang perlu dilengkapi</a>
+        <button type="button" class="cohort-alert-close" id="cohortAlertClose" aria-label="Tutup pemberitahuan" title="Tutup pemberitahuan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
 </div>
+<script>
+(function () {
+    var box = document.getElementById('cohortAlertBanner');
+    var btn = document.getElementById('cohortAlertClose');
+    if (!box) return;
+    var key = 'tif_hide_cohort_alert_v2';
+    var count = box.getAttribute('data-missing') || '';
+    function hideNow() {
+        box.classList.add('is-dismissed');
+        box.hidden = true;
+        box.style.setProperty('display', 'none', 'important');
+        if (box.parentNode) box.parentNode.removeChild(box);
+    }
+    try {
+        localStorage.removeItem('tif_cohort_alert_dismissed');
+        if (localStorage.getItem(key) === count || sessionStorage.getItem(key) === count) {
+            hideNow();
+            return;
+        }
+    } catch (e) {}
+    if (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            try { localStorage.setItem(key, count); } catch (err) {}
+            try { sessionStorage.setItem(key, count); } catch (err) {}
+            box.classList.add('is-closing');
+            setTimeout(hideNow, 150);
+        });
+    }
+})();
+</script>
 <?php endif; ?>
 
 <div class="adm-toolbar" data-reveal="up" data-delay="0.1">
@@ -249,7 +641,7 @@ tr:hover .stu-av { transform: scale(1.08); }
                    placeholder="Cari nama, NIM, atau email…" autocomplete="off" aria-label="Cari mahasiswa">
             <button type="button" id="stu-clear" class="adm-search-clear" aria-label="Bersihkan pencarian">&times;</button>
         </div>
-        <label class="stu-size">Angkatan
+        <label class="stu-size stu-filter">Angkatan
             <select name="admission_year" onchange="this.form.submit()">
                 <option value="">Semua Angkatan</option>
                 <option value="missing" <?= ($filters['admission_year'] ?? '') === 'missing' ? 'selected' : '' ?>>Belum dilengkapi</option>
@@ -258,7 +650,7 @@ tr:hover .stu-av { transform: scale(1.08); }
                 <?php endforeach; ?>
             </select>
         </label>
-        <label class="stu-size">Semester
+        <label class="stu-size stu-filter">Semester
             <select name="semester" onchange="this.form.submit()">
                 <option value="">Semua Semester</option>
                 <?php for ($semesterNumber = 1; $semesterNumber <= 8; $semesterNumber++): ?>
@@ -267,7 +659,7 @@ tr:hover .stu-av { transform: scale(1.08); }
                 <option value="not_started" <?= ($filters['semester'] ?? '') === 'not_started' ? 'selected' : '' ?>>Belum Memulai</option>
             </select>
         </label>
-        <label class="stu-size">Status mahasiswa
+        <label class="stu-size stu-filter">Status mahasiswa
             <select name="academic_status" onchange="this.form.submit()">
                 <option value="">Semua</option>
                 <?php foreach (['aktif' => 'Aktif', 'tidak_aktif' => 'Tidak Aktif', 'mengundurkan_diri' => 'Mengundurkan Diri', 'belum_membayar_ukt' => 'Belum Membayar UKT'] as $value => $label): ?>
@@ -275,7 +667,7 @@ tr:hover .stu-av { transform: scale(1.08); }
                 <?php endforeach; ?>
             </select>
         </label>
-        <label class="stu-size">Status akun
+        <label class="stu-size stu-filter">Status akun
             <select name="account_status" onchange="this.form.submit()">
                 <option value="">Semua</option>
                 <option value="active" <?= ($filters['account_status'] ?? '') === 'active' ? 'selected' : '' ?>>Aktif</option>
@@ -287,23 +679,23 @@ tr:hover .stu-av { transform: scale(1.08); }
             <button type="button" class="adm-pill" data-filter="active">Aktif <span class="adm-pill-cnt"><?= $activeOnPage ?></span></button>
             <button type="button" class="adm-pill" data-filter="inactive">Nonaktif <span class="adm-pill-cnt"><?= $inactiveOnPage ?></span></button>
         </div>
-        <label class="stu-size">
+        <label class="stu-size stu-filter stu-per-page">
             <span>Tampilkan</span>
-            <select id="per-page" name="per_page" onchange="this.form.submit()">
+            <select id="per-page" name="per_page" data-tdd-min="104" onchange="this.form.submit()">
                 <option value="10" <?= $perPage === '10' ? 'selected' : '' ?>>10</option>
                 <option value="50" <?= $perPage === '50' ? 'selected' : '' ?>>50</option>
                 <option value="100" <?= $perPage === '100' ? 'selected' : '' ?>>100</option>
                 <option value="all" <?= $perPage === 'all' ? 'selected' : '' ?>>Semua</option>
             </select>
         </label>
-        <button type="submit" class="btn btn-primary">Cari</button>
+        <button type="submit" class="btn btn-primary stu-submit"><?= icon('search') ?> Cari</button>
     </form>
 </div>
 
 <?php if ($students): ?>
-<div class="adm-table-card" data-reveal="up" data-delay="0.15">
+<div class="adm-table-card stu-table-card" data-reveal="up" data-delay="0.15">
     <div class="table-wrap">
-        <table>
+        <table class="stu-table">
             <thead>
                 <tr>
                     <th>NIM</th>
@@ -324,14 +716,14 @@ tr:hover .stu-av { transform: scale(1.08); }
                 $searchBlob = mb_strtolower(trim(($s['nim'] ?? '') . ' ' . ($s['name'] ?? '') . ' ' . ($s['email'] ?? '') . ' ' . ($s['program'] ?? '') . ' ' . ($s['admission_year'] ?? '')), 'UTF-8');
             ?>
                 <tr data-status="<?= e($s['status'] ?? 'inactive') ?>" data-search="<?= e($searchBlob) ?>">
-                    <td>
+                    <td class="stu-td-nim" data-label="NIM">
                         <?php if (!empty($s['nim'])): ?>
                             <button type="button" class="adm-copy" data-copy="<?= e($s['nim']) ?>" title="Klik untuk salin NIM"><?= e($s['nim']) ?></button>
                         <?php else: ?>
                             -
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td class="stu-td-name" data-label="Mahasiswa">
                         <div class="stu-name-cell">
                             <span class="stu-av">
                                 <?php if ($studentAvatar): ?>
@@ -346,27 +738,27 @@ tr:hover .stu-av { transform: scale(1.08); }
                             </div>
                         </div>
                     </td>
-                    <td><?= e($s['email']) ?></td>
-                    <td>
+                    <td class="stu-td-email" data-label="Email"><?= e($s['email']) ?></td>
+                    <td class="stu-td-cohort" data-label="Angkatan">
                         <span class="stu-chip">
                             <?= !empty($s['admission_year']) ? e($s['admission_year']) : 'Perlu dilengkapi Admin' ?>
                         </span>
                     </td>
-                    <td>
+                    <td class="stu-td-program" data-label="Program Studi">
                         <span class="stu-chip">
                             <?= !empty($s['program']) ? e($s['program']) : 'Perlu dilengkapi Admin' ?>
                         </span>
                     </td>
-                    <td><span class="stu-chip"><?= e($s['semester_label'] ?? 'Perlu dilengkapi Admin') ?></span></td>
-                    <td><span class="stu-chip"><?= e(str_replace('_', ' ', ucfirst($s['academic_status'] ?? 'aktif'))) ?></span></td>
-                    <td>
+                    <td class="stu-td-semester" data-label="Semester"><span class="stu-chip"><?= e($s['semester_label'] ?? 'Perlu dilengkapi Admin') ?></span></td>
+                    <td class="stu-td-academic" data-label="Status Mahasiswa"><span class="stu-chip"><?= e(str_replace('_', ' ', ucfirst($s['academic_status'] ?? 'aktif'))) ?></span></td>
+                    <td class="stu-td-account" data-label="Status Akun">
                         <?php if ($isAct): ?>
                             <span class="adm-badge adm-badge-success"><span class="adm-badge-dot"></span> Aktif</span>
                         <?php else: ?>
                             <span class="adm-badge adm-badge-muted"><span class="adm-badge-dot"></span> Nonaktif</span>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td class="stu-td-actions" data-label="Aksi">
                         <div class="row-actions">
                             <a href="/admin/students/<?= (int) $s['id'] ?>" class="btn btn-sm btn-outline btn-icon" title="Lihat detail mahasiswa" aria-label="Lihat mahasiswa <?= e($s['name']) ?>"><?= icon('eye') ?></a>
                             <?php if ($isAct): ?>

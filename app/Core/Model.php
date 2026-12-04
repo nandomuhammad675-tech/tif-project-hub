@@ -20,12 +20,35 @@ class Model
         $this->db = Database::getInstance();
     }
 
+    private function assertIdentifier(string $name): string
+    {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+            throw new \InvalidArgumentException('Invalid SQL identifier.');
+        }
+        return $name;
+    }
+
+    private function assertOrderBy(string $orderBy): string
+    {
+        $parts = array_map('trim', explode(',', $orderBy));
+        $safe = [];
+        foreach ($parts as $part) {
+            if (!preg_match('/^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?$/i', $part, $m)) {
+                throw new \InvalidArgumentException('Invalid ORDER BY clause.');
+            }
+            $safe[] = $m[1] . (isset($m[2]) ? ' ' . strtoupper($m[2]) : '');
+        }
+        return implode(', ', $safe);
+    }
+
     /**
      * Ambil semua data dari tabel
      */
     public function all(string $orderBy = 'id DESC'): array
     {
-        $stmt = $this->db->query("SELECT * FROM {$this->table} ORDER BY {$orderBy}");
+        $table = $this->assertIdentifier($this->table);
+        $order = $this->assertOrderBy($orderBy);
+        $stmt = $this->db->query("SELECT * FROM {$table} ORDER BY {$order}");
         return $stmt->fetchAll();
     }
 
@@ -34,7 +57,8 @@ class Model
      */
     public function find(int $id): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE id = ?");
+        $table = $this->assertIdentifier($this->table);
+        $stmt = $this->db->prepare("SELECT * FROM {$table} WHERE id = ?");
         $stmt->execute([$id]);
         $result = $stmt->fetch();
         return $result ?: null;
@@ -45,7 +69,9 @@ class Model
      */
     public function findBy(string $column, mixed $value): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE {$column} = ? LIMIT 1");
+        $table = $this->assertIdentifier($this->table);
+        $col = $this->assertIdentifier($column);
+        $stmt = $this->db->prepare("SELECT * FROM {$table} WHERE {$col} = ? LIMIT 1");
         $stmt->execute([$value]);
         $result = $stmt->fetch();
         return $result ?: null;
@@ -56,7 +82,10 @@ class Model
      */
     public function where(string $column, mixed $value, string $orderBy = 'id DESC'): array
     {
-        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE {$column} = ? ORDER BY {$orderBy}");
+        $table = $this->assertIdentifier($this->table);
+        $col = $this->assertIdentifier($column);
+        $order = $this->assertOrderBy($orderBy);
+        $stmt = $this->db->prepare("SELECT * FROM {$table} WHERE {$col} = ? ORDER BY {$order}");
         $stmt->execute([$value]);
         return $stmt->fetchAll();
     }
@@ -68,12 +97,13 @@ class Model
      */
     public function create(array $data): int
     {
-        $columns = array_keys($data);
+        $table = $this->assertIdentifier($this->table);
+        $columns = array_map(fn(string $c): string => $this->assertIdentifier($c), array_keys($data));
         $placeholders = array_fill(0, count($columns), '?');
 
         $sql = sprintf(
             'INSERT INTO %s (%s) VALUES (%s)',
-            $this->table,
+            $table,
             implode(', ', $columns),
             implode(', ', $placeholders)
         );
@@ -89,10 +119,11 @@ class Model
      */
     public function update(int $id, array $data): bool
     {
-        $columns = array_keys($data);
+        $table = $this->assertIdentifier($this->table);
+        $columns = array_map(fn(string $c): string => $this->assertIdentifier($c), array_keys($data));
         $set = implode(' = ?, ', $columns) . ' = ?';
 
-        $sql = "UPDATE {$this->table} SET {$set} WHERE id = ?";
+        $sql = "UPDATE {$table} SET {$set} WHERE id = ?";
 
         $values = array_values($data);
         $values[] = $id;
@@ -106,7 +137,8 @@ class Model
      */
     public function delete(int $id): bool
     {
-        $stmt = $this->db->prepare("DELETE FROM {$this->table} WHERE id = ?");
+        $table = $this->assertIdentifier($this->table);
+        $stmt = $this->db->prepare("DELETE FROM {$table} WHERE id = ?");
         return $stmt->execute([$id]);
     }
 
@@ -115,7 +147,8 @@ class Model
      */
     public function count(string $where = '1=1', array $params = []): int
     {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE {$where}");
+        $table = $this->assertIdentifier($this->table);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM {$table} WHERE {$where}");
         $stmt->execute($params);
         return (int) $stmt->fetchColumn();
     }

@@ -12,8 +12,14 @@
    ============================================================ */
 
 :root {
-    --ease: cubic-bezier(.16, 1, .3, 1);       /* keluar halus */
-    --spring: cubic-bezier(.34, 1.56, .64, 1); /* sedikit membal */
+    --ease: cubic-bezier(.22, 1, .36, 1);       /* keluar halus & responsif */
+    --ease-exit: cubic-bezier(.4, 0, 1, 1);     /* keluar cepat tanpa patah */
+    --spring: cubic-bezier(.34, 1.56, .64, 1);  /* sedikit membal */
+}
+
+/* Native Cross-Document View Transitions (Chrome, Edge, Safari 18.2+) */
+@view-transition {
+    navigation: auto;
 }
 
 /* Elemen yang meluncur dari samping tidak boleh memunculkan scrollbar horizontal */
@@ -21,10 +27,101 @@ body { overflow-x: clip; }
 /* Konten admin dipotong di batasnya sendiri → sidebar sticky tidak pernah "ketarik" */
 .admin-main { overflow: clip; }
 
-/* ---------- Transisi antar halaman ---------- */
-@keyframes pageIn { from { opacity: 0; } }
-html.anim body { animation: pageIn .45s ease backwards; }
-html.leaving body { opacity: 0; translate: 0 -8px; transition: opacity .22s ease, translate .22s ease; pointer-events: none; }
+/* ---------- Transisi antar halaman (GPU-composited, tanpa flash & tanpa patah) ---------- */
+.navbar { view-transition-name: tif-navbar; }
+.sidebar { view-transition-name: tif-sidebar; }
+.adm-desk-bar { view-transition-name: tif-admbar; }
+.topbar { view-transition-name: tif-topbar; }
+main.container,
+main.admin-content { view-transition-name: tif-page; }
+
+@media (max-width: 900px) {
+    .sidebar { view-transition-name: none; }
+}
+
+::view-transition-group(tif-navbar),
+::view-transition-group(tif-sidebar),
+::view-transition-group(tif-admbar),
+::view-transition-group(tif-topbar) {
+    animation-duration: 0s;
+}
+::view-transition-old(tif-navbar),
+::view-transition-new(tif-navbar),
+::view-transition-old(tif-sidebar),
+::view-transition-new(tif-sidebar),
+::view-transition-old(tif-admbar),
+::view-transition-new(tif-admbar),
+::view-transition-old(tif-topbar),
+::view-transition-new(tif-topbar) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+@keyframes vtPageOut {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to   { opacity: 0; transform: translate3d(0, -6px, 0); }
+}
+@keyframes vtPageIn {
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+::view-transition-old(tif-page) {
+    animation: vtPageOut .16s var(--ease-exit) both;
+}
+::view-transition-new(tif-page) {
+    animation: vtPageIn .28s var(--ease) both;
+}
+::view-transition-old(root) {
+    animation: vtPageOut .16s var(--ease-exit) both;
+}
+::view-transition-new(root) {
+    animation: vtPageIn .24s var(--ease) both;
+}
+
+/* Fallback transisi halus untuk semua browser (hanya menganimasikan konten <main>, chrome tetap diam) */
+@keyframes mainEnter {
+    from { opacity: 0; transform: translate3d(0, 10px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+html.anim:not(.vt-active) main.container,
+html.anim:not(.vt-active) main.admin-content {
+    animation: mainEnter .32s var(--ease) backwards;
+}
+html.leaving main.container,
+html.leaving main.admin-content {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+    transition: opacity .15s var(--ease-exit), transform .15s var(--ease-exit);
+    pointer-events: none;
+    will-change: opacity, transform;
+}
+
+/* Top route progress bar saat berpindah halaman */
+.route-loader {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 10000;
+    pointer-events: none;
+    background: linear-gradient(90deg, #024c5d, #037992 40%, #2cb5d0 80%, #7ee3f5);
+    box-shadow: 0 0 12px rgba(44, 181, 208, .75);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    opacity: 0;
+    transition: transform .35s var(--ease), opacity .2s ease;
+    will-change: transform, opacity;
+}
+.route-loader.is-active {
+    opacity: 1;
+    transform: scaleX(.76);
+}
+.route-loader.is-done {
+    opacity: 0;
+    transform: scaleX(1);
+    transition: transform .16s ease-out, opacity .2s ease .12s;
+}
 
 /* ---------- Scroll progress bar ---------- */
 .scroll-progress {
@@ -42,59 +139,62 @@ html.leaving body { opacity: 0; translate: 0 -8px; transition: opacity .22s ease
 }
 .cursor-glow.on { opacity: 1; }
 
-/* ---------- Navbar: jatuh dari atas, link muncul berurutan, mengecil, sembunyi saat scroll turun ---------- */
-@keyframes navDrop { from { transform: translateY(-100%); opacity: 0; } }
-@keyframes dropIn  { from { opacity: 0; translate: 0 -14px; } }
-html.anim .navbar { animation: navDrop .8s var(--ease) both; }
-html.anim .navbar .brand { animation: dropIn .7s var(--ease) .25s backwards; }
-html.anim .nav-links > * { animation: dropIn .6s var(--ease) backwards; }
-.nav-links > *:nth-child(1) { animation-delay: .35s; }
-.nav-links > *:nth-child(2) { animation-delay: .42s; }
-.nav-links > *:nth-child(3) { animation-delay: .49s; }
-.nav-links > *:nth-child(4) { animation-delay: .56s; }
-.nav-links > *:nth-child(5) { animation-delay: .63s; }
-.navbar { transition: translate .45s var(--ease), box-shadow .3s ease, background .3s ease, padding .3s ease; }
+/* ---------- Navbar: hanya masuk halus di kunjungan pertama, lalu diam stabil saat pindah halaman ---------- */
+@keyframes navDrop { from { transform: translate3d(0, -100%, 0); opacity: 0; } }
+@keyframes dropIn  { from { opacity: 0; translate: 0 -8px; } }
+html.anim:not(.chrome-ready) .navbar { animation: navDrop .45s var(--ease) both; }
+html.anim:not(.chrome-ready) .navbar .brand { animation: dropIn .4s var(--ease) .08s backwards; }
+html.anim:not(.chrome-ready) .nav-links > * { animation: dropIn .36s var(--ease) backwards; }
+html.anim:not(.chrome-ready) .nav-links > *:nth-child(1) { animation-delay: .12s; }
+html.anim:not(.chrome-ready) .nav-links > *:nth-child(2) { animation-delay: .16s; }
+html.anim:not(.chrome-ready) .nav-links > *:nth-child(3) { animation-delay: .20s; }
+html.anim:not(.chrome-ready) .nav-links > *:nth-child(4) { animation-delay: .24s; }
+html.anim:not(.chrome-ready) .nav-links > *:nth-child(5) { animation-delay: .28s; }
+.navbar { transition: translate .35s var(--ease), box-shadow .25s ease, background .25s ease, padding .25s ease; }
 .navbar.is-scrolled { background: rgba(255, 255, 255, .92); box-shadow: 0 10px 32px rgba(2, 37, 51, .10); padding-top: .45rem; padding-bottom: .45rem; }
 .navbar.is-hidden { translate: 0 -110%; }
 .navbar .nav-links a:not(.btn):not(.active):hover { transform: translateY(-2px); }
-.navbar .brand img { transition: transform .5s var(--spring); }
+.navbar .brand img { transition: transform .4s var(--spring); }
 .navbar .brand:hover img { transform: rotate(-6deg) scale(1.08); }
 
-/* ---------- Sidebar admin: masuk dari kiri, menu berurutan ---------- */
-@keyframes sideIn    { from { opacity: 0; transform: translateX(-30px); } }
-@keyframes slideRight { from { opacity: 0; translate: -22px 0; } }
-html.anim .sidebar { animation: sideIn .8s var(--ease) both; }
-html.anim .sidebar > * { animation: slideRight .7s var(--ease) backwards; }
-.sidebar > *:nth-child(1) { animation-delay: .20s; }
-.sidebar > *:nth-child(2) { animation-delay: .28s; }
-.sidebar > *:nth-child(3) { animation-delay: .36s; }
-.sidebar > *:nth-child(4) { animation-delay: .44s; }
-.sidebar > *:nth-child(5) { animation-delay: .52s; }
-.sidebar > *:nth-child(6) { animation-delay: .60s; }
+/* ---------- Sidebar admin: masuk halus sekali saja, lalu diam stabil saat pindah menu ---------- */
+@keyframes sideIn    { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
+@keyframes slideRight { from { opacity: 0; translate: -12px 0; } }
+html.anim:not(.chrome-ready) .sidebar { animation: sideIn .42s var(--ease) both; }
+html.anim:not(.chrome-ready) .sidebar > * { animation: slideRight .36s var(--ease) backwards; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(1) { animation-delay: .06s; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(2) { animation-delay: .10s; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(3) { animation-delay: .14s; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(4) { animation-delay: .18s; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(5) { animation-delay: .22s; }
+html.anim:not(.chrome-ready) .sidebar > *:nth-child(6) { animation-delay: .26s; }
 @media (max-width: 900px) { html.anim .sidebar, html.anim .sidebar > * { animation: none; } }
-.side-nav a.active { animation: pop .5s var(--spring) both; }
+.side-nav a.active { animation: none; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .6); } 70%, 100% { box-shadow: 0 0 0 9px rgba(239, 68, 68, 0); } }
 .side-nav .count { animation: ping 2.2s ease-out infinite; }
 
-/* ---------- Scroll reveal (keyframes) ---------- */
-@keyframes rvUp    { from { opacity: 0; translate: 0 40px; } }
-@keyframes rvSoft  { from { opacity: 0; translate: 0 16px; } }
-@keyframes rvLeft  { from { opacity: 0; translate: -56px 0; } }
-@keyframes rvRight { from { opacity: 0; translate: 56px 0; } }
-@keyframes rvZoom  { from { opacity: 0; translate: 0 26px; scale: .9; } }
-@keyframes rvPop   { from { opacity: 0; scale: .6; } }
-@keyframes rvBlur  { from { opacity: 0; translate: 0 22px; filter: blur(12px); } }
+/* ---------- Scroll reveal (GPU-only, cepat & halus tanpa patah) ---------- */
+@keyframes rvUp    { from { opacity: 0; translate: 0 18px; } }
+@keyframes rvSoft  { from { opacity: 0; translate: 0 10px; } }
+@keyframes rvLeft  { from { opacity: 0; translate: -22px 0; } }
+@keyframes rvRight { from { opacity: 0; translate: 22px 0; } }
+@keyframes rvZoom  { from { opacity: 0; translate: 0 12px; scale: .97; } }
+@keyframes rvPop   { from { opacity: 0; scale: .9; } }
+@keyframes rvBlur  { from { opacity: 0; translate: 0 12px; scale: .985; } }
 
 html.anim [data-reveal]:not(.is-in) { opacity: 0; }
 html.anim [data-reveal="line"]:not(.is-in) { opacity: 1; }
-html.anim [data-reveal].is-in { animation: rvUp .9s var(--ease) var(--d, 0s) backwards; }
-html.anim [data-reveal="soft"].is-in  { animation-name: rvSoft; }
+html.anim [data-reveal].is-in {
+    animation: rvUp .46s var(--ease) var(--d, 0s) backwards;
+    will-change: opacity, translate, scale;
+}
+html.anim [data-reveal="soft"].is-in  { animation-name: rvSoft; animation-duration: .38s; }
 html.anim [data-reveal="left"].is-in  { animation-name: rvLeft; }
 html.anim [data-reveal="right"].is-in { animation-name: rvRight; }
-html.anim [data-reveal="zoom"].is-in  { animation-name: rvZoom; }
-html.anim [data-reveal="pop"].is-in   { animation-name: rvPop; animation-timing-function: var(--spring); }
-html.anim [data-reveal="blur"].is-in  { animation-name: rvBlur; }
-html.anim [data-reveal="line"].is-in  { animation: none; }
+html.anim [data-reveal="zoom"].is-in  { animation-name: rvZoom; animation-duration: .44s; }
+html.anim [data-reveal="pop"].is-in   { animation-name: rvPop; animation-duration: .42s; animation-timing-function: var(--spring); }
+html.anim [data-reveal="blur"].is-in  { animation-name: rvBlur; animation-duration: .44s; }
+html.anim [data-reveal="line"].is-in  { animation: none; will-change: auto; }
 
 /* Garis timeline memanjang */
 @keyframes lineDown { from { scale: 1 0; } }
@@ -118,15 +218,15 @@ html.anim .section-title.is-in > span::after { animation: lineGrow .9s var(--eas
 .hero h1 .w > span, .page-head h1 .w > span { display: inline-block; }
 html.anim .hero:not(.is-in) h1 .w > span,
 html.anim .page-head:not(.is-in) h1 .w > span { translate: 0 115%; }
-html.anim .hero.is-in h1 .w > span { animation: wordUp 1s var(--ease) calc(.3s + var(--i, 0) * .08s) backwards; }
-html.anim .page-head.is-in h1 .w > span { animation: wordUp .9s var(--ease) calc(.15s + var(--i, 0) * .07s) backwards; }
+html.anim .hero.is-in h1 .w > span { animation: wordUp .62s var(--ease) calc(.1s + var(--i, 0) * .045s) backwards; }
+html.anim .page-head.is-in h1 .w > span { animation: wordUp .55s var(--ease) calc(.06s + var(--i, 0) * .04s) backwards; }
 
 /* ---------- Hero ---------- */
-@keyframes hIn  { from { opacity: 0; translate: 0 26px; } }
-@keyframes hPop { from { opacity: 0; scale: .5; } }
+@keyframes hIn  { from { opacity: 0; translate: 0 16px; } }
+@keyframes hPop { from { opacity: 0; scale: .85; } }
 html.anim .hero:not(.is-in) [data-h] { opacity: 0; }
-html.anim .hero.is-in [data-h] { animation: hIn .9s var(--ease) var(--hd, 0s) backwards; }
-html.anim .hero.is-in [data-h="pop"] { animation: hPop .9s var(--spring) var(--hd, 0s) backwards; }
+html.anim .hero.is-in [data-h] { animation: hIn .55s var(--ease) var(--hd, 0s) backwards; }
+html.anim .hero.is-in [data-h="pop"] { animation: hPop .52s var(--spring) var(--hd, 0s) backwards; }
 
 /* Orb parallax (mouse + scroll) — pakai `translate`, jadi tidak bentrok dengan keyframes float */
 .hero::before { translate: calc(var(--px, 0px) * -1) calc(var(--py, 0px) * -1 + var(--sy, 0px)); transition: translate .7s ease-out; }
@@ -244,6 +344,10 @@ tbody tr:hover .cell-thumb { scale: 1.1; rotate: -4deg; }
 
 /* ---------- Hormati preferensi reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-    .hero > .bubble, .scroll-progress, .cursor-glow { display: none; }
+    @view-transition { navigation: none; }
+    ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+    .hero > .bubble, .scroll-progress, .cursor-glow, .route-loader { display: none; }
+    html.anim main.container, html.anim main.admin-content { animation: none !important; }
+    html.leaving main.container, html.leaving main.admin-content { transition: none !important; opacity: 1 !important; transform: none !important; }
     .to-top { transition: none; }
 }

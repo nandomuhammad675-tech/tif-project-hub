@@ -58,16 +58,15 @@ class ProjectController extends Controller
         return is_string($value) ? trim($value) : '';
     }
 
+    private function queryString(string $key, string $default = ''): string
+    {
+        $value = $this->query($key, $default);
+        return is_string($value) ? trim($value) : $default;
+    }
+
     private function isValidUrl(string $url): bool
     {
-        if ($url === '') {
-            return true;
-        }
-
-        $parts = parse_url($url);
-        return $parts !== false
-            && isset($parts['scheme'], $parts['host'])
-            && in_array(strtolower($parts['scheme']), ['http', 'https'], true);
+        return $url === '' || safe_external_url($url) !== null;
     }
 
     private function checkPostTooLarge(string $redirectTo): void
@@ -95,15 +94,16 @@ class ProjectController extends Controller
         Auth::requireStudent();
 
         $filters = [
-            'q'            => trim($this->query('q', '')),
-            'category_id'  => $this->query('category_id', ''),
-            'semester_id'  => $this->query('semester_id', ''),
-            'course'       => trim($this->query('course', '')),
-            'tech'         => trim($this->query('tech', '')),
-            'availability' => $this->query('availability', ''),
+            'q'            => $this->queryString('q'),
+            'category_id'  => $this->queryString('category_id'),
+            'semester_id'  => $this->queryString('semester_id'),
+            'course'       => $this->queryString('course'),
+            'tech'         => $this->queryString('tech'),
+            'availability' => $this->queryString('availability'),
         ];
-        $sort = $this->query('sort', 'newest');
-        $page = max(1, (int) $this->query('page', 1));
+        $sort = $this->queryString('sort', 'newest');
+        $rawPage = $this->query('page', 1);
+        $page = max(1, is_scalar($rawPage) ? (int) $rawPage : 1);
         $perPage = 12;
         $offset = ($page - 1) * $perPage;
         $studentSemester = $this->semesterModel->forStudent((int) Auth::id());
@@ -314,6 +314,7 @@ class ProjectController extends Controller
 
         if (mb_strlen($data['title']) > 200
             || mb_strlen($data['short_desc']) > 300
+            || mb_strlen($data['description']) > 20000
             || mb_strlen($data['technologies']) > 500
             || mb_strlen($data['github_url']) > 500
             || mb_strlen($data['demo_url']) > 500) {

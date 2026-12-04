@@ -25,16 +25,17 @@ $ico = [
 ];
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= current_lang() ?>">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title><?= e($title ?? 'Admin - TIF Hub') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/animations.css') ?>">
+    <script>(function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;if(!r&&'IntersectionObserver'in window){var d=document.documentElement;d.classList.add('anim');window.addEventListener('pagereveal',function(e){if(e&&e.viewTransition){d.classList.add('vt-active');e.viewTransition.finished.finally(function(){d.classList.remove('vt-active');});}});setTimeout(function(){if(!window.__tifAnimBooted)d.classList.remove('anim');},3000);try{if(sessionStorage.getItem('tif_adm_chrome'))d.classList.add('chrome-ready');else sessionStorage.setItem('tif_adm_chrome','1');if(sessionStorage.getItem('tif_pt')){d.classList.add('pt-in');sessionStorage.removeItem('tif_pt');}}catch(e){}}})();</script>
     <style>
         /* ===== Shared Admin Visual & Animation System ===== */
         .sidebar {
@@ -105,11 +106,164 @@ $ico = [
                 var(--bg);
         }
         .admin-content { position: relative; z-index: 1; }
+        /* Sticky desktop topbar: breadcrumb + prominent language dropdown + quick profile */
+        .adm-desk-bar {
+            position: sticky;
+            top: 0;
+            z-index: 140;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: .72rem 2rem;
+            background: rgba(255, 255, 255, .82);
+            backdrop-filter: saturate(180%) blur(14px);
+            -webkit-backdrop-filter: saturate(180%) blur(14px);
+            border-bottom: 1px solid rgba(215, 231, 238, .85);
+            box-shadow: 0 4px 18px rgba(2, 37, 51, .04);
+        }
+        .adm-desk-crumb {
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            min-width: 0;
+            font-size: .86rem;
+            color: var(--muted);
+            font-weight: 700;
+        }
+        .adm-desk-crumb .sep { color: #b6cbd6; font-weight: 600; }
+        .adm-desk-crumb strong {
+            color: var(--ink);
+            font-weight: 800;
+            letter-spacing: -.01em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .adm-desk-right {
+            display: inline-flex;
+            align-items: center;
+            gap: .6rem;
+            flex-shrink: 0;
+        }
+        .adm-lang-dd { position: relative; }
+        .adm-lang-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .36rem;
+            height: 36px;
+            width: 82px;
+            padding: 0 .6rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--ink);
+            font: inherit;
+            font-size: .78rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: border-color .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
+        }
+        .adm-lang-btn:hover,
+        .adm-lang-dd.open .adm-lang-btn {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            box-shadow: 0 4px 12px rgba(3, 121, 146, .12);
+        }
+        .adm-lang-btn svg { width: 15px; height: 15px; flex: none; color: var(--primary); }
+        .adm-lang-btn .lang-code { display: inline-block; width: 1.4rem; text-align: center; letter-spacing: .03em; }
+        .adm-lang-btn .chev { width: 14px; height: 14px; color: var(--muted); transition: transform .2s ease; }
+        .adm-lang-dd.open .adm-lang-btn .chev { transform: rotate(180deg); color: var(--primary); }
+        .adm-lang-pop {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 238px;
+            max-width: calc(100vw - 1.5rem);
+            padding: .45rem;
+            border-radius: 16px;
+            background: #fff;
+            color: var(--ink);
+            border: 1px solid var(--border);
+            box-shadow: 0 22px 48px rgba(2, 26, 38, .22);
+            z-index: 420;
+            display: grid;
+            gap: .25rem;
+        }
+        .adm-lang-pop[hidden] { display: none; }
+        .adm-lang-opt {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            padding: .52rem .58rem;
+            border-radius: 11px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--ink);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+            transition: background .15s ease, border-color .15s ease;
+        }
+        .adm-lang-opt:hover { background: #f4fafc; }
+        .adm-lang-opt.is-active { background: var(--primary-light); border-color: rgba(3, 121, 146, .26); }
+        .adm-lang-opt svg.adm-lang-ck { width: 15px; height: 15px; flex: none; color: var(--primary); opacity: 0; }
+        .adm-lang-opt.is-active svg.adm-lang-ck { opacity: 1; }
+        .adm-desk-user {
+            display: inline-flex;
+            align-items: center;
+            gap: .55rem;
+            padding: .24rem .7rem .24rem .3rem;
+            border-radius: 999px;
+            background: #f4fafc;
+            border: 1px solid var(--border);
+            color: var(--ink);
+            font-size: .8rem;
+            font-weight: 700;
+            transition: border-color .2s ease, background .2s ease, transform .2s ease;
+        }
+        .adm-desk-user:hover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        .adm-desk-user .avatar { width: 28px; height: 28px; font-size: .7rem; }
+        .adm-desk-user .adm-uname {
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .adm-desk-logout {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--muted);
+            transition: background .2s ease, color .2s ease, border-color .2s ease;
+        }
+        .adm-desk-logout svg { width: 16px; height: 16px; }
+        .adm-desk-logout:hover { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+        @media (min-width: 901px) {
+            .admin-content { padding-top: 1.5rem; }
+        }
+        @media (max-width: 900px) {
+            .adm-desk-bar { display: none; }
+        }
         .topbar {
             background: rgba(2, 26, 38, .92);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border-bottom: 1px solid rgba(127, 214, 232, .14);
+            gap: .65rem;
         }
         .topbar-title {
             display: inline-flex;
@@ -118,8 +272,13 @@ $ico = [
             font-size: .92rem;
             font-weight: 800;
             letter-spacing: -.01em;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .topbar-dot {
+            flex-shrink: 0;
             width: 7px;
             height: 7px;
             border-radius: 50%;
@@ -127,6 +286,120 @@ $ico = [
             box-shadow: 0 0 0 0 rgba(44, 181, 208, .55);
             animation: admPulse 2.2s ease-out infinite;
         }
+        .sidebar-top-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: .5rem;
+        }
+        .sidebar-close {
+            display: none;
+            width: 34px;
+            height: 34px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            border: 1px solid rgba(127, 214, 232, .24);
+            background: rgba(255, 255, 255, .08);
+            color: #e2e8f0;
+            font-size: 1.25rem;
+            line-height: 1;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            margin-top: .25rem;
+        }
+        .sidebar-close:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+        .topbar-right {
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            flex-shrink: 0;
+        }
+        .topbar-lang-dd { position: relative; }
+        .topbar .topbar-lang {
+            width: auto;
+            min-width: 66px;
+            height: 36px;
+            padding: 0 .55rem;
+            gap: .28rem;
+            border-radius: 10px;
+            border: 1px solid rgba(127, 214, 232, .25);
+            background: rgba(255, 255, 255, .1);
+            color: #e2e8f0;
+            font: inherit;
+            font-size: .75rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .topbar .topbar-lang svg { width: 14px; height: 14px; color: #7fd6e8; flex: none; }
+        .topbar .topbar-lang:hover,
+        .topbar-lang-dd.open .topbar-lang { background: rgba(44, 181, 208, .28); color: #fff; border-color: rgba(127, 214, 232, .5); }
+        .topbar-lang-pop {
+            position: absolute;
+            top: calc(100% + 8px);
+            right: 0;
+            width: 230px;
+            max-width: calc(100vw - 1.5rem);
+            padding: .45rem;
+            border-radius: 15px;
+            background: #fff;
+            color: var(--ink);
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 44px rgba(2, 26, 38, .32);
+            z-index: 400;
+            display: grid;
+            gap: .25rem;
+        }
+        .topbar-lang-pop[hidden] { display: none; }
+        .topbar-lang-head {
+            padding: .3rem .55rem .4rem;
+            font-size: .67rem;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border-bottom: 1px solid #eef4f7;
+            margin-bottom: .1rem;
+        }
+        .topbar .topbar-lang-opt {
+            width: 100%;
+            height: auto;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: .6rem;
+            padding: .52rem .58rem;
+            border-radius: 11px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--ink);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+        .topbar .topbar-lang-opt:hover { background: #f4fafc; }
+        .topbar .topbar-lang-opt.is-active { background: var(--primary-light); border-color: rgba(3, 121, 146, .25); }
+        .topbar-lang-tag {
+            width: 28px;
+            height: 28px;
+            flex: none;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+            font-size: .7rem;
+            font-weight: 800;
+            background: #eef4f7;
+            color: var(--primary-dark);
+        }
+        .topbar-lang-opt.is-active .topbar-lang-tag { background: var(--grad); color: #fff; }
+        .topbar-lang-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+        .topbar-lang-txt strong { font-size: .83rem; font-weight: 800; color: var(--ink); }
+        .topbar-lang-txt small { font-size: .7rem; font-weight: 600; color: var(--muted); margin-top: .1rem; }
+        .topbar .topbar-lang-opt svg.topbar-lang-ck { width: 15px; height: 15px; flex: none; color: var(--primary); opacity: 0; }
+        .topbar .topbar-lang-opt.is-active svg.topbar-lang-ck { opacity: 1; }
         .admin-footer {
             background: rgba(255, 255, 255, .45);
             backdrop-filter: blur(8px);
@@ -209,13 +482,14 @@ $ico = [
             align-items: center;
             gap: 1rem;
             min-width: 0;
-            flex: 1;
+            flex: 1 1 340px;
         }
+        .adm-head-main > div:not(.adm-head-ico) { min-width: 0; flex: 1; }
         .adm-head-ico {
             width: 50px;
             height: 50px;
             border-radius: 15px;
-            flex-shrink: 0;
+            flex: 0 0 50px;
             display: grid;
             place-items: center;
             background: linear-gradient(135deg, #015e7a 0%, #2cb5d0 100%);
@@ -231,31 +505,35 @@ $ico = [
             font-weight: 800;
             letter-spacing: -.025em;
             color: var(--ink);
-            line-height: 1.15;
+            line-height: 1.18;
+            overflow-wrap: break-word;
         }
         .adm-head p {
             margin: .3rem 0 0;
             font-size: .86rem;
             color: var(--muted);
             line-height: 1.45;
+            overflow-wrap: break-word;
         }
         .adm-head-actions {
             display: flex;
             align-items: center;
-            gap: .65rem;
+            gap: .6rem;
             flex-wrap: wrap;
+            max-width: 100%;
         }
 
         /* Animated KPI Metric Strip */
         .adm-kpis {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: .95rem;
             margin-bottom: 1.3rem;
         }
         .adm-kpi {
             position: relative;
             overflow: hidden;
+            min-width: 0;
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 18px;
@@ -295,15 +573,18 @@ $ico = [
             margin-bottom: .45rem;
         }
         .adm-kpi-lbl {
+            min-width: 0;
             font-size: .72rem;
             font-weight: 800;
             letter-spacing: .06em;
+            line-height: 1.25;
             text-transform: uppercase;
             color: var(--muted);
         }
         .adm-kpi-ico {
             width: 34px;
             height: 34px;
+            flex-shrink: 0;
             border-radius: 10px;
             display: grid;
             place-items: center;
@@ -547,7 +828,8 @@ $ico = [
             border: 1px dashed rgba(3, 121, 146, .35);
             background: #f0f9fc;
             color: #015e7a;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-family: var(--font);
+            font-variant-numeric: tabular-nums;
             font-size: .8rem;
             font-weight: 700;
             cursor: pointer;
@@ -596,16 +878,40 @@ $ico = [
             50% { transform: translateY(-6px); }
         }
 
+        .admin-shell { min-height: 100vh; min-height: 100dvh; }
+        .cf-dialog, .lo-dialog {
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
         @media (max-width: 980px) {
-            .adm-kpis { grid-template-columns: repeat(2, 1fr); }
+            .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 900px) {
+            .sidebar-close { display: inline-flex; }
+            .admin-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            .admin-content select,
+            .admin-content textarea {
+                font-size: 16px;
+            }
         }
         @media (max-width: 600px) {
-            .adm-head { padding: 1.05rem 1.05rem; border-radius: 18px; }
-            .adm-head-ico { width: 42px; height: 42px; border-radius: 12px; }
-            .adm-head-actions { width: 100%; }
+            .adm-head { padding: 1.05rem 1.05rem; border-radius: 18px; gap: .9rem; }
+            .adm-head-main { flex-basis: 100%; align-items: flex-start; gap: .78rem; }
+            .adm-head-ico { flex: 0 0 42px; width: 42px; height: 42px; border-radius: 12px; }
+            .adm-head h1 { font-size: 1.24rem; }
+            .adm-head p { font-size: .82rem; }
+            .adm-head-actions { width: 100%; gap: .5rem; }
             .adm-head-actions .btn { flex: 1 1 auto; justify-content: center; }
-            .adm-kpis { grid-template-columns: 1fr 1fr; gap: .65rem; }
-            .adm-kpi { padding: .9rem .95rem; border-radius: 16px; }
+            .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+            .adm-kpi { padding: .82rem .88rem; border-radius: 16px; }
+            .adm-kpi-lbl { font-size: .65rem; letter-spacing: .04em; }
+            .adm-kpi-ico { width: 30px; height: 30px; border-radius: 9px; }
+            .adm-kpi-ico svg { width: 15px; height: 15px; }
+            .adm-kpi-val { font-size: 1.48rem; }
+            .adm-kpi-sub { font-size: .72rem; line-height: 1.3; }
             .adm-toolbar { padding: .75rem .85rem; gap: .65rem; }
             .adm-search-wrap { flex: 1 1 100%; max-width: none; }
             .adm-pills {
@@ -614,11 +920,30 @@ $ico = [
             }
             .adm-pills::-webkit-scrollbar { display: none; }
             .adm-pill { flex-shrink: 0; }
+            .adm-empty { padding: 2rem 1rem; border-radius: 16px; }
             .adm-foot-pill { font-size: .7rem; padding: .34rem .72rem; line-height: 1.35; }
             .ed-card { padding: 1rem; border-radius: 16px; }
         }
-        @media (max-width: 400px) {
-            .adm-kpis { grid-template-columns: 1fr; }
+        @media (max-width: 340px) {
+            .adm-kpis { grid-template-columns: minmax(0, 1fr); }
+        }
+        @supports (padding: max(0px)) {
+            .topbar {
+                padding-left: max(.9rem, env(safe-area-inset-left));
+                padding-right: max(.9rem, env(safe-area-inset-right));
+            }
+            .admin-footer {
+                padding-bottom: max(1rem, env(safe-area-inset-bottom));
+            }
+        }
+        @media (max-width: 600px) {
+            .admin-footer {
+                padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+            }
+        }
+        @media (hover: none) and (pointer: coarse) {
+            .adm-kpi:hover, .adm-head:hover .adm-head-ico, .side-nav a:hover { transform: none; }
+            .admin-content .btn, .adm-pill { min-height: 40px; }
         }
         @media (prefers-reduced-motion: reduce) {
             .topbar-dot, .adm-badge-dot, .adm-empty-ico { animation: none !important; }
@@ -630,13 +955,16 @@ $ico = [
 <div class="admin-shell">
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <aside class="sidebar" id="sidebar">
-        <a href="/admin" class="brand">
-            <div class="logo-pill" role="img" aria-label="Logo Jurusan Teknologi Informasi">
-                <span class="logo-emblems" aria-hidden="true"></span>
-                <span class="logo-text" aria-hidden="true"><b>JTI</b>Jurusan<br>Teknologi<br>Informasi</span>
-            </div>
-            <div class="brand-text">TIF Hub <span>Admin</span></div>
-        </a>
+        <div class="sidebar-top-row">
+            <a href="/admin" class="brand">
+                <div class="logo-pill" role="img" aria-label="Logo Jurusan Teknologi Informasi" data-no-translate>
+                    <span class="logo-emblems" aria-hidden="true"></span>
+                    <span class="logo-text" aria-hidden="true"><b>JTI</b>Jurusan<br>Teknologi<br>Informasi</span>
+                </div>
+                <div class="brand-text">TIF Hub <span>Admin</span></div>
+            </a>
+            <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Tutup menu">&times;</button>
+        </div>
 
         <div class="side-label">Menu Utama</div>
         <nav class="side-nav">
@@ -660,12 +988,69 @@ $ico = [
 
     <div class="admin-main">
         <div class="topbar">
-            <button type="button" id="sidebarToggle" aria-label="Menu"><?= $ico['menu'] ?></button>
+            <button type="button" id="sidebarToggle" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar"><?= $ico['menu'] ?></button>
             <strong class="topbar-title"><span class="topbar-dot" aria-hidden="true"></span> <?= e($sectionTitle) ?></strong>
-            <a href="/admin/profile" aria-label="Profil Administrator" class="topbar-profile">
-                <span class="avatar"><?php if ($adminAvatar): ?><img src="<?= e($adminAvatar) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%"><?php else: ?><?= e(initials($user['name'] ?? 'Admin')) ?><?php endif; ?></span>
-            </a>
+            <div class="topbar-right">
+                <div class="topbar-lang-dd" data-lang-dd data-no-translate>
+                    <button type="button" class="topbar-lang" data-lang-dd-btn aria-haspopup="menu" aria-expanded="false" aria-label="Pilih bahasa / Choose language">
+                        <?= icon('globe') ?>
+                        <span data-lang-current><?= current_lang() === 'en' ? 'EN' : 'ID' ?></span>
+                    </button>
+                    <div class="topbar-lang-pop" data-lang-dd-pop role="menu" hidden>
+                        <div class="topbar-lang-head">Pilih Bahasa / Language</div>
+                        <button type="button" class="topbar-lang-opt<?= current_lang() === 'id' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'id' ? 'true' : 'false' ?>" data-lang-set="id">
+                            <span class="topbar-lang-tag">ID</span>
+                            <span class="topbar-lang-txt"><strong>Bahasa Indonesia</strong><small>Indonesia (Default)</small></span>
+                            <svg class="topbar-lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </button>
+                        <button type="button" class="topbar-lang-opt<?= current_lang() === 'en' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'en' ? 'true' : 'false' ?>" data-lang-set="en">
+                            <span class="topbar-lang-tag">EN</span>
+                            <span class="topbar-lang-txt"><strong>English</strong><small>Bahasa Inggris</small></span>
+                            <svg class="topbar-lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <a href="/admin/profile" aria-label="Profil Administrator" class="topbar-profile">
+                    <span class="avatar"><?php if ($adminAvatar): ?><img src="<?= e($adminAvatar) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%"><?php else: ?><?= e(initials($user['name'] ?? 'Admin')) ?><?php endif; ?></span>
+                </a>
+            </div>
         </div>
+
+        <header class="adm-desk-bar" aria-label="Bilah atas admin">
+            <div class="adm-desk-crumb">
+                <span class="topbar-dot" aria-hidden="true"></span>
+                <span>Panel Admin</span>
+                <span class="sep" aria-hidden="true">/</span>
+                <strong><?= e($sectionTitle) ?></strong>
+            </div>
+            <div class="adm-desk-right">
+                <div class="adm-lang-dd" data-lang-dd data-no-translate>
+                    <button type="button" class="adm-lang-btn" data-lang-dd-btn aria-haspopup="menu" aria-expanded="false" aria-label="Pilih bahasa / Choose language" title="Pilih bahasa / Choose language">
+                        <?= icon('globe') ?>
+                        <span class="lang-code" data-lang-current><?= current_lang() === 'en' ? 'EN' : 'ID' ?></span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="adm-lang-pop" data-lang-dd-pop role="menu" hidden>
+                        <div class="topbar-lang-head">Pilih Bahasa / Language</div>
+                        <button type="button" class="adm-lang-opt<?= current_lang() === 'id' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'id' ? 'true' : 'false' ?>" data-lang-set="id">
+                            <span class="topbar-lang-tag">ID</span>
+                            <span class="topbar-lang-txt"><strong>Bahasa Indonesia</strong><small>Indonesia (Default)</small></span>
+                            <svg class="adm-lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </button>
+                        <button type="button" class="adm-lang-opt<?= current_lang() === 'en' ? ' is-active' : '' ?>" role="menuitemradio" aria-checked="<?= current_lang() === 'en' ? 'true' : 'false' ?>" data-lang-set="en">
+                            <span class="topbar-lang-tag">EN</span>
+                            <span class="topbar-lang-txt"><strong>English</strong><small>Bahasa Inggris</small></span>
+                            <svg class="adm-lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <a href="/admin/profile" class="adm-desk-user" title="Profil Administrator">
+                    <span class="avatar"><?php if ($adminAvatar): ?><img src="<?= e($adminAvatar) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%"><?php else: ?><?= e(initials($user['name'] ?? 'Admin')) ?><?php endif; ?></span>
+                    <span class="adm-uname" data-no-translate><?= e($user['name'] ?? 'Admin') ?></span>
+                </a>
+                <a href="/logout" class="adm-desk-logout" title="Keluar" aria-label="Keluar"><?= $ico['logout'] ?></a>
+            </div>
+        </header>
 
         <main class="admin-content">
             <?php include __DIR__ . '/../partials/flash_toasts.php'; ?>
@@ -709,7 +1094,8 @@ $ico = [
         }
         if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
         btn.classList.add('copied');
-        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Tersalin';
+        var copiedLbl = (window.TifI18n && window.TifI18n.translateString) ? window.TifI18n.translateString('Tersalin') : 'Tersalin';
+        btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> ' + copiedLbl;
         clearTimeout(btn._cpTimer);
         btn._cpTimer = setTimeout(function () {
             btn.classList.remove('copied');
@@ -718,6 +1104,7 @@ $ico = [
     });
 })();
 </script>
+<script src="<?= asset('js/i18n.js') ?>"></script>
 <script src="<?= asset('js/app.js') ?>"></script>
 <script src="<?= asset('js/animations.js') ?>"></script>
 </body>

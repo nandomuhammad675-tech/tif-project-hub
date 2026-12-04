@@ -13,6 +13,7 @@ class ImageUploader
     public const MAX_SIZE = 5 * 1024 * 1024; // 5 MB per foto
     public const MAX_FILES = 10;             // maksimal foto per upload
     public const AVATAR_MAX_SIZE = 2 * 1024 * 1024; // 2 MB untuk foto profil
+    public const MAX_DIMENSION = 8000;       // cegah pixel-flood / decompression bomb
 
     private const ALLOWED = [
         'image/jpeg' => 'jpg',
@@ -120,8 +121,14 @@ class ImageUploader
             }
 
             $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
-            if (!isset(self::ALLOWED[$mime]) || @getimagesize($tmp) === false) {
+            $imgInfo = @getimagesize($tmp);
+            if (!isset(self::ALLOWED[$mime]) || $imgInfo === false || ($imgInfo['mime'] ?? '') !== $mime) {
                 $errors[] = "\"{$name}\" bukan gambar yang valid (JPG, PNG, WEBP, GIF).";
+                continue;
+            }
+            if (($imgInfo[0] ?? 0) <= 0 || ($imgInfo[1] ?? 0) <= 0
+                || $imgInfo[0] > self::MAX_DIMENSION || $imgInfo[1] > self::MAX_DIMENSION) {
+                $errors[] = "\"{$name}\" resolusi gambar terlalu besar (maks. " . self::MAX_DIMENSION . 'px).';
                 continue;
             }
 
@@ -147,7 +154,14 @@ class ImageUploader
 
     public static function avatarUrl(?string $filename): ?string
     {
-        return $filename ? '/uploads/avatars/' . rawurlencode(basename($filename)) : null;
+        if (!$filename) {
+            return null;
+        }
+        $safe = basename($filename);
+        if ($safe === '' || !is_file(self::avatarDir() . '/' . $safe)) {
+            return null;
+        }
+        return '/uploads/avatars/' . rawurlencode($safe);
     }
 
     /** Batas ukuran foto profil yang berlaku (byte): 2 MB atau batas PHP, mana yang lebih kecil */
@@ -191,8 +205,13 @@ class ImageUploader
 
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
         $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-        if (!isset($allowed[$mime]) || @getimagesize($tmp) === false) {
+        $imgInfo = @getimagesize($tmp);
+        if (!isset($allowed[$mime]) || $imgInfo === false || ($imgInfo['mime'] ?? '') !== $mime) {
             return ['filename' => null, 'error' => 'Format foto harus JPG, PNG, atau WEBP.'];
+        }
+        if (($imgInfo[0] ?? 0) <= 0 || ($imgInfo[1] ?? 0) <= 0
+            || $imgInfo[0] > self::MAX_DIMENSION || $imgInfo[1] > self::MAX_DIMENSION) {
+            return ['filename' => null, 'error' => 'Resolusi foto terlalu besar (maksimal ' . self::MAX_DIMENSION . 'px).'];
         }
 
         $dir = self::avatarDir();

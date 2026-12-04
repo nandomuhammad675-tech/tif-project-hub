@@ -111,17 +111,21 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
     .dd-text small { font-weight: 500; color: var(--muted); font-size: .8rem; margin-left: .4rem; }
     .dd-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .2s ease; }
     .dd.open .dd-chev { transform: rotate(180deg); color: var(--primary); }
-    .dd-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: .4rem; list-style: none; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(2,37,51,.28); }
-    .dd-pop.up { top: auto; bottom: calc(100% + 8px); }
+    .dd-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: .38rem; list-style: none; max-height: 280px; overflow-y: auto; background: rgba(255,255,255,.98); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(3,121,146,.16); border-radius: 16px; box-shadow: 0 22px 52px rgba(2,37,51,.2); animation: ddPopDown .18s cubic-bezier(.22,1,.36,1); }
+    .dd-pop.up { top: auto; bottom: calc(100% + 8px); animation-name: ddPopUp; }
     .dd-pop[hidden] { display: none; }
-    .dd-opt { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; border-radius: 10px; font-size: .9rem; font-weight: 600; cursor: pointer; color: var(--text); transition: background .12s; }
-    .dd-opt .ck { width: 16px; height: 16px; flex: none; opacity: 0; }
+    @keyframes ddPopDown { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes ddPopUp { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+    .dd-opt { display: flex; align-items: center; gap: .6rem; padding: .58rem .76rem; border-radius: 11px; font-size: .88rem; font-weight: 600; cursor: pointer; color: var(--text); transition: background .14s ease, color .14s ease; }
+    .dd-opt + .dd-opt { margin-top: 2px; }
+    .dd-opt .ck { width: 16px; height: 16px; flex: none; opacity: 0; transform: scale(.65); transition: opacity .16s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
     .dd-opt .t { flex: 1; min-width: 0; }
     .dd-opt .t small { display: block; font-size: .76rem; font-weight: 500; color: var(--muted); margin-top: .05rem; }
     .dd-opt.is-ph { color: var(--muted); font-weight: 500; }
-    .dd-opt.act { background: var(--primary-light); }
-    .dd-opt.sel { font-weight: 800; color: var(--primary-dark); }
-    .dd-opt.sel .ck { opacity: 1; color: var(--primary); }
+    .dd-opt.act { background: #edf7fa; color: var(--primary-dark); }
+    .dd-opt.sel { background: linear-gradient(135deg, rgba(3,121,146,.11), rgba(44,181,208,.13)); font-weight: 800; color: var(--primary-dark); }
+    .dd-opt.sel .ck { opacity: 1; transform: scale(1); color: var(--primary); }
+    @media (max-width: 640px) { .dd-opt { min-height: 42px; padding: .62rem .8rem; font-size: .9rem; } }
 
     /* Step navigator & form polish */
     .pf-steps {

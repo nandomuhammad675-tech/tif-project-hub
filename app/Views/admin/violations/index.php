@@ -45,6 +45,7 @@ foreach ($violations as $item) {
     .vl-time {
         display: inline-flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: .45rem;
         font-size: .81rem;
         font-weight: 700;
@@ -62,17 +63,20 @@ foreach ($violations as $item) {
 
     .vl-body {
         display: grid;
-        grid-template-columns: 1.15fr 1fr;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
         gap: 1.25rem;
         padding: 1.2rem 1.25rem;
         align-items: start;
     }
+    .vl-body > * { min-width: 0; }
     .vl-student {
         display: flex;
         align-items: center;
         gap: .75rem;
         margin-bottom: .85rem;
     }
+    .vl-student > div { min-width: 0; }
+    .vl-student h3, .vl-proj, .vl-reason, .vl-reviewed { overflow-wrap: anywhere; }
     .vl-av {
         width: 44px;
         height: 44px;
@@ -327,7 +331,7 @@ foreach ($violations as $item) {
                             <input type="hidden" name="status" value="">
                             <div>
                                 <label for="vl-pts-<?= (int) $v['id'] ?>">Poin Pengurangan Nilai</label>
-                                <input id="vl-pts-<?= (int) $v['id'] ?>" type="number" step="0.01" min="0" name="penalty_points" class="form-control" placeholder="Contoh: 5 atau 10 (wajib jika disetujui)">
+                                <input id="vl-pts-<?= (int) $v['id'] ?>" type="number" step="0.01" min="0" max="100" name="penalty_points" class="form-control" placeholder="Contoh: 5 atau 10 (wajib jika disetujui)">
                             </div>
                             <div>
                                 <label for="vl-note-<?= (int) $v['id'] ?>">Catatan Admin (opsional)</label>
@@ -406,19 +410,20 @@ foreach ($violations as $item) {
             var ptsInput = form.querySelector('input[name="penalty_points"]');
             var ptsVal = ptsInput ? ptsInput.value.trim() : '';
 
+            var en = !!(window.TifI18n && window.TifI18n.getLang() === 'en');
             var opts = action === 'approved'
                 ? {
-                    title: 'Setujui sanksi pelanggaran?',
-                    text: 'Mahasiswa akan dikenakan pengurangan nilai sesuai poin yang Anda masukkan.',
-                    detail: student + (ptsVal ? ' (-' + ptsVal + ' poin)' : ''),
-                    okText: 'Ya, setujui sanksi',
+                    title: en ? 'Approve violation penalty?' : 'Setujui sanksi pelanggaran?',
+                    text: en ? 'The student will receive a score deduction according to the points entered.' : 'Mahasiswa akan dikenakan pengurangan nilai sesuai poin yang Anda masukkan.',
+                    detail: student + (ptsVal ? ' (-' + ptsVal + (en ? ' pts)' : ' poin)') : ''),
+                    okText: en ? 'Yes, approve penalty' : 'Ya, setujui sanksi',
                     variant: 'danger'
                 }
                 : {
-                    title: 'Tolak laporan pelanggaran?',
-                    text: 'Laporan akan ditandai selesai tanpa menjatuhkan pengurangan nilai kepada mahasiswa.',
+                    title: en ? 'Reject violation report?' : 'Tolak laporan pelanggaran?',
+                    text: en ? 'The report will be closed without applying any score deduction to the student.' : 'Laporan akan ditandai selesai tanpa menjatuhkan pengurangan nilai kepada mahasiswa.',
                     detail: student,
-                    okText: 'Ya, tolak laporan',
+                    okText: en ? 'Yes, reject report' : 'Ya, tolak laporan',
                     variant: 'primary'
                 };
 

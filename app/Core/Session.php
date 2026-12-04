@@ -10,16 +10,60 @@ namespace App\Core;
 class Session
 {
     /**
+     * Deteksi apakah request datang melalui HTTPS
+     */
+    public static function isHttps(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    }
+
+    /**
      * Mulai session jika belum dimulai
      */
     public static function start(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
+            $lifetime = max(300, (int) (getenv('SESSION_LIFETIME') ?: 7200));
+            @ini_set('session.gc_maxlifetime', (string) $lifetime);
             session_start([
-                'cookie_httponly' => true,
-                'cookie_samesite' => 'Lax',
-                'use_strict_mode' => true,
+                'cookie_httponly'  => true,
+                'cookie_secure'    => self::isHttps(),
+                'cookie_samesite'  => 'Lax',
+                'use_strict_mode'  => true,
+                'use_only_cookies' => true,
             ]);
+
+            // Idle session timeout sesuai SESSION_LIFETIME & batas absolut 12 jam
+            $now = time();
+            $maxAbsolute = max($lifetime, (int) (getenv('SESSION_MAX_LIFETIME') ?: 43200));
+            $idleExpired = isset($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $lifetime;
+            $absExpired = isset($_SESSION['_created_at']) && ($now - (int) $_SESSION['_created_at']) > $maxAbsolute;
+            if ($idleExpired || $absExpired) {
+                $wasLoggedIn = isset($_SESSION['user_id']);
+                $_SESSION = [];
+                session_regenerate_id(true);
+                $_SESSION['_created_at'] = $now;
+                $_SESSION['_rotated_at'] = $now;
+                if ($wasLoggedIn) {
+                    $_SESSION['_flash_error'] = $absExpired
+                        ? 'Sesi Anda telah mencapai batas waktu maksimum. Silakan login kembali.'
+                        : 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan login kembali.';
+                }
+            } else {
+                if (!isset($_SESSION['_created_at'])) {
+                    $_SESSION['_created_at'] = $now;
+                }
+                if (!isset($_SESSION['_rotated_at'])) {
+                    $_SESSION['_rotated_at'] = $now;
+                } elseif (isset($_SESSION['user_id']) && ($now - (int) $_SESSION['_rotated_at']) > 900) {
+                    // Rotasi session ID berkala tiap 15 menit saat aktif
+                    session_regenerate_id(true);
+                    $_SESSION['_rotated_at'] = $now;
+                }
+            }
+            $_SESSION['_last_activity'] = $now;
         }
     }
 
@@ -68,15 +112,14 @@ class Session
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
-            setcookie(
-                session_name(),
-                '',
-                time() - 42000,
-                $params['path'],
-                $params['domain'],
-                $params['secure'],
-                $params['httponly']
-            );
+            setcookie(session_name(), '', [
+                'expires'  => time() - 42000,
+                'path'     => $params['path'] ?: '/',
+                'domain'   => $params['domain'] ?? '',
+                'secure'   => (bool) ($params['secure'] ?? false),
+                'httponly' => (bool) ($params['httponly'] ?? true),
+                'samesite' => $params['samesite'] ?: 'Lax',
+            ]);
         }
         session_destroy();
     }

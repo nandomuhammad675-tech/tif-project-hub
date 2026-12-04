@@ -60,6 +60,9 @@ class IntegrityDocument extends Model
         }
 
         $tmp = (string) ($file['tmp_name'] ?? '');
+        if ($tmp === '' || !is_uploaded_file($tmp)) {
+            return ['success' => false, 'message' => 'Berkas unggahan tidak valid.'];
+        }
         $originalName = basename((string) ($file['name'] ?? 'pakta.pdf'));
         $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
         if ($extension !== 'pdf') {
@@ -201,11 +204,18 @@ class IntegrityDocument extends Model
     public function storagePath(array $document): ?string
     {
         $filename = basename((string) ($document['filename'] ?? ''));
-        if ($filename === '') {
+        if ($filename === '' || !preg_match('/^[A-Za-z0-9_.-]+\.pdf$/i', $filename)) {
             return null;
         }
-        $path = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'pakta'
-            . DIRECTORY_SEPARATOR . $filename;
-        return is_file($path) ? $path : null;
+        $baseDir = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'pakta');
+        if ($baseDir === false) {
+            return null;
+        }
+        $candidate = realpath($baseDir . DIRECTORY_SEPARATOR . $filename);
+        if ($candidate === false || !is_file($candidate)) {
+            return null;
+        }
+        $prefix = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        return str_starts_with($candidate, $prefix) ? $candidate : null;
     }
 }

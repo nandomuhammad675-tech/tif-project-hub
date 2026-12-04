@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
+use App\Helpers\RateLimiter;
 use App\Models\User;
 use App\Models\ProjectGroup;
 
@@ -15,6 +16,7 @@ use App\Models\ProjectGroup;
 class AuthController extends Controller
 {
     private User $userModel;
+    private const DUMMY_HASH = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
 
     public function __construct()
     {
@@ -46,11 +48,32 @@ class AuthController extends Controller
         }
 
         // Kolom "email" menerima email ATAU NIM (nama field tetap 'email' agar kompatibel)
-        $email    = trim($this->input('email', ''));
-        $password = $this->input('password', '');
+        $rawEmail = $this->input('email', '');
+        $rawPassword = $this->input('password', '');
+        $email    = is_string($rawEmail) ? trim($rawEmail) : '';
+        $password = is_string($rawPassword) ? $rawPassword : '';
 
-        if (empty($email) || empty($password)) {
+        if ($email === '' || $password === '') {
             Session::flash('error', 'Email/NIM dan password wajib diisi.');
+            Session::flash('old_email', $email);
+            $this->redirect('/login');
+        }
+        if (mb_strlen($email) > 150 || strlen($password) > 255) {
+            Session::flash('error', 'Email/NIM atau password salah.');
+            $this->redirect('/login');
+        }
+
+        // Proteksi brute-force: batas percobaan gagal per akun+IP (6x / 10 menit) & per IP (20x / 10 menit)
+        $ip = RateLimiter::clientIp();
+        $idKey = 'login:id:' . $ip . '|' . mb_strtolower($email, 'UTF-8');
+        $ipKey = 'login:ip:' . $ip;
+        $window = 600;
+        $idLimit = RateLimiter::check($idKey, 6, $window);
+        $ipLimit = RateLimiter::check($ipKey, 20, $window);
+        if ($idLimit['blocked'] || $ipLimit['blocked']) {
+            $retrySec = max($idLimit['retry_after'], $ipLimit['retry_after']);
+            $mins = max(1, (int) ceil($retrySec / 60));
+            Session::flash('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$mins} menit.");
             Session::flash('old_email', $email);
             $this->redirect('/login');
         }
@@ -59,22 +82,25 @@ class AuthController extends Controller
             ? $this->userModel->findByEmail($email)
             : $this->userModel->findByNim($email);
 
-        if (!$user) {
+        // Verifikasi password sebelum cek status akun & jalankan dummy verify agar waktu respons seragam
+        $hash = $user ? (string) ($user['password'] ?? self::DUMMY_HASH) : self::DUMMY_HASH;
+        $passwordOk = $this->userModel->verifyPassword($password, $hash);
+
+        if (!$user || !$passwordOk) {
+            RateLimiter::hit($idKey, $window);
+            RateLimiter::hit($ipKey, $window);
             Session::flash('error', 'Email/NIM atau password salah.');
             Session::flash('old_email', $email);
             $this->redirect('/login');
         }
 
         if (($user['status'] ?? 'active') !== 'active') {
+            RateLimiter::hit($idKey, $window);
             Session::flash('error', 'Akun Anda tidak aktif. Hubungi administrator.');
             $this->redirect('/login');
         }
 
-        if (!$this->userModel->verifyPassword($password, $user['password'])) {
-            Session::flash('error', 'Email/NIM atau password salah.');
-            Session::flash('old_email', $email);
-            $this->redirect('/login');
-        }
+        RateLimiter::clear($idKey);
 
         if (($user['role'] ?? '') === 'mahasiswa') {
             $group = (new ProjectGroup())->resolveLoginGroup((int) $user['id']);
@@ -87,10 +113,15 @@ class AuthController extends Controller
     }
 
     /**
-     * Logout
+     * Logout (wajib POST + token CSRF untuk mencegah Logout CSRF)
      */
     public function logout(): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !$this->validateCsrf()) {
+            Session::flash('error', 'Gunakan tombol Keluar pada aplikasi untuk mengakhiri sesi.');
+            Auth::redirectByRole();
+        }
+
         Auth::logout();
         Session::flash('success', 'Anda berhasil logout.');
         $this->redirect('/login');

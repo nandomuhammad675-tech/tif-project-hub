@@ -22,7 +22,7 @@ class Controller
 
         if (!file_exists($viewPath)) {
             http_response_code(404);
-            echo "View not found: {$view}";
+            echo 'View not found: ' . htmlspecialchars($view, ENT_QUOTES, 'UTF-8');
             return;
         }
 
@@ -47,9 +47,46 @@ class Controller
         }
     }
 
+    protected function sanitizeRedirectUrl(?string $url, string $fallback = '/'): string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || preg_match('/[\r\n\0\\\\]/', $url)) {
+            return $fallback;
+        }
+        if (str_starts_with($url, '/') && !str_starts_with($url, '//')) {
+            return $url;
+        }
+
+        $parts = parse_url($url);
+        $currentHost = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        if ($parts === false || empty($parts['host']) || $currentHost === '') {
+            return $fallback;
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return $fallback;
+        }
+
+        $targetHost = strtolower((string) $parts['host']);
+        if (isset($parts['port'])) {
+            $targetHost .= ':' . $parts['port'];
+        }
+        if ($targetHost !== $currentHost) {
+            return $fallback;
+        }
+
+        $path = (string) ($parts['path'] ?? '/');
+        if ($path === '' || !str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            $path = '/';
+        }
+        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
+        $fragment = isset($parts['fragment']) ? '#' . $parts['fragment'] : '';
+        return $path . $query . $fragment;
+    }
+
     protected function redirect(string $url): void
     {
-        header('Location: ' . $url);
+        header('Location: ' . $this->sanitizeRedirectUrl($url, '/'));
         exit;
     }
 
@@ -64,7 +101,7 @@ class Controller
     protected function validateCsrf(): bool
     {
         $token = $_POST['_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-        return Session::validateCsrfToken($token);
+        return is_string($token) && Session::validateCsrfToken($token);
     }
 
     protected function input(string $key, mixed $default = null): mixed
@@ -80,7 +117,7 @@ class Controller
     protected function backWithError(string $message): void
     {
         Session::flash('error', $message);
-        $referer = $_SERVER['HTTP_REFERER'] ?? '/';
+        $referer = $this->sanitizeRedirectUrl($_SERVER['HTTP_REFERER'] ?? null, '/');
         $this->redirect($referer);
     }
 

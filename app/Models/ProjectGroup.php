@@ -1217,27 +1217,9 @@ class ProjectGroup extends Model
 
             $studentUserId = $member['student_user_id'] === null ? null : (int) $member['student_user_id'];
             if ($studentUserId !== null) {
-                $stmt = $this->db->prepare(
-                    "SELECT id FROM users
-                     WHERE id = ? AND role = 'mahasiswa'
-                     FOR UPDATE"
-                );
-                $stmt->execute([$studentUserId]);
-                if (!$stmt->fetch()) {
-                    $this->db->rollBack();
-                    return ['success' => false, 'message' => 'Akun mahasiswa anggota tidak ditemukan.'];
-                }
-
-                $stmt = $this->db->prepare('SELECT id FROM users WHERE nim = ? AND id <> ? LIMIT 1');
-                $stmt->execute([$nim, $studentUserId]);
-                if ($stmt->fetch()) {
-                    $this->db->rollBack();
-                    return ['success' => false, 'message' => 'NIM sudah terdaftar di akun mahasiswa lain.'];
-                }
-
-                $this->db->prepare(
-                    'UPDATE users SET name = ?, nim = ?, class = ?, updated_at = NOW() WHERE id = ?'
-                )->execute([$name, $nim, $class !== '' ? $class : null, $studentUserId]);
+                // Keamanan: pengelola kelompok tidak boleh mengubah identitas akademik / NIM login akun mahasiswa di tabel users.
+                $this->db->rollBack();
+                return ['success' => false, 'message' => 'Identitas akun mahasiswa hanya dapat diperbarui oleh Admin.'];
             }
 
             $this->db->prepare(

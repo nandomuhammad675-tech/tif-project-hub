@@ -11,6 +11,7 @@ use App\Core\Router;
 // Auth
 $router->get('/login',     'AuthController@showLogin',    ['guest']);
 $router->post('/login',    'AuthController@login',        ['guest']);
+$router->post('/logout',   'AuthController@logout',       ['auth']);
 $router->get('/logout',    'AuthController@logout',       ['auth']);
 $router->get('/change-password', 'ProfileController@redirectPasswordChange', ['student']);
 $router->post('/change-password', 'ProfileController@redirectPasswordChange', ['student']);

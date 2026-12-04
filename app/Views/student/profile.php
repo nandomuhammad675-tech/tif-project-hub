@@ -238,7 +238,7 @@ $teamCnt     = count($teams ?? []);
     .pf-ticket .t-main { flex: 1; min-width: 200px; }
     .pf-code-row { display: inline-flex; align-items: center; gap: .35rem; }
     .pf-ticket .t-code {
-        display: inline-block; font-family: ui-monospace, Consolas, monospace;
+        display: inline-block; font-family: var(--font); font-variant-numeric: tabular-nums;
         font-size: .76rem; font-weight: 800; letter-spacing: .04em;
         color: var(--primary-dark); background: var(--primary-light);
         border: 1px solid rgba(3,121,146,.18); border-radius: 8px; padding: .18rem .58rem;
@@ -636,7 +636,9 @@ $teamCnt     = count($teams ?? []);
                             <span class="team-role<?= $isK ? ' is-lead' : '' ?>"><?= $isK ? 'Ketua' : 'Anggota' ?></span>
                             <?php if ($isManager): ?>
                             <div class="team-member-actions">
+                                <?php if (empty($m['student_user_id'])): ?>
                                 <button type="button" class="team-edit-toggle" aria-expanded="false" aria-label="Edit data <?= e($m['name']) ?>" title="Edit data anggota"><?= icon('pencil') ?></button>
+                                <?php endif; ?>
                                 <?php if (!$isK): ?>
                             <form class="team-del" method="POST" action="/profile/projects/<?= $pid ?>/members/remove"
                                   data-confirm="<?= e($m['name']) ?> akan dikeluarkan dari kelompok dan bisa bergabung ke proyek lain."
@@ -647,6 +649,7 @@ $teamCnt     = count($teams ?? []);
                             </form>
                                 <?php endif; ?>
                             </div>
+                            <?php if (empty($m['student_user_id'])): ?>
                             <form class="team-edit-form" method="POST" action="/profile/projects/<?= $pid ?>/members/update" hidden>
                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                 <input type="hidden" name="membership_id" value="<?= (int) $m['membership_id'] ?>">
@@ -664,6 +667,7 @@ $teamCnt     = count($teams ?? []);
                                     <button type="button" class="btn btn-outline btn-sm team-edit-cancel">Batal</button>
                                 </div>
                             </form>
+                            <?php endif; ?>
                             <?php endif; ?>
                         </li>
                         <?php endforeach; ?>

@@ -17,6 +17,12 @@ $importErrors = $importErrors ?? [];
     .import-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.1rem; }
     .import-tips { margin: 1.2rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .86rem; line-height: 1.65; }
     .import-alert { margin-bottom: 1rem; }
+    @media (max-width: 600px) {
+        .import-drop { padding: 1.15rem .9rem; border-radius: 14px; }
+        .import-drop input[type=file] { width: 100%; font-size: .86rem; }
+        .import-actions .btn { flex: 1 1 160px; justify-content: center; }
+        .import-tips { font-size: .82rem; padding-left: 1rem; }
+    }
 </style>
 
 <div class="adm-head adm-spot" data-reveal="up">

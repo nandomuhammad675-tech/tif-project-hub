@@ -643,12 +643,13 @@ $statusMap = [
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function parse(v) { return new Date(v.replace(' ', 'T')).getTime(); }
     function tick() {
+      var isEn = !!(window.TifI18n && window.TifI18n.getLang() === 'en');
       var target, text;
-      if (status === 'scheduled' && starts) { target = parse(starts); text = '⏳ War dimulai dalam'; }
-      else if (status === 'active' && ends) { target = parse(ends);   text = '🔥 War berakhir dalam'; }
+      if (status === 'scheduled' && starts) { target = parse(starts); text = isEn ? '⏳ War starts in' : '⏳ War dimulai dalam'; }
+      else if (status === 'active' && ends) { target = parse(ends);   text = isEn ? '🔥 War ends in' : '🔥 War berakhir dalam'; }
       else { box.hidden = true; return; }
       box.hidden = false;
-      label.textContent = text;
+      if (label.textContent !== text) label.textContent = text;
       var s = Math.max(0, Math.floor((target - Date.now()) / 1000));
       var d = Math.floor(s / 86400); s %= 86400;
       var h = Math.floor(s / 3600);  s %= 3600;
@@ -658,6 +659,7 @@ $statusMap = [
     }
     tick();
     setInterval(tick, 1000);
+    window.addEventListener('tif:langchange', tick);
   }
 
   /* Sorotan cahaya mengikuti kursor di kartu langkah & aturan */

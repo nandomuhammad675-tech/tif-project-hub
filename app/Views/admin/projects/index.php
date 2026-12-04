@@ -10,11 +10,11 @@ foreach ($projects as $item) {
 ?>
 <style>
     .apj-thumb {
+        flex: 0 0 52px;
         width: 52px;
-        height: 40px;
-        border-radius: 10px;
+        height: 44px;
+        border-radius: 12px;
         overflow: hidden;
-        flex-shrink: 0;
         background: linear-gradient(135deg, #e7f6fa, #f4fafc);
         border: 1px solid var(--border);
         display: grid;
@@ -25,7 +25,21 @@ foreach ($projects as $item) {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        display: block;
         transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+    }
+    .apj-thumb .thumb-icon {
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--primary);
+    }
+    .apj-thumb .thumb-icon .ico {
+        width: 22px;
+        height: 22px;
+        stroke-width: 1.9;
     }
     tr:hover .apj-thumb img { transform: scale(1.08); }
     .apj-meta {
@@ -82,8 +96,151 @@ foreach ($projects as $item) {
         color: var(--muted);
     }
     .apj-shown strong { color: var(--ink); }
-    @media (max-width: 600px) {
-        .apj-shown { flex-wrap: wrap; padding: .65rem .9rem; }
+    @media (max-width: 760px) {
+        .apj-table-card {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            overflow: visible;
+        }
+        .apj-shown {
+            flex-wrap: wrap;
+            padding: .72rem .95rem;
+            margin-bottom: .75rem;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: var(--shadow-sm);
+        }
+        .apj-table-card .table-wrap { overflow: visible; }
+        .apj-table { display: block; width: 100%; }
+        .apj-table tbody { display: flex; flex-direction: column; gap: .8rem; width: 100%; }
+        .apj-table thead { display: none; }
+        .apj-table tbody tr {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: .55rem;
+            padding: .95rem;
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            box-shadow: 0 3px 12px rgba(2, 26, 38, .05);
+        }
+        .apj-table tbody tr:hover { background: #fff; }
+        .apj-table tbody tr:hover td { background: transparent; }
+        .apj-table td {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: .24rem;
+            min-width: 0;
+            padding: 0;
+            border: 0;
+            font-size: .83rem;
+        }
+        .apj-table td::before {
+            content: attr(data-label);
+            font-size: .62rem;
+            font-weight: 800;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            color: var(--muted);
+            line-height: 1.1;
+        }
+        .apj-table td.apj-td-project {
+            grid-column: 1 / -1;
+            order: 1;
+            padding-bottom: .72rem;
+            border-bottom: 1px solid #eef4f7;
+        }
+        .apj-table td.apj-td-project::before,
+        .apj-table td.apj-td-actions::before { display: none; }
+        .apj-table .cell-project {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            min-width: 0;
+            width: 100%;
+        }
+        .apj-table .apj-thumb {
+            flex: 0 0 50px;
+            width: 50px;
+            height: 50px;
+            border-radius: 13px;
+        }
+        .apj-table .cell-project > div:not(.apj-thumb) { min-width: 0; flex: 1; }
+        .apj-table .cell-project strong {
+            display: block;
+            overflow-wrap: break-word;
+            font-size: .96rem;
+            line-height: 1.28;
+            color: var(--ink);
+        }
+
+        .apj-table td.apj-td-category,
+        .apj-table td.apj-td-semester,
+        .apj-table td.apj-td-status,
+        .apj-table td.apj-td-gallery,
+        .apj-table td.apj-td-views {
+            padding: .48rem .6rem;
+            border-radius: 11px;
+            background: #f8fbfd;
+            border: 1px solid #e7f0f5;
+        }
+        .apj-table td.apj-td-category { grid-column: span 6; order: 2; }
+        .apj-table td.apj-td-semester { grid-column: span 6; order: 3; }
+        .apj-table td.apj-td-status   { grid-column: span 5; order: 4; }
+        .apj-table td.apj-td-gallery  { grid-column: span 4; order: 5; }
+        .apj-table td.apj-td-views    { grid-column: span 3; order: 6; }
+
+        .apj-table td.apj-td-category .apj-chip,
+        .apj-table td.apj-td-semester .apj-chip {
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
+            font-size: .82rem;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: normal;
+            line-height: 1.25;
+            max-width: 100%;
+            overflow-wrap: break-word;
+        }
+        .apj-table td.apj-td-status .adm-badge {
+            padding: .18rem .52rem;
+            font-size: .71rem;
+            gap: .3rem;
+        }
+        .apj-table td.apj-td-gallery .apj-num,
+        .apj-table td.apj-td-views .apj-num {
+            font-size: .8rem;
+            gap: .25rem;
+            white-space: nowrap;
+        }
+        .apj-table td.apj-td-gallery .apj-num svg,
+        .apj-table td.apj-td-views .apj-num svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+        .apj-table td.apj-td-actions {
+            grid-column: 1 / -1;
+            order: 7;
+            padding-top: .7rem;
+            border-top: 1px solid #eef4f7;
+        }
+        .apj-table .row-actions { width: 100%; display: flex; gap: .5rem; }
+        .apj-table .row-actions > a,
+        .apj-table .row-actions > form { flex: 1 1 0; min-width: 0; }
+        .apj-table .row-actions .btn { width: 100%; justify-content: center; min-height: 40px; }
+
+        .apj-table-card #prj-filter-empty {
+            border: 1.5px dashed rgba(3, 121, 146, .24) !important;
+            border-radius: 16px !important;
+        }
+    }
+    @media (max-width: 350px) {
+        .apj-table td.apj-td-status  { grid-column: span 12; }
+        .apj-table td.apj-td-gallery { grid-column: span 6; }
+        .apj-table td.apj-td-views   { grid-column: span 6; }
     }
     @media (prefers-reduced-motion: reduce) {
         .apj-thumb img { transition: none; }
@@ -154,13 +311,13 @@ foreach ($projects as $item) {
         </div>
     </div>
 
-    <div class="adm-table-card" data-reveal="up" data-delay="0.16">
+    <div class="adm-table-card apj-table-card" data-reveal="up" data-delay="0.16">
         <div class="apj-shown">
             <span>Menampilkan <strong id="prj-count"><?= $total ?></strong> dari <strong><?= $total ?></strong> proyek</span>
             <span class="text-xs">Klik <strong>Edit</strong> untuk mengatur foto sampul, deskripsi, atau status publikasi.</span>
         </div>
         <div class="table-wrap">
-            <table>
+            <table class="apj-table">
                 <thead>
                     <tr>
                         <th>Proyek</th>
@@ -179,7 +336,7 @@ foreach ($projects as $item) {
                     $searchBlob = mb_strtolower(trim(($p['title'] ?? '') . ' ' . ($p['category_name'] ?? '') . ' ' . ($p['semester_name'] ?? '')), 'UTF-8');
                 ?>
                     <tr data-pub="<?= $isPub ? '1' : '0' ?>" data-taken="<?= $memCount > 0 ? '1' : '0' ?>" data-search="<?= e($searchBlob) ?>">
-                        <td>
+                        <td class="apj-td-project" data-label="Proyek">
                             <div class="cell-project">
                                 <div class="apj-thumb"><?= project_thumb($p + ['category_icon' => null]) ?></div>
                                 <div>
@@ -194,25 +351,25 @@ foreach ($projects as $item) {
                                 </div>
                             </div>
                         </td>
-                        <td><span class="apj-chip"><?= e($p['category_name'] ?? '-') ?></span></td>
-                        <td><span class="apj-chip"><?= e($p['semester_name'] ?? '-') ?></span></td>
-                        <td>
+                        <td class="apj-td-category" data-label="Kategori"><span class="apj-chip"><?= e($p['category_name'] ?? '-') ?></span></td>
+                        <td class="apj-td-semester" data-label="Semester"><span class="apj-chip"><?= e($p['semester_name'] ?? '-') ?></span></td>
+                        <td class="apj-td-gallery" data-label="Galeri">
                             <span class="apj-num">
                                 <?= icon('image') ?>
                                 <?= (int) ($p['image_count'] ?? 0) ?> foto
                             </span>
                         </td>
-                        <td>
+                        <td class="apj-td-status" data-label="Status">
                             <?php if ($isPub): ?>
                                 <span class="adm-badge adm-badge-success"><span class="adm-badge-dot"></span> Published</span>
                             <?php else: ?>
                                 <span class="adm-badge adm-badge-muted"><span class="adm-badge-dot"></span> Draft</span>
                             <?php endif; ?>
                         </td>
-                        <td>
+                        <td class="apj-td-views" data-label="Dilihat">
                             <span class="apj-num"><?= icon('eye') ?> <?= (int) ($p['view_count'] ?? 0) ?></span>
                         </td>
-                        <td>
+                        <td class="apj-td-actions" data-label="Aksi">
                             <div class="row-actions">
                                 <a href="/admin/projects/<?= (int) $p['id'] ?>/edit" class="btn btn-sm btn-outline"><?= icon('pencil') ?> Edit</a>
                                 <form method="POST" action="/admin/projects/<?= (int) $p['id'] ?>/delete"

@@ -1,0 +1,3 @@
+# Lindungi seluruh file internal (Pakta Integritas PDF, rate limit, upload privat) dari akses web langsung
+Options -Indexes
+Require all denied
