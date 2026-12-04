@@ -40,7 +40,7 @@ if ($hasClaim) {
     $subline  = 'Kelompokmu sudah mengamankan satu proyek untuk semester ini. Selamat mengerjakan!';
 } elseif ($isActive) {
     $headline = 'Project War sedang berlangsung!';
-    $subline  = 'Pilih satu proyek incaran kelompokmu dan klaim sebelum diambil kelompok lain.';
+    $subline  = 'Pilih proyek yang kamu minati dan buka detailnya untuk informasi lengkap.';
 } elseif ($ws === 'scheduled') {
     $headline = 'Project War segera dimulai';
     $subline  = 'Siapkan dulu proyek incaranmu. Tombol klaim aktif begitu war dibuka.';
@@ -450,7 +450,7 @@ $statusMap = [
                     <span class="ws-arrow" aria-hidden="true">→</span>
                 </div>
                 <h4>Klaim dan Pilih Proyek</h4>
-                <p>Kelompok memilih proyek. Sistem memvalidasi periode, semester, dan ketersediaan; proyek berhasil diklaim <strong>otomatis terkunci</strong>.</p>
+                <p>Mahasiswa dapat langsung memilih proyek. Jika sudah tergabung dalam kelompok, klaim dapat dihubungkan ke kelompok melalui Profil.</p>
             </div>
             <div class="war-step" data-reveal="up" data-delay="0.25">
                 <div class="ws-top">
@@ -459,17 +459,17 @@ $statusMap = [
                     <span class="ws-arrow" aria-hidden="true">✓</span>
                 </div>
                 <h4>Tiket Proyek Tersimpan</h4>
-                <p><strong>Informasi proyek tersimpan pada profil kelompok</strong>. Seluruh anggota kelompok melihat status klaim yang sama.</p>
+                <p>Tiket tersimpan di Profil. Klaim yang dihubungkan ke kelompok dapat dilihat oleh seluruh anggota kelompok.</p>
             </div>
         </div>
     </div>
 
     <?php
     $rules = [
-        ['bolt',   'Satu proyek, satu kelompok pemilik', 'Satu proyek hanya boleh memiliki <strong>satu kelompok pemilik</strong>. Proyek yang diklaim otomatis terkunci.', '', 'Pemilik Tunggal'],
-        ['ticket', 'Satu klaim proyek per semester', 'Setiap kelompok hanya boleh mengklaim <strong>satu proyek per semester</strong>.', '', 'Satu Jatah'],
-        ['ban',    'Klaim kedua ditolak', 'Klaim kedua pada semester yang sama <strong>ditolak otomatis</strong> dan dicatat sebagai percobaan pelanggaran.', 'is-warn', 'Ditolak'],
-        ['server', 'Validasi oleh backend', 'Semua klaim wajib divalidasi oleh <strong>backend</strong> untuk periode, semester, ketersediaan, dan kepemilikan.', '', 'Keamanan Server'],
+        ['bolt',   'Satu proyek, satu pemilik klaim', 'Satu proyek hanya dapat memiliki <strong>satu klaim per semester</strong>, oleh mahasiswa atau kelompok.', '', 'Pemilik Tunggal'],
+        ['ticket', 'Satu klaim per semester', 'Setiap kelompok atau mahasiswa tanpa kelompok hanya dapat memiliki <strong>satu proyek per semester</strong>.', '', 'Satu Jatah'],
+        ['ban',    'Klaim kedua ditolak', 'Klaim kedua pada semester yang sama <strong>ditolak otomatis</strong>.', 'is-warn', 'Ditolak'],
+        ['server', 'Validasi otomatis', 'Setiap klaim diperiksa untuk periode, semester, ketersediaan proyek, dan kepemilikan.', '', 'Cek Otomatis'],
     ];
     $ruleIcons = [
         'bolt'   => '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
@@ -497,10 +497,9 @@ $statusMap = [
             <aside class="wr-summary" data-reveal="left" data-delay="0.06">
                 <span class="wr-sum-badge">⚖️ Prinsip Fair Play</span>
                 <h4>Pahami Sebelum Mengunci Pilihan</h4>
-                <p>Pastikan kelompokmu sudah sepakat menentukan proyek incaran sebelum tombol klaim dibuka.</p>
+                <p>Jika klaim akan dihubungkan ke kelompok, pastikan pilihan proyek sudah disepakati bersama.</p>
                 <ul class="wr-mini-list">
-                    <li><span class="m-ico">1×</span><span><strong>1 jatah klaim</strong> untuk setiap kelompok per semester.</span></li>
-                    <li><span class="m-ico">🔒</span><span>Pilihan <strong>bersifat final</strong> dan tidak bisa ditukar sendiri.</span></li>
+                    <li><span class="m-ico">1×</span><span><strong>1 jatah klaim</strong> per mahasiswa atau kelompok setiap semester.</span></li>
                     <li class="is-amber"><span class="m-ico">!</span><span>Pelanggaran klaim <strong>ditolak dan dicatat</strong> oleh sistem.</span></li>
                 </ul>
                 <a href="#klaim-tiket" class="wr-jump">
@@ -545,8 +544,11 @@ $statusMap = [
                             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </a>
                         <span class="war-note">✓ Diklaim <?= e(format_datetime($userClaim['claimed_at'] ?? null)) ?></span>
-                    <?php elseif ($isActive): ?>
+                    <?php elseif ($isActive && !empty($studentSemester['id'])): ?>
                         <a href="/claims/select" class="war-cta is-live" id="btn-klaim-sekarang">🎯 Klaim Proyek Sekarang!</a>
+                    <?php elseif ($isActive): ?>
+                        <button type="button" class="war-cta" disabled>🎯 Klaim Proyek Belum Tersedia</button>
+                        <span class="war-note">Semester Anda belum dimulai atau data akademik belum lengkap.</span>
                     <?php else: ?>
                         <button type="button" class="war-cta" disabled>🎯 Klaim Proyek Sekarang</button>
                         <span class="war-note">Aktif saat Project War dibuka admin.</span>

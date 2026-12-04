@@ -242,7 +242,7 @@ $isOpen    = !empty($war['is_open']);
             <div class="status"><span class="wr-pill" id="pv-pill"><span class="dot"></span><span id="pv-status">…</span></span></div>
             <p class="note" id="pv-note"></p>
             <div class="wr-rows">
-                <div class="wr-row"><span>Cakupan</span><b>Semua semester (1–5)</b></div>
+                <div class="wr-row"><span>Cakupan</span><b>Semua semester (1–8)</b></div>
                 <div class="wr-row"><span>Mulai</span><b id="pv-start">Tanpa batas</b></div>
                 <div class="wr-row"><span>Berakhir</span><b id="pv-end">Tanpa batas</b></div>
                 <div class="wr-row"><span>Durasi</span><b id="pv-dur">-</b></div>
@@ -256,6 +256,68 @@ $isOpen    = !empty($war['is_open']);
         </p>
     </aside>
 </form>
+
+<section class="wr-card" style="margin-top:1.25rem;" data-reveal="up">
+    <div class="wr-step">
+        <span class="n">4</span>
+        <div class="body">
+            <h2>Pakta Integritas Project War</h2>
+            <p class="hint">Unggah dokumen resmi penyelenggara dalam format PDF (maksimal 10 MB). File baru disimpan sebagai draft; dokumen yang sudah terbit tetap aktif sampai draft baru diterbitkan.</p>
+
+            <?php if (!empty($integrityDocuments)): ?>
+            <?php foreach ($integrityDocuments as $integrityDocument): ?>
+            <div style="display:grid;gap:.65rem;padding:.9rem 1rem;margin-bottom:1rem;background:#f4f9fb;border:1px solid var(--border);border-radius:14px;">
+                <strong><?= e($integrityDocument['title']) ?></strong>
+                <?php if (!empty($integrityDocument['description'])): ?>
+                <span class="hint" style="margin:0;"><?= e($integrityDocument['description']) ?></span>
+                <?php endif; ?>
+                <span class="hint" style="margin:0;">
+                    <?= e($integrityDocument['original_name'] ?? '-') ?> ·
+                    <?= number_format(((int) ($integrityDocument['file_size'] ?? 0)) / 1048576, 2) ?> MB ·
+                    <?= ($integrityDocument['status'] ?? 'draft') === 'published' ? 'Diterbitkan' : 'Draft' ?>
+                </span>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                    <a href="/admin/pakta/view/<?= (int) $integrityDocument['id'] ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Lihat Dokumen</a>
+                    <?php if (($integrityDocument['status'] ?? 'draft') === 'published'): ?>
+                    <form method="POST" action="/admin/war/pakta/<?= (int) $integrityDocument['id'] ?>/unpublish">
+                        <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                        <button type="submit" class="btn btn-outline btn-sm">Tarik Publikasi</button>
+                    </form>
+                    <?php else: ?>
+                    <form method="POST" action="/admin/war/pakta/<?= (int) $integrityDocument['id'] ?>/publish">
+                        <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                        <button type="submit" class="btn btn-primary btn-sm">Terbitkan</button>
+                    </form>
+                    <form method="POST" action="/admin/war/pakta/<?= (int) $integrityDocument['id'] ?>/delete"
+                          data-confirm="Draft dokumen Pakta Integritas akan dihapus permanen." data-confirm-title="Hapus draft?" data-confirm-ok="Ya, hapus" data-confirm-variant="danger">
+                        <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                        <button type="submit" class="btn btn-outline btn-sm">Hapus Draft</button>
+                    </form>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endforeach; ?>
+            <?php endif; ?>
+
+            <form method="POST" action="/admin/war/pakta/upload" enctype="multipart/form-data" style="display:grid;gap:.8rem;">
+                <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                <div class="wr-field">
+                    <label>Judul dokumen</label>
+                    <input type="text" name="title" class="form-control" maxlength="150" value="Pakta Integritas Project War" required>
+                </div>
+                <div class="wr-field">
+                    <label>Deskripsi singkat</label>
+                    <textarea name="description" class="form-control" maxlength="2000" rows="3" placeholder="Deskripsi metadata dokumen resmi"></textarea>
+                </div>
+                <div class="wr-field">
+                    <label>File PDF resmi</label>
+                    <input type="file" name="pakta_document" class="form-control" accept="application/pdf,.pdf" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="justify-self:start;">Unggah sebagai Draft</button>
+            </form>
+        </div>
+    </div>
+</section>
 
 <script>
 (function () {

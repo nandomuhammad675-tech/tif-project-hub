@@ -3,8 +3,13 @@
  * @var array       $project
  * @var array       $images
  * @var array       $members
+ * @var array|null  $claimInfo
+ * @var array|null  $groupClaim
  * @var bool        $canEdit
  * @var bool        $isTaken
+ * @var bool        $semesterMatches
+ * @var bool        $isClaimable
+ * @var bool        $warActive
  * @var bool        $isWishlisted
  * @var string      $csrf
  */
@@ -378,7 +383,9 @@ $imgCount  = count($imageUrls);
                 <span class="badge badge-primary"><?= category_icon($project['category_icon'] ?? null) ?> <?= e($project['category_name'] ?? 'Lainnya') ?></span>
                 <span class="badge badge-secondary"><?= e($project['semester_name'] ?? '-') ?></span>
                 <?php if ($isTaken): ?>
-                    <span class="badge badge-warning">Sudah dikerjakan</span>
+                    <span class="badge badge-warning">Sudah Diklaim</span>
+                <?php elseif (!$isClaimable): ?>
+                    <span class="badge badge-secondary">Tidak Dibuka</span>
                 <?php else: ?>
                     <span class="badge badge-success pd-dot">Tersedia</span>
                 <?php endif; ?>
@@ -392,7 +399,7 @@ $imgCount  = count($imageUrls);
             <p class="pd-lead"><?= e($project['short_desc']) ?></p>
             <?php endif; ?>
 
-            <?php if (!empty($project['course_name']) || !empty($project['technologies']) || !empty($members)): ?>
+            <?php if (!empty($project['course_name']) || !empty($project['technologies']) || !empty($claimInfo)): ?>
             <ul class="detail-info-list">
                 <?php if (!empty($project['course_name'])): ?>
                 <li>
@@ -410,19 +417,24 @@ $imgCount  = count($imageUrls);
                     </span>
                 </li>
                 <?php endif; ?>
-                <?php if (!empty($members)): ?>
+                <?php if (!empty($claimInfo)): ?>
                 <li>
                     <span class="pd-ico"><?= icon('users') ?></span>
-                    <strong>Tim Pengembang</strong>
-                    <span style="display:inline-flex;gap:0.4rem;flex-wrap:wrap;flex:1;">
-                        <?php foreach ($members as $m):
-                            $isLeader = strcasecmp((string) ($m['role_in_project'] ?? ''), 'Ketua') === 0;
-                        ?>
-                        <span class="member-chip<?= $isLeader ? ' is-leader' : '' ?>">
-                            <span class="avatar"><?= e(initials($m['name'])) ?></span>
-                            <?= e($m['name']) ?> · <?= e($m['role_in_project']) ?><?= !empty($m['removed_at']) ? ' · Mantan anggota' : '' ?>
-                        </span>
-                        <?php endforeach; ?>
+                    <strong><?= !empty($claimInfo['group_id']) ? 'Kelompok Pengerja' : 'Pemilik Klaim' ?></strong>
+                    <span class="pd-val" style="flex:1;">
+                        <?php if (!empty($claimInfo['group_id'])): ?>
+                        <b><?= e($claimInfo['group_name']) ?></b><br>
+                        Ketua: <?= e($claimInfo['leader_name'] ?: 'Ketua Kelompok Belum Ditentukan') ?><br>
+                        Anggota:
+                        <?php if ($members): ?>
+                            <?php foreach ($members as $index => $m): ?><?= $index ? ', ' : '' ?><?= e($m['name'] ?: 'Nama belum tersedia') ?> (NIM: <?= e($m['nim'] ?: '-') ?>)<?= strcasecmp((string) ($m['role_in_project'] ?? ''), 'Ketua') === 0 ? ' — Ketua' : '' ?><?php endforeach; ?>
+                        <?php else: ?>
+                            Belum ada anggota aktif yang tercatat.
+                        <?php endif; ?>
+                        <?php else: ?>
+                        <b><?= e($claimInfo['student_name'] ?? 'Mahasiswa') ?></b>
+                        <?= !empty($claimInfo['student_nim']) ? '<br>NIM: ' . e($claimInfo['student_nim']) : '' ?>
+                        <?php endif; ?>
                     </span>
                 </li>
                 <?php endif; ?>
@@ -437,18 +449,46 @@ $imgCount  = count($imageUrls);
                     </div>
                 <?php elseif ($isTaken): ?>
                     <div class="pd-claim-strip is-taken">
-                        <span class="pd-claim-info"><?= icon('lock') ?> Sudah diklaim / dikerjakan</span>
-                        <span class="pd-claim-note">Klaim proyek lewat Beranda atau Wishlist saat periode War dibuka</span>
+                        <span class="pd-claim-info"><?= icon('lock') ?> Sudah Diklaim</span>
+                        <span class="pd-claim-note">
+                            Proyek ini telah diklaim oleh
+                            <?= e($claimInfo['group_name'] ?? $claimInfo['student_name'] ?? 'mahasiswa lain') ?>
+                            <?= empty($claimInfo['group_id']) && !empty($claimInfo['student_nim']) ? '(NIM ' . e($claimInfo['student_nim']) . ')' : '' ?>
+                            untuk <?= e($claimInfo['semester_name'] ?? 'semester ini') ?>.
+                        </span>
+                    </div>
+                <?php elseif (empty($semesterMatches)): ?>
+                    <div class="pd-claim-strip is-taken">
+                        <span class="pd-claim-info"><?= icon('calendar') ?> Semester proyek tidak sesuai</span>
+                        <span class="pd-claim-note">Proyek ini diperuntukkan bagi mahasiswa <?= e($project['semester_name'] ?? 'semester tertentu') ?>.</span>
+                        <button type="button" class="btn btn-primary btn-sm" disabled>Klaim Proyek</button>
+                    </div>
+                <?php elseif (!empty($groupClaim)): ?>
+                    <div class="pd-claim-strip is-mine">
+                        <span class="pd-claim-info"><?= icon('check-circle') ?> Kamu atau kelompokmu sudah mengklaim <?= e($groupClaim['project_title']) ?> semester ini</span>
+                        <a href="/claims/<?= (int) $groupClaim['id'] ?>" class="btn btn-primary btn-sm"><?= icon('ticket') ?> Lihat Tiket</a>
+                    </div>
+                <?php elseif (empty($isClaimable)): ?>
+                    <div class="pd-claim-strip">
+                        <span class="pd-claim-info"><?= icon('lock') ?> Proyek belum dibuka untuk klaim</span>
+                        <span class="pd-claim-note">Proyek tetap dapat dilihat, tetapi Admin belum mengaktifkan klaimnya.</span>
+                        <button type="button" class="btn btn-primary btn-sm" disabled>Klaim Proyek</button>
+                    </div>
+                <?php elseif (empty($warActive)): ?>
+                    <div class="pd-claim-strip">
+                        <span class="pd-claim-info"><?= icon('calendar') ?> Periode klaim belum dibuka</span>
+                        <span class="pd-claim-note">Proyek tetap dapat dilihat. Klaim aktif saat Project War dibuka Admin.</span>
+                        <button type="button" class="btn btn-primary btn-sm" disabled>Klaim Proyek</button>
                     </div>
                 <?php else: ?>
                     <div class="pd-claim-strip is-open">
                         <div>
                             <div class="pd-claim-info"><?= icon('ticket') ?> Proyek tersedia untuk diklaim</div>
-                            <span class="pd-claim-note">Klaim proyek lewat Beranda atau Wishlist saat periode War dibuka</span>
+                            <span class="pd-claim-note">Klaim langsung dari detail ini atau simpan ke Wishlist untuk nanti.</span>
                         </div>
-                        <form method="POST" action="/projects/<?= (int)$project['id'] ?>/claim" data-confirm="Kamu hanya boleh mengerjakan satu proyek." data-confirm-title="Ambil proyek ini?" data-confirm-ok="Ya, ambil" data-confirm-detail="<?= e($project['title']) ?>">
+                        <form method="POST" action="/projects/<?= (int)$project['id'] ?>/claim" data-confirm="Setiap mahasiswa atau kelompok hanya dapat memiliki satu klaim per semester." data-confirm-title="Klaim proyek ini?" data-confirm-ok="Ya, klaim proyek" data-confirm-detail="<?= e($project['title']) ?>">
                             <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">
-                            <button type="submit" class="btn btn-primary btn-sm"><?= icon('plus') ?> Ambil Proyek</button>
+                            <button type="submit" class="btn btn-primary btn-sm"><?= icon('ticket') ?> Klaim Proyek</button>
                         </form>
                     </div>
                 <?php endif; ?>

@@ -8,7 +8,7 @@ class ClaimViolation extends Model
 {
     protected string $table = 'claim_violations';
 
-    public function log(int $userId, int $groupId, ?int $projectId, int $semesterId, string $reason): void
+    public function log(int $userId, ?int $groupId, ?int $projectId, int $semesterId, string $reason): void
     {
         $stmt = $this->db->prepare(
             'INSERT INTO claim_violations (user_id, group_id, project_id, semester_id, attempted_at, reason, status)

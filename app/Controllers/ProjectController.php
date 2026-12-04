@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\Category;
 use App\Models\Semester;
 use App\Models\ProjectClaim;
+use App\Models\ProjectGroup;
 use App\Models\WarSetting;
 use App\Models\Wishlist;
 
@@ -26,18 +27,26 @@ class ProjectController extends Controller
         $this->semesterModel = new Semester();
     }
 
+    private function activeGroupId(): int
+    {
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
+        return $groupId;
+    }
+
     /**
      * Helper untuk memvalidasi apakah user adalah pemilik klaim proyek yang sah
      */
     private function validateClaimOwnership(int $projectId): bool
     {
-        $war = (new WarSetting())->current();
-        $semesterId = (int) ($war['active_semester_id'] ?? 0);
+        $studentSemester = $this->semesterModel->forStudent((int) Auth::id());
+        $semesterId = (int) ($studentSemester['id'] ?? 0);
         if ($semesterId <= 0) {
             return false;
         }
 
-        return $this->projectModel->hasActiveClaim($projectId, (int) Auth::groupId(), $semesterId);
+        return $this->projectModel->hasActiveClaim($projectId, $this->activeGroupId(), $semesterId);
     }
 
     private function inputString(string $key): string
@@ -94,15 +103,24 @@ class ProjectController extends Controller
         $page = max(1, (int) $this->query('page', 1));
         $perPage = 12;
         $offset = ($page - 1) * $perPage;
+        $studentSemester = $this->semesterModel->forStudent((int) Auth::id());
+        $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
 
-        $projects = $this->projectModel->getPublished($filters, $sort, $perPage, $offset);
-        $total = $this->projectModel->countPublished($filters);
+        $projects = $this->projectModel->getPublished($filters, $sort, $perPage, $offset, $studentSemesterId);
+        $total = $this->projectModel->countPublished($filters, $studentSemesterId);
         $totalPages = max(1, (int) ceil($total / $perPage));
 
-        $groupId = (int) Auth::groupId();
-        $userProjects = (new ProjectClaim())->getProjectsByGroup($groupId);
-        $userProject = $userProjects[0] ?? null;
-        $wishlistIds = (new Wishlist())->getProjectIdsByGroup($groupId);
+        $groupId = $this->activeGroupId();
+        $claimModel = new ProjectClaim();
+        $userClaim = $studentSemesterId > 0
+            ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId)
+            : null;
+        $userProject = $userClaim
+            ? ['title' => $userClaim['project_title'], 'slug' => $userClaim['project_slug']]
+            : null;
+        $wishlistIds = (new Wishlist())->getProjectIdsForUser($groupId, (int) Auth::id());
+        $warModel = new WarSetting();
+        $war = $warModel->current();
 
         $this->view('projects/index', [
             'title'       => 'Katalog Proyek - TIF Hub',
@@ -117,6 +135,11 @@ class ProjectController extends Controller
             'total'       => $total,
             'userProject' => $userProject,
             'wishlistIds' => $wishlistIds,
+            'studentSemester' => $studentSemester,
+            'studentSemesterId' => $studentSemesterId,
+            'userClaim'   => $userClaim,
+            'hasClaim'    => $userClaim !== null,
+            'warActive'   => $warModel->isWarActive($war),
             'csrf'        => Session::getCsrfToken(),
         ]);
     }
@@ -125,7 +148,9 @@ class ProjectController extends Controller
     {
         Auth::requireStudent();
 
-        $project = $this->projectModel->findBySlug($slug);
+        $studentSemester = $this->semesterModel->forStudent((int) Auth::id());
+        $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
+        $project = $this->projectModel->findBySlug($slug, $studentSemesterId);
         if (!$project) {
             http_response_code(404);
             echo 'Proyek tidak ditemukan.';
@@ -133,21 +158,47 @@ class ProjectController extends Controller
         }
 
         $this->projectModel->incrementViews((int) $project['id']);
-        $members = $this->projectModel->getMembers((int) $project['id']);
+        $groupId = $this->activeGroupId();
+        $claimModel = new ProjectClaim();
+        $claimSemesterId = !empty($project['is_all_semesters'])
+            ? $studentSemesterId
+            : (int) ($project['semester_id'] ?? 0);
+        $claimInfo = $claimSemesterId > 0
+            ? $claimModel->findByProjectAndSemester((int) $project['id'], $claimSemesterId)
+            : null;
+        $members = $claimInfo && !empty($claimInfo['group_id'])
+            ? $claimModel->getGroupMembers((int) $claimInfo['group_id'])
+            : [];
+        $groupClaim = $studentSemesterId > 0
+            ? $claimModel->findForStudentAndSemester((int) Auth::id(), $groupId, $studentSemesterId)
+            : null;
+        $isOwnedByCurrentGroup = $groupId > 0 && $claimInfo && (int) $claimInfo['group_id'] === $groupId;
 
         $wishlistModel = new Wishlist();
-        $isWishlisted = $wishlistModel->isWishlisted((int) Auth::groupId(), (int) $project['id']);
+        $isWishlisted = $wishlistModel->isWishlisted($groupId, (int) $project['id'], (int) Auth::id());
 
         // Cek hak edit berdasarkan klaim yang sah
-        $canEdit = $this->validateClaimOwnership((int)$project['id']);
+        $canEdit = (bool) $isOwnedByCurrentGroup && $this->validateClaimOwnership((int) $project['id']);
+        $warModel = new WarSetting();
+        $war = $warModel->current();
+        $warActive = $warModel->isWarActive($war);
+        $semesterMatches = !empty($project['is_all_semesters'])
+            || ($studentSemesterId > 0 && (int) ($project['semester_id'] ?? 0) === $studentSemesterId);
+        $isClaimable = !isset($project['is_claimable']) || (int) $project['is_claimable'] === 1;
 
         $this->view('projects/show', [
             'title'        => $project['title'] . ' - TIF Hub',
             'user'         => Auth::user(),
             'project'      => $project,
             'members'      => $members,
+            'claimInfo'    => $claimInfo,
+            'groupClaim'   => $groupClaim,
+            'semesterMatches' => $semesterMatches,
+            'isClaimable'  => $isClaimable,
+            'studentSemester' => $studentSemester,
+            'warActive'    => $warActive,
             'images'       => $this->projectModel->getImages((int) $project['id']),
-            'isTaken'      => (int)($project['member_count'] ?? 0) > 0,
+            'isTaken'      => $claimInfo !== null,
             'canEdit'      => $canEdit,
             'isWishlisted' => $isWishlisted,
             'csrf'         => Session::getCsrfToken(),
@@ -167,9 +218,9 @@ class ProjectController extends Controller
         $projectId = (int) $id;
         $project = $this->projectModel->find($projectId);
         $back = $project ? '/projects/' . $project['slug'] : '/projects';
-
+        $groupId = $this->activeGroupId();
         // Aturan klaim tetap diputuskan server di ProjectClaim::claim().
-        $result = (new ProjectClaim())->claim($projectId, (int) Auth::id(), (int) Auth::groupId());
+        $result = (new ProjectClaim())->claim($projectId, (int) Auth::id(), $groupId);
 
         if (!empty($result['success'])) {
             Session::flash('success', $result['message']);

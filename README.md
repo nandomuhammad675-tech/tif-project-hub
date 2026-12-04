@@ -18,18 +18,18 @@ Konsep: **Marketplace Proyek + Sistem Tiket** (bukan CRUD kampus biasa).
 - Beranda marketplace (proyek terbaru, populer, kategori, semester)
 - Katalog proyek dengan search, filter, sorting, pagination
 - Detail proyek + link GitHub & demo
-- Sistem tiket (buat, lihat, balas, timeline)
+- Tiket klaim Project War untuk mahasiswa atau kelompok
 - Profil + daftar proyek kelompok
-- **Project War**: klaim proyek dari Beranda (satu tombol), tiket klaim kelompok di Profil
-- Anggota kelompok dapat ditambahkan manual dengan nama, NIM, dan kelas tanpa akun login terpisah
+- Pembuatan kelompok, undangan anggota dengan akun mahasiswa, dan penetapan ketua secara manual
+- **Project War**: klaim proyek dari Beranda/katalog/Wishlist, tiket pribadi di Profil, dan pengaitan klaim ke kelompok
 
 ### Admin
 - Dashboard statistik
-- CRUD Mahasiswa
+- Manajemen akun mahasiswa oleh Admin (buat, edit, aktifkan/nonaktifkan, reset password)
+- Pengaturan periode akademik di halaman Mahasiswa dan perhitungan semester otomatis dari angkatan
 - CRUD Proyek (publish/unpublish, kategori semester per proyek atau semua semester, anggota kelompok)
 - **Upload foto proyek** (multi foto, drag & drop, preview, pilih cover, hapus foto, **atur urutan foto**)
-- Manajemen Tiket (ubah status, balas, catatan internal)
-- **Project War**: semester aktif, jadwal war, daftar tiket klaim, tinjau pelanggaran
+- **Project War**: semester aktif, jadwal war, dokumen Pakta Integritas, daftar tiket klaim, tinjau pelanggaran
 
 ## Instalasi
 
@@ -37,31 +37,57 @@ Konsep: **Marketplace Proyek + Sistem Tiket** (bukan CRUD kampus biasa).
 
 **Cara termudah (XAMPP / Laragon): lewat phpMyAdmin atau HeidiSQL**
 
-1. Buka phpMyAdmin (`http://localhost/phpmyadmin`) -> tab **Import**.
-2. Import `database/migrations.sql` (sudah termasuk tabel `wishlists`).
-3. Import `database/migrations_war.sql` (tabel Project War).
+1. Buat database `tif_hub` dengan charset `utf8mb4`.
+2. Pilih database tersebut, lalu import `database/tif_hub.sql`.
+3. Import migrasi berikut satu per satu sesuai urutan:
+   - `database/migrations_group_account_semester.sql`
+   - `database/migrations_group_claim_constraints.sql`
+   - `database/migrations_individual_group_invitations.sql`
+   - `database/migrations_manual_group_members.sql`
+   - `database/migrations_project_all_semesters.sql`
+   - `database/migrations_individual_claims_group_semester.sql`
+   - `database/migrations_student_management_academic.sql`
+   - `database/migrations_automatic_academic_calendar.sql`
+   - `database/migrations_first_login_password.sql`
 
 **Lewat terminal** (gunakan **Command Prompt / cmd**, bukan PowerShell karena operator `<` tidak didukung di PowerShell):
 
 ```bash
-mysql -u root -p < database/migrations.sql
-mysql -u root -p tif_hub < database/migrations_war.sql
+mysql -u root -p -e "CREATE DATABASE tif_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci"
+mysql -u root -p tif_hub < database/tif_hub.sql
+mysql -u root -p tif_hub < database/migrations_group_account_semester.sql
+mysql -u root -p tif_hub < database/migrations_group_claim_constraints.sql
+mysql -u root -p tif_hub < database/migrations_individual_group_invitations.sql
+mysql -u root -p tif_hub < database/migrations_manual_group_members.sql
+mysql -u root -p tif_hub < database/migrations_project_all_semesters.sql
+mysql -u root -p tif_hub < database/migrations_individual_claims_group_semester.sql
+mysql -u root -p tif_hub < database/migrations_student_management_academic.sql
+mysql -u root -p tif_hub < database/migrations_automatic_academic_calendar.sql
+mysql -u root -p tif_hub < database/migrations_first_login_password.sql
 ```
 
-> **Sudah punya database `tif_hub` dari versi sebelumnya?** Jangan import `migrations.sql` (akan menghapus data).
-> Jalankan hanya file tambahan yang dibutuhkan:
-> - `database/add_project_images.sql` -> tabel foto proyek
-> - `database/add_wishlists.sql` -> tabel wishlist (fitur Wishlist mahasiswa)
-> - `database/migrations_war.sql` -> tabel Project War / Klaim Proyek
-
-> Untuk database Project War yang sudah aktif, backup database terlebih dahulu dan jalankan
-> `database/migrations_manual_group_members.sql` satu kali setelah migrasi akun kelompok.
-> Periksa `schema_migrations` sebelum menjalankan ulang karena migrasi ini memakai `ALTER TABLE`.
-> Untuk kategori semester proyek, backup database terlebih dahulu lalu jalankan
-> `database/migrations_project_all_semesters.sql` satu kali. Migrasi ini menambah pilihan
-> Semua Semester tanpa mengubah kategori proyek yang sudah ada.
+> **Sudah memiliki database berisi data?** Backup terlebih dahulu. Periksa struktur tabel,
+> indeks, constraint, dan `schema_migrations` sebelum memilih migrasi. Tidak semua migrasi
+> tercatat di `schema_migrations`; file migrasi mengubah tabel (`ALTER TABLE`) dan tidak boleh
+> dijalankan ulang secara membabi buta.
+>
+> Sebelum menjalankan `migrations_student_management_academic.sql`, jalankan dan tinjau tiga
+> query preflight di bagian awal file. Migrasi memberi klaim lama periode berdasarkan `claimed_at`
+> (Agustus–Januari = Ganjil; Februari–Juli = Genap); selesaikan konflik indeks yang terdeteksi
+> tanpa menghapus riwayat klaim.
+>
+> Jalankan `migrations_automatic_academic_calendar.sql` satu kali setelah migrasi tersebut.
+> Migrasi ini menambahkan tabel jadwal resmi yang masih kosong; Admin harus mengisi tanggal
+> kampus yang benar, dan tidak ada tanggal aktif yang diasumsikan atau dimasukkan otomatis.
+>
+> Jalankan `migrations_first_login_password.sql` satu kali setelah migrasi manajemen mahasiswa.
+> Password awal akun baru dan hasil reset menggunakan NIM dan disimpan dalam bentuk hash.
+> Mahasiswa dapat masuk ke dashboard langsung, lalu mengganti password melalui Profil → Keamanan.
 
 ### 2. Konfigurasi `.env`
+
+Salin `.env.example` menjadi `.env`, lalu sesuaikan nilainya dengan MySQL lokal. Jangan memasukkan
+password database ke source code atau membagikannya.
 
 ```env
 DB_HOST=127.0.0.1
@@ -101,14 +127,16 @@ Buka: **http://localhost:8001**
 
 ### Jika muncul halaman "Ups, terjadi kesalahan"
 
-Set `APP_DEBUG=true` di `.env` untuk melihat detail error. Penyebab paling umum: ada tabel yang belum dibuat, misalnya `project_images` (jalankan `database/add_project_images.sql`), `wishlists` (jalankan `database/add_wishlists.sql`) atau tabel Project War (jalankan `database/migrations_war.sql`) atau MySQL belum menyala.
+Set `APP_DEBUG=true` di `.env` untuk melihat detail error. Pastikan seluruh migrasi dalam urutan instalasi telah diterapkan dan MySQL sedang berjalan.
 
-## Akun Demo
+## Akun dan Login
 
-| Role       | Email                  | Password     |
-|------------|------------------------|--------------|
-| Admin      | admin@tifhub.local     | password123  |
-| Mahasiswa  | mahasiswa@tifhub.local | password123  |
+- Registrasi mandiri mahasiswa tidak tersedia; Admin membuat akun dari menu **Mahasiswa**.
+- Password awal dibuat acak dan ditampilkan satu kali setelah akun dibuat atau password direset.
+- Hash password tidak pernah ditampilkan. Akun Admin tetap menggunakan data akun yang sudah tersimpan di database.
+- Admin memasukkan rentang tanggal resmi kalender akademik melalui bagian **Pengaturan Akademik** di halaman **Mahasiswa**. Periode aktif ditentukan otomatis berdasarkan tanggal server (Asia/Jakarta); tanpa rentang yang mencakup hari ini, akun tetap dapat dikelola tetapi semesternya belum dihitung dan klaim dinonaktifkan.
+- Mahasiswa baru otomatis memakai semester awal masuk **Ganjil**; pengecualian **Genap** hanya tersedia saat Edit Mahasiswa.
+- Data mahasiswa lama tanpa angkatan ditandai **Perlu dilengkapi Admin**; semester awal yang kosong dianggap **Ganjil** bila angkatan tersedia. Sistem tidak menebak tahun angkatan atau memakai semester lama sebagai hasil otomatis.
 
 ## Struktur Folder
 

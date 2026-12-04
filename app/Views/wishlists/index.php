@@ -9,15 +9,6 @@
  */
 $total = count($wishlists);
 $hasClaim = !empty($userClaim);
-$hasAvailable = false;
-foreach ($wishlists as $w) {
-    $claimedByMe = (int) ($w['claimed_by_me'] ?? 0) > 0;
-    $taken = !$claimedByMe && ((int) ($w['member_count'] ?? 0) > 0 || (int) ($w['claim_count'] ?? 0) > 0);
-    if (!empty($w['is_published']) && !$taken && !$claimedByMe) {
-        $hasAvailable = true;
-        break;
-    }
-}
 ?>
 <style>
     .wl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
@@ -110,14 +101,13 @@ foreach ($wishlists as $w) {
 <div class="wl-head">
     <div>
         <h1>Wishlist Saya</h1>
-        <p>Simpan proyek incaranmu sebelum Project War dibuka. Wishlist bukan reservasi, jadi proyek tetap bisa diambil mahasiswa lain lebih dulu.</p>
+        <p>Simpan proyek yang kamu minati dan buka kembali kapan saja.</p>
     </div>
     <a href="/projects" class="btn btn-outline btn-sm"><?= icon('folder') ?> Jelajahi Katalog</a>
 </div>
 
 <div class="wl-banner">
     <?= icon('shield') ?>
-    <span><strong>Wishlist tidak mengunci proyek.</strong> Klaim tetap mengikuti aturan Project War: satu proyek satu pemilik, satu mahasiswa satu proyek per semester, dan waktu klaim ditentukan server.</span>
     <span class="wl-period <?= $warActive ? 'is-live' : '' ?>">
         <?= icon('calendar') ?> <?= $warActive ? 'Periode klaim dibuka' : 'Periode klaim belum dibuka' ?>
     </span>
@@ -138,10 +128,10 @@ foreach ($wishlists as $w) {
         $claimedByMe = (int) ($w['claimed_by_me'] ?? 0) > 0;
         $claimCount  = (int) ($w['claim_count'] ?? 0);
         $memberCount = (int) ($w['member_count'] ?? 0);
-        $takenByOther = !$claimedByMe && ($claimCount > 0 || $memberCount > 0);
-        $available   = $isPublished && !$claimedByMe && !$takenByOther;
-        $canClaim    = $available && $warActive && !$hasClaim;
-
+        $claimable   = (int) ($w['is_claimable'] ?? 1) === 1;
+        $semesterMatches = !empty($w['is_all_semesters'])
+            || ((int) ($w['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0));
+        $takenByOther = !$claimedByMe && $claimCount > 0;
         if (!$isPublished) {
             $statusClass = 'badge-secondary';
             $statusLabel = 'Tidak tersedia lagi';
@@ -157,6 +147,16 @@ foreach ($wishlists as $w) {
             $statusLabel = 'Sudah diklaim';
             $noteClass   = 'is-warn';
             $note        = 'Proyek ini sudah diklaim mahasiswa lain dan tidak tersedia lagi.';
+        } elseif (!$claimable) {
+            $statusClass = 'badge-secondary';
+            $statusLabel = 'Tidak dibuka';
+            $noteClass   = 'is-warn';
+            $note        = 'Admin belum membuka proyek ini untuk klaim.';
+        } elseif (!$semesterMatches) {
+            $statusClass = 'badge-secondary';
+            $statusLabel = 'Semester tidak sesuai';
+            $noteClass   = 'is-warn';
+            $note        = 'Proyek ini diperuntukkan bagi mahasiswa ' . ($w['semester_name'] ?? 'semester lain') . '.';
         } elseif ($hasClaim) {
             $statusClass = 'badge-info';
             $statusLabel = 'Tersedia';
@@ -166,12 +166,12 @@ foreach ($wishlists as $w) {
             $statusClass = 'badge-success';
             $statusLabel = 'Tersedia sekarang';
             $noteClass   = 'is-ok';
-            $note        = 'Periode klaim sedang dibuka. Kamu bisa langsung mengklaim proyek ini.';
+            $note        = 'Periode klaim sedang dibuka. Buka detail proyek untuk melakukan klaim.';
         } else {
             $statusClass = 'badge-info';
             $statusLabel = 'Tersedia';
             $noteClass   = '';
-            $note        = 'Proyek masih tersedia. Tombol klaim aktif otomatis saat admin membuka periode Project War.';
+            $note        = 'Proyek masih tersedia. Buka detail untuk mempelajari proyek dan klaim saat periode aktif.';
         }
     ?>
     <article class="wl-card">
@@ -216,25 +216,29 @@ foreach ($wishlists as $w) {
             <p class="wl-note <?= e($noteClass) ?>"><?= e($note) ?></p>
 
             <div class="wl-actions">
-                <?php if ($canClaim): ?>
-                <form method="POST" action="/wishlists/<?= $projectId ?>/claim"
-                      data-confirm="Sistem akan memvalidasi ketersediaan proyek dan aturan satu proyek per semester. Pilihan tidak dapat dibatalkan setelah berhasil."
-                      data-confirm-title="Klaim proyek sekarang?"
-                      data-confirm-ok="Ya, klaim proyek"
-                      data-confirm-detail="<?= e($w['title']) ?>">
-                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
-                    <button type="submit" class="btn btn-primary btn-block"><?= icon('ticket') ?> Klaim Proyek Sekarang</button>
-                </form>
-                <?php elseif ($claimedByMe && !empty($w['my_claim_id'])): ?>
+                <?php if ($claimedByMe && !empty($w['my_claim_id'])): ?>
                 <a href="/claims/<?= (int) $w['my_claim_id'] ?>" class="btn btn-primary btn-block"><?= icon('ticket') ?> Lihat Tiket Klaim</a>
                 <?php elseif (!$isPublished): ?>
                 <span class="wl-disabled"><?= icon('ban') ?> Proyek tidak tersedia</span>
                 <?php elseif ($takenByOther): ?>
                 <span class="wl-disabled"><?= icon('lock') ?> Sudah diklaim mahasiswa lain</span>
+                <?php elseif (!$claimable): ?>
+                <span class="wl-disabled"><?= icon('lock') ?> Proyek belum dibuka untuk klaim</span>
+                <?php elseif (!$semesterMatches): ?>
+                <span class="wl-disabled"><?= icon('calendar') ?> Semester proyek tidak sesuai</span>
                 <?php elseif ($hasClaim): ?>
                 <span class="wl-disabled"><?= icon('check-circle') ?> Kamu sudah punya proyek semester ini</span>
+                <?php elseif ($warActive): ?>
+                <form method="POST" action="/wishlists/<?= $projectId ?>/claim"
+                      data-confirm="Klaim akan diproses sesuai ketentuan Project War."
+                      data-confirm-title="Klaim proyek ini?"
+                      data-confirm-ok="Ya, klaim proyek"
+                      data-confirm-detail="<?= e($w['title']) ?>">
+                    <input type="hidden" name="_token" value="<?= e($csrf) ?>">
+                    <button type="submit" class="btn btn-primary btn-block"><?= icon('ticket') ?> Klaim Proyek</button>
+                </form>
                 <?php else: ?>
-                <span class="wl-disabled"><?= icon('calendar') ?> Klaim dibuka saat Project War aktif</span>
+                <a href="/projects/<?= e($w['slug']) ?>" class="btn btn-outline btn-block"><?= icon('eye') ?> Lihat Detail Proyek</a>
                 <?php endif; ?>
 
                 <div class="wl-actions-row">

@@ -7,6 +7,8 @@ use App\Core\Auth;
 use App\Core\Session;
 use App\Models\Project;
 use App\Models\ProjectClaim;
+use App\Models\ProjectGroup;
+use App\Models\Semester;
 use App\Models\WarSetting;
 use App\Models\Wishlist;
 
@@ -19,24 +21,37 @@ class WishlistController extends Controller
         $this->wishlistModel = new Wishlist();
     }
 
+    private function activeGroupId(): int
+    {
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
+        return $groupId;
+    }
+
     public function index(): void
     {
         Auth::requireStudent();
 
+        $groupId = $this->activeGroupId();
         $user = Auth::user();
-        $groupId = (int) Auth::groupId();
 
         $warModel = new WarSetting();
         $claimModel = new ProjectClaim();
         $war = $warModel->current();
         $warActive = $warModel->isWarActive($war);
-        $semesterId = (int) ($war['active_semester_id'] ?? 0);
+        $studentSemester = (new Semester())->forStudent((int) Auth::id());
+        $semesterId = (int) ($studentSemester['id'] ?? 0);
 
-        $wishlists = $this->wishlistModel->getByGroup($groupId, $semesterId);
+        $wishlists = $this->wishlistModel->getForUser((int) Auth::id(), $groupId, $semesterId);
 
         $userClaim = null;
         if ($semesterId > 0) {
-            $userClaim = $claimModel->findByGroupAndSemester($groupId, $semesterId);
+            $userClaim = $claimModel->findForStudentAndSemester(
+                (int) Auth::id(),
+                $groupId,
+                $semesterId
+            );
         }
 
         $this->view('wishlists/index', [
@@ -46,6 +61,7 @@ class WishlistController extends Controller
             'war'       => $war,
             'warActive' => $warActive,
             'userClaim' => $userClaim,
+            'studentSemester' => $studentSemester,
             'csrf'      => Session::getCsrfToken(),
         ]);
     }
@@ -79,8 +95,8 @@ class WishlistController extends Controller
             return;
         }
 
-        if (!$this->wishlistModel->add((int) Auth::groupId(), (int) Auth::id(), $id)) {
-            Session::flash('error', 'Wishlist kelompok tidak dapat diperbarui. Muat ulang halaman dan coba lagi.');
+        if (!$this->wishlistModel->add($this->activeGroupId(), (int) Auth::id(), $id)) {
+            Session::flash('error', 'Wishlist tidak dapat diperbarui. Muat ulang halaman dan coba lagi.');
             $this->redirect($this->resolveBackUrl('/projects'));
             return;
         }
@@ -97,7 +113,7 @@ class WishlistController extends Controller
             $this->backWithError('Token keamanan tidak valid.');
         }
 
-        $this->wishlistModel->remove((int) Auth::groupId(), (int) $projectId);
+        $this->wishlistModel->remove($this->activeGroupId(), (int) Auth::id(), (int) $projectId);
 
         Session::flash('success', 'Proyek dihapus dari wishlist.');
         $this->redirect($this->resolveBackUrl('/wishlists'));
@@ -118,10 +134,11 @@ class WishlistController extends Controller
             $this->backWithError('Token keamanan tidak valid.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
+
         $id = (int) $projectId;
 
-        if (!$this->wishlistModel->isWishlisted($groupId, $id)) {
+        if (!$this->wishlistModel->isWishlisted($groupId, $id, (int) Auth::id())) {
             Session::flash('error', 'Proyek ini tidak ada di wishlist kamu.');
             $this->redirect('/wishlists');
             return;

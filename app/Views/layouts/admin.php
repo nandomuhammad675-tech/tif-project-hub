@@ -7,6 +7,7 @@ $adminAvatar = !empty($user['avatar']) ? ImageUploader::avatarUrl($user['avatar'
 $sectionTitle = 'Dashboard';
 if ($is('/admin/projects')) $sectionTitle = 'Kelola Proyek';
 elseif ($is('/admin/students')) $sectionTitle = 'Mahasiswa';
+elseif ($is('/admin/academic-settings')) $sectionTitle = 'Pengaturan Akademik';
 elseif ($is('/admin/war')) $sectionTitle = 'Project War';
 elseif ($is('/admin/claims')) $sectionTitle = 'Tiket Klaim';
 elseif ($is('/admin/violations')) $sectionTitle = 'Pelanggaran';
@@ -21,7 +22,6 @@ $ico = [
     'war'      => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>',
     'alert'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>',
     'menu'     => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
-    'globe'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>',
 ];
 ?>
 <!DOCTYPE html>
@@ -604,6 +604,7 @@ $ico = [
             <a href="/admin" class="<?= $is('/admin', true) ? 'active' : '' ?>"><?= $ico['dash'] ?> Dashboard</a>
             <a href="/admin/projects" class="<?= $is('/admin/projects') ? 'active' : '' ?>"><?= $ico['projects'] ?> Proyek</a>
             <a href="/admin/students" class="<?= $is('/admin/students') ? 'active' : '' ?>"><?= $ico['users'] ?> Mahasiswa</a>
+            <a href="/admin/academic-settings" class="<?= $is('/admin/academic-settings') ? 'active' : '' ?>"><?= icon('calendar') ?> Pengaturan Akademik</a>
             <a href="/admin/war" class="<?= $is('/admin/war') ? 'active' : '' ?>"><?= $ico['war'] ?> Project War</a>
             <a href="/admin/claims" class="<?= $is('/admin/claims') ? 'active' : '' ?>"><?= $ico['ticket'] ?> Tiket Klaim</a>
             <a href="/admin/violations" class="<?= $is('/admin/violations') ? 'active' : '' ?>"><?= $ico['alert'] ?> Pelanggaran</a>

@@ -78,110 +78,12 @@ class AuthController extends Controller
 
         if (($user['role'] ?? '') === 'mahasiswa') {
             $group = (new ProjectGroup())->resolveLoginGroup((int) $user['id']);
-            if (!$group) {
-                Session::flash('error', 'Akun mahasiswa ini sudah menjadi anggota kelompok. Gunakan email dan password akun kelompok untuk login.');
-                Session::flash('old_email', $email);
-                $this->redirect('/login');
-            }
-            $user['group_id'] = (int) $group['id'];
+            $user['group_id'] = $group ? (int) $group['id'] : null;
         }
 
         Auth::login($user);
         Session::flash('welcome', $user['name']);
         Auth::redirectByRole();
-    }
-
-    /**
-     * Tampilkan halaman register
-     */
-    public function showRegister(): void
-    {
-        if (Auth::check()) {
-            Auth::redirectByRole();
-        }
-
-        $this->view('auth/register', [
-            'title' => 'Daftar - TIF Hub',
-            'csrf'  => Session::getCsrfToken(),
-        ], null);
-    }
-
-    /**
-     * Proses register mahasiswa
-     */
-    public function register(): void
-    {
-        if (!$this->validateCsrf()) {
-            $this->backWithError('Token keamanan tidak valid. Silakan coba lagi.');
-        }
-
-        $nim      = trim($this->input('nim', ''));
-        $name     = trim($this->input('name', ''));
-        $email    = trim($this->input('email', ''));
-        $password = $this->input('password', '');
-        $passwordConfirm = $this->input('password_confirm', '');
-        $class    = trim($this->input('class', ''));
-        $semester = (int) $this->input('semester', 1);
-
-        // Validasi
-        $errors = [];
-
-        if ($nim === '') {
-            $errors[] = 'NIM wajib diisi.';
-        } elseif ($this->userModel->findByNim($nim)) {
-            $errors[] = 'NIM sudah terdaftar.';
-        }
-
-        if ($name === '') {
-            $errors[] = 'Nama wajib diisi.';
-        }
-
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = 'Email tidak valid.';
-        } elseif (!email_domain_allowed($email)) {
-            $errors[] = email_domain_hint();
-        } elseif ($this->userModel->findByEmail($email)) {
-            $errors[] = 'Email sudah terdaftar.';
-        }
-
-        if (strlen($password) < 6) {
-            $errors[] = 'Password minimal 6 karakter.';
-        }
-
-        if ($password !== $passwordConfirm) {
-            $errors[] = 'Konfirmasi password tidak cocok.';
-        }
-
-        if ($semester < 1 || $semester > 5) {
-            $semester = 1;
-        }
-
-        if (!empty($errors)) {
-            Session::flash('error', implode(' ', $errors));
-            Session::flash('old', [
-                'nim' => $nim,
-                'name' => $name,
-                'email' => $email,
-                'class' => $class,
-                'semester' => $semester,
-            ]);
-            $this->redirect('/register');
-        }
-
-        // Buat akun mahasiswa
-        $this->userModel->createUser([
-            'nim'      => $nim,
-            'name'     => $name,
-            'email'    => $email,
-            'password' => $password,
-            'role'     => 'mahasiswa',
-            'class'    => $class ?: null,
-            'semester' => $semester,
-            'status'   => 'active',
-        ]);
-
-        Session::flash('success', 'Registrasi berhasil! Silakan login dengan akun Anda.');
-        $this->redirect('/login');
     }
 
     /**

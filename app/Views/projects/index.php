@@ -23,7 +23,7 @@ $catalogUrl = function (array $override = []) use ($filters, $sort): string {
 $availabilityOptions = [
     ''          => 'Semua',
     'available' => 'Tersedia',
-    'taken'     => 'Sudah dikerjakan',
+    'taken'     => 'Sudah Diklaim',
 ];
 $sortOptions = [
     'newest'  => 'Terbaru',
@@ -308,7 +308,12 @@ $csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
     <?php foreach ($projects as $p) {
         $opts = [
             'show_wishlist' => true,
+            'show_claim'    => true,
             'wishlisted'    => isset($wishlistSet[(int) $p['id']]),
+            'student_semester_id' => (int) ($studentSemesterId ?? 0),
+            'user_claim'    => $userClaim ?? null,
+            'has_claim'     => !empty($hasClaim),
+            'war_active'    => !empty($warActive),
             'csrf'          => $csrfToken,
             'back'          => $currentBack,
         ];

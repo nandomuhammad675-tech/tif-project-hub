@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDOException;
 
 /**
  * User Model
@@ -59,6 +60,110 @@ class User extends Model
         return $this->create($data);
     }
 
+    public function createManagedStudent(array $data): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "INSERT INTO users
+                    (nim, name, email, password, role, class, semester, admission_year,
+                     entry_term, program, status, academic_status, must_change_password,
+                     created_at, updated_at)
+                 VALUES (?, ?, ?, ?, 'mahasiswa', ?, ?, ?, ?, ?, ?, ?, 1, NOW(), NOW())"
+            );
+            $stmt->execute([
+                $data['nim'],
+                $data['name'],
+                $data['email'],
+                $this->hashPassword($data['nim']),
+                $data['class'],
+                $data['semester'],
+                $data['admission_year'],
+                $data['entry_term'] ?? 'Ganjil',
+                $data['program'],
+                $data['status'],
+                $data['academic_status'],
+            ]);
+            $id = (int) $this->db->lastInsertId();
+            $this->db->commit();
+            return ['id' => $id];
+        } catch (PDOException $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updateManagedStudent(int $id, array $data): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "UPDATE users
+                 SET nim = ?, name = ?, email = ?, class = ?, semester = ?, admission_year = ?,
+                     entry_term = ?, program = ?, status = ?, academic_status = ?, updated_at = NOW()
+                 WHERE id = ? AND role = 'mahasiswa'"
+            );
+            $updated = $stmt->execute([
+                $data['nim'],
+                $data['name'],
+                $data['email'],
+                $data['class'],
+                $data['semester'],
+                $data['admission_year'],
+                $data['entry_term'],
+                $data['program'],
+                $data['status'],
+                $data['academic_status'],
+                $id,
+            ]);
+
+            if ($data['status'] !== 'active' || $data['academic_status'] !== 'aktif') {
+                $this->db->prepare(
+                    "UPDATE group_invitations
+                     SET status = 'cancelled', resolved_at = NOW()
+                     WHERE invitee_user_id = ? AND status = 'pending'"
+                )->execute([$id]);
+            }
+
+            $this->db->commit();
+            return $updated;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function resetManagedStudentPassword(int $id): bool
+    {
+        $student = $this->find($id);
+        if (!$student || ($student['role'] ?? '') !== 'mahasiswa') {
+            return false;
+        }
+
+        $stmt = $this->db->prepare(
+            "UPDATE users
+             SET password = ?, must_change_password = 1, updated_at = NOW()
+             WHERE id = ? AND role = 'mahasiswa'"
+        );
+        return $stmt->execute([$this->hashPassword((string) $student['nim']), $id])
+            && $stmt->rowCount() === 1;
+    }
+
+    public function updateStudentPassword(int $id, string $password): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE users
+             SET password = ?, must_change_password = 0, updated_at = NOW()
+             WHERE id = ? AND role = 'mahasiswa'"
+        );
+        return $stmt->execute([$this->hashPassword($password), $id])
+            && $stmt->rowCount() === 1;
+    }
+
     /**
      * Ambil semua mahasiswa aktif
      */
@@ -85,14 +190,37 @@ class User extends Model
 
     public function getStudents(): array
     {
+        $period = Semester::currentPeriod();
         $stmt = $this->db->prepare(
-            "SELECT id, nim, name, email, class, semester, status, avatar, created_at
-             FROM users 
+            "SELECT u.id, u.nim, u.name, u.email, u.class, u.semester, u.status, u.avatar,
+                    u.admission_year, u.entry_term, u.program, u.academic_status, u.created_at
+             FROM users u
              WHERE role = 'mahasiswa' 
-             ORDER BY name ASC"
+             ORDER BY u.name ASC"
         );
         $stmt->execute();
-        return $stmt->fetchAll();
+        $students = $stmt->fetchAll();
+        foreach ($students as &$student) {
+            $student['computed_semester'] = null;
+
+            if (empty($student['admission_year'])) {
+                $student['semester_label'] = 'Perlu dilengkapi Admin';
+                continue;
+            }
+
+            $number = Semester::numberForAdmission(
+                (int) $student['admission_year'],
+                (string) ($student['entry_term'] ?: 'Ganjil'),
+                (string) $period['academic_year'],
+                (string) $period['term']
+            );
+            $student['computed_semester'] = $number !== null && $number <= 8 ? $number : null;
+            $student['semester_label'] = $number === null
+                ? 'Belum Memulai'
+                : ($number > 8 ? 'Di atas semester 8' : 'Semester ' . $number);
+        }
+        unset($student);
+        return $students;
     }
 
     /**

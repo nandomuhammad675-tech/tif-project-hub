@@ -9,9 +9,11 @@ use App\Models\User;
 use App\Models\Project;
 use App\Models\Category;
 use App\Models\Semester;
+use App\Models\AcademicPeriod;
 use App\Models\WarSetting;
 use App\Models\ProjectClaim;
 use App\Models\ClaimViolation;
+use App\Models\IntegrityDocument;
 use App\Helpers\ImageUploader;
 
 class AdminController extends Controller
@@ -326,6 +328,65 @@ class AdminController extends Controller
         Auth::requireAdmin();
         $userModel = new User();
         $allStudents = $userModel->getStudents();
+        $studentsNeedingCohort = count(array_filter(
+            $allStudents,
+            static fn(array $student): bool => empty($student['admission_year'])
+        ));
+        $filters = [
+            'q' => trim((string) $this->query('q', '')),
+            'admission_year' => trim((string) $this->query('admission_year', '')),
+            'semester' => trim((string) $this->query('semester', '')),
+            'academic_status' => trim((string) $this->query('academic_status', '')),
+            'account_status' => trim((string) $this->query('account_status', '')),
+        ];
+        $allAdmissionYears = [];
+        foreach ($allStudents as $student) {
+            if (!empty($student['admission_year'])) {
+                $allAdmissionYears[(string) $student['admission_year']] = true;
+            }
+        }
+        $admissionYears = array_keys($allAdmissionYears);
+        rsort($admissionYears);
+        $searchTerm = mb_strtolower($filters['q'], 'UTF-8');
+        $allStudents = array_values(array_filter($allStudents, static function (array $student) use ($filters, $searchTerm): bool {
+            if ($searchTerm !== '') {
+                $searchable = mb_strtolower(implode(' ', [
+                    (string) ($student['name'] ?? ''),
+                    (string) ($student['nim'] ?? ''),
+                    (string) ($student['email'] ?? ''),
+                ]), 'UTF-8');
+                if (!str_contains($searchable, $searchTerm)) {
+                    return false;
+                }
+            }
+            if ($filters['admission_year'] !== '') {
+                if ($filters['admission_year'] === 'missing') {
+                    if (!empty($student['admission_year'])) {
+                        return false;
+                    }
+                } elseif ((string) ($student['admission_year'] ?? '') !== $filters['admission_year']) {
+                    return false;
+                }
+            }
+            if ($filters['semester'] !== '') {
+                if ($filters['semester'] === 'not_started') {
+                    if (($student['semester_label'] ?? '') !== 'Belum Memulai') {
+                        return false;
+                    }
+                } elseif ((string) ($student['computed_semester'] ?? '') !== $filters['semester']) {
+                    return false;
+                }
+            }
+            if ($filters['academic_status'] !== ''
+                && (string) ($student['academic_status'] ?? '') !== $filters['academic_status']) {
+                return false;
+            }
+            if ($filters['account_status'] !== ''
+                && (string) ($student['status'] ?? '') !== $filters['account_status']) {
+                return false;
+            }
+            return true;
+        }));
 
         $perPageRaw = (string) $this->query('per_page', '10');
         $perPage = in_array($perPageRaw, ['10', '50', '100', 'all'], true) ? $perPageRaw : '10';
@@ -336,18 +397,332 @@ class AdminController extends Controller
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $limit;
         $students = $limit > 0 ? array_slice($allStudents, $offset, $limit) : [];
-
         $this->view('admin/students/index', [
             'title'       => 'Kelola Mahasiswa - TIF Hub',
             'user'        => Auth::user(),
             'students'    => $students,
             'totalStudents' => $total,
+            'filters' => $filters,
+            'admissionYears' => $admissionYears,
+            'studentsNeedingCohort' => $studentsNeedingCohort,
             'perPage'     => $perPage,
             'page'        => $page,
             'totalPages'  => $totalPages,
             'firstShown'  => $total ? $offset + 1 : 0,
             'lastShown'   => $total ? min($offset + $limit, $total) : 0,
         ]);
+    }
+
+    public function studentCreate(): void
+    {
+        Auth::requireAdmin();
+        $old = Session::flash('old');
+        $errors = Session::flash('field_errors');
+        $this->view('admin/students/form', [
+            'title' => 'Tambah Mahasiswa - TIF Hub',
+            'user' => Auth::user(),
+            'student' => null,
+            'old' => is_array($old) ? $old : [],
+            'errors' => is_array($errors) ? $errors : [],
+            'academicPeriod' => Semester::currentPeriod(),
+            'csrf' => Session::getCsrfToken(),
+        ]);
+    }
+
+    public function studentStore(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $data = $this->studentFormData();
+        $errors = $this->validateStudentData($data);
+        $period = Semester::currentPeriod();
+        if (!$errors) {
+            $number = Semester::numberForAdmission(
+                (int) $data['admission_year'],
+                (string) $data['entry_term'],
+                (string) $period['academic_year'],
+                (string) $period['term']
+            );
+            $data['semester'] = $number !== null && $number <= 8 ? $number : null;
+        }
+        if ($errors) {
+            $this->studentFormError($errors, $data, '/admin/students/create');
+        }
+
+        $userModel = new User();
+        if ($userModel->findByNim($data['nim'])) {
+            $errors['nim'] = 'NIM sudah digunakan.';
+        }
+        if ($userModel->findByEmail($data['email'])) {
+            $errors['email'] = 'Email sudah digunakan.';
+        }
+        if ($errors) {
+            $this->studentFormError($errors, $data, '/admin/students/create');
+        }
+
+        try {
+            $created = $userModel->createManagedStudent($data);
+        } catch (\PDOException $e) {
+            error_log('[AdminController::studentStore] ' . $e->getMessage());
+            Session::flash('error', 'Akun mahasiswa tidak dapat dibuat. Periksa kembali NIM dan email, lalu coba lagi.');
+            Session::flash('old', $data);
+            $this->redirect('/admin/students/create');
+            return;
+        }
+
+        Session::flash('success', 'Akun mahasiswa berhasil dibuat. Password awal menggunakan NIM dan wajib diganti saat login pertama.');
+        $this->redirect('/admin/students/' . $created['id']);
+    }
+
+    public function studentEdit(string $id): void
+    {
+        Auth::requireAdmin();
+        $student = (new User())->find((int) $id);
+        if (!$student || ($student['role'] ?? '') !== 'mahasiswa') {
+            Session::flash('error', 'Mahasiswa tidak ditemukan.');
+            $this->redirect('/admin/students');
+        }
+
+        $old = Session::flash('old');
+        $errors = Session::flash('field_errors');
+        $this->view('admin/students/form', [
+            'title' => 'Edit Mahasiswa - TIF Hub',
+            'user' => Auth::user(),
+            'student' => $student,
+            'old' => is_array($old) ? $old : [],
+            'errors' => is_array($errors) ? $errors : [],
+            'academicPeriod' => Semester::currentPeriod(),
+            'csrf' => Session::getCsrfToken(),
+        ]);
+    }
+
+    public function studentUpdate(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $userModel = new User();
+        $student = $userModel->find((int) $id);
+        if (!$student || ($student['role'] ?? '') !== 'mahasiswa') {
+            Session::flash('error', 'Mahasiswa tidak ditemukan.');
+            $this->redirect('/admin/students');
+        }
+
+        $data = $this->studentFormData();
+        $errors = $this->validateStudentData($data);
+        $period = Semester::currentPeriod();
+        if (!$errors) {
+            $number = Semester::numberForAdmission(
+                (int) $data['admission_year'],
+                (string) $data['entry_term'],
+                (string) $period['academic_year'],
+                (string) $period['term']
+            );
+            $data['semester'] = $number !== null && $number <= 8 ? $number : null;
+        }
+
+        $existingNim = $userModel->findByNim($data['nim']);
+        if ($existingNim && (int) $existingNim['id'] !== (int) $id) {
+            $errors['nim'] = 'NIM sudah digunakan.';
+        }
+        $existingEmail = $userModel->findByEmail($data['email']);
+        if ($existingEmail && (int) $existingEmail['id'] !== (int) $id) {
+            $errors['email'] = 'Email sudah digunakan.';
+        }
+        if ($errors) {
+            $this->studentFormError($errors, $data, '/admin/students/' . (int) $id . '/edit');
+        }
+
+        try {
+            $userModel->updateManagedStudent((int) $id, $data);
+        } catch (\PDOException $e) {
+            error_log('[AdminController::studentUpdate] ' . $e->getMessage());
+            Session::flash('error', 'Perubahan tidak dapat disimpan. Periksa kembali NIM dan email.');
+            Session::flash('old', $data);
+            $this->redirect('/admin/students/' . (int) $id . '/edit');
+            return;
+        }
+
+        $this->redirectWithSuccess('/admin/students/' . (int) $id, 'Data mahasiswa berhasil diperbarui.');
+    }
+
+    public function studentResetPassword(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid.');
+        }
+
+        $reset = (new User())->resetManagedStudentPassword((int) $id);
+        if (!$reset) {
+            Session::flash('error', 'Mahasiswa tidak ditemukan.');
+            $this->redirect('/admin/students');
+        }
+
+        Session::flash('success', 'Password direset ke NIM mahasiswa. Mahasiswa wajib menggantinya saat login berikutnya.');
+        $this->redirect('/admin/students/' . (int) $id);
+    }
+
+    public function academicSettings(): void
+    {
+        Auth::requireAdmin();
+        $academicPeriodModel = new AcademicPeriod();
+        $editCalendarId = max(0, (int) $this->query('calendar_id', 0));
+        $this->view('admin/academic_settings', [
+            'title' => 'Pengaturan Akademik - TIF Hub',
+            'user' => Auth::user(),
+            'academicPeriod' => $academicPeriodModel->current(),
+            'calendarEntries' => $academicPeriodModel->calendarEntries(),
+            'editCalendarEntry' => $editCalendarId > 0
+                ? $academicPeriodModel->findCalendarEntry($editCalendarId)
+                : null,
+            'academicPeriodOld' => Session::flash('academic_period_old'),
+            'academicPeriodErrors' => Session::flash('academic_period_errors'),
+            'csrf' => Session::getCsrfToken(),
+        ]);
+    }
+
+    public function academicSettingsUpdate(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid.');
+        }
+
+        $data = [
+            'calendar_id' => trim((string) $this->input('calendar_id', '')),
+            'academic_year' => trim((string) $this->input('academic_year', '')),
+            'term' => trim((string) $this->input('term', '')),
+            'starts_on' => trim((string) $this->input('starts_on', '')),
+            'ends_on' => trim((string) $this->input('ends_on', '')),
+        ];
+        $errors = [];
+        if (!preg_match('/^(\d{4})\/(\d{4})$/', $data['academic_year'], $yearParts)
+            || (int) $yearParts[2] !== (int) $yearParts[1] + 1) {
+            $errors['academic_year'] = 'Gunakan format tahun akademik berurutan, misalnya 2026/2027.';
+        }
+        if (!in_array($data['term'], ['Ganjil', 'Genap'], true)) {
+            $errors['term'] = 'Pilih periode Ganjil atau Genap.';
+        }
+        foreach (['starts_on', 'ends_on'] as $dateField) {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $data[$dateField]);
+            if ($data[$dateField] === '' || !$date || $date->format('Y-m-d') !== $data[$dateField]) {
+                $errors[$dateField] = 'Tanggal resmi wajib diisi dengan format yang valid.';
+            }
+        }
+        if ($data['calendar_id'] !== ''
+            && (!ctype_digit($data['calendar_id']) || (int) $data['calendar_id'] < 1)) {
+            $errors['calendar_id'] = 'Jadwal kalender tidak valid.';
+            $data['calendar_id'] = '';
+        }
+        $settingsUrl = '/admin/academic-settings'
+            . ($data['calendar_id'] !== '' ? '?calendar_id=' . (int) $data['calendar_id'] : '')
+            . '#academic-settings';
+        if (!$errors && $data['ends_on'] < $data['starts_on']) {
+            $errors['ends_on'] = 'Tanggal akhir tidak boleh sebelum tanggal mulai.';
+        }
+        if ($errors) {
+            Session::flash('error', 'Periksa rentang tanggal kalender akademik.');
+            Session::flash('academic_period_errors', $errors);
+            Session::flash('academic_period_old', $data);
+            $this->redirect($settingsUrl);
+        }
+
+        try {
+            (new AcademicPeriod())->saveCalendarEntry([
+                'academic_year' => $data['academic_year'],
+                'term' => $data['term'],
+                'starts_on' => $data['starts_on'],
+                'ends_on' => $data['ends_on'],
+            ], (int) Auth::id(), $data['calendar_id'] !== '' ? (int) $data['calendar_id'] : null);
+        } catch (\DomainException $e) {
+            Session::flash('error', $e->getMessage());
+            Session::flash('academic_period_errors', ['calendar_id' => $e->getMessage()]);
+            Session::flash('academic_period_old', $data);
+            $this->redirect($settingsUrl);
+            return;
+        } catch (\OutOfBoundsException $e) {
+            $data['calendar_id'] = '';
+            Session::flash('error', $e->getMessage());
+            Session::flash('academic_period_errors', ['calendar_id' => $e->getMessage()]);
+            Session::flash('academic_period_old', $data);
+            $this->redirect('/admin/academic-settings');
+            return;
+        } catch (\Throwable $e) {
+            error_log('[AdminController::academicSettingsUpdate] ' . $e->getMessage());
+            Session::flash('error', 'Jadwal kalender akademik gagal disimpan. Periksa migrasi dan koneksi database.');
+            Session::flash('academic_period_old', $data);
+            $this->redirect($settingsUrl);
+            return;
+        }
+        $this->redirectWithSuccess('/admin/academic-settings', 'Jadwal kalender akademik berhasil disimpan.');
+    }
+
+    private function studentFormData(): array
+    {
+        $status = (string) $this->input('status', 'active');
+        $academicStatus = (string) $this->input('academic_status', 'aktif');
+        return [
+            'nim' => trim((string) $this->input('nim', '')),
+            'name' => trim((string) $this->input('name', '')),
+            'email' => strtolower(trim((string) $this->input('email', ''))),
+            'class' => trim((string) $this->input('class', '')),
+            'admission_year' => trim((string) $this->input('admission_year', '')),
+            'entry_term' => trim((string) $this->input('entry_term', 'Ganjil')),
+            'program' => trim((string) $this->input('program', '')),
+            'status' => in_array($status, ['active', 'inactive'], true) ? $status : '',
+            'academic_status' => in_array($academicStatus, ['aktif', 'tidak_aktif', 'mengundurkan_diri', 'belum_membayar_ukt'], true)
+                ? $academicStatus
+                : '',
+            'semester' => null,
+        ];
+    }
+
+    private function validateStudentData(array $data): array
+    {
+        $errors = [];
+        if ($data['nim'] === '' || mb_strlen($data['nim']) > 20) {
+            $errors['nim'] = 'NIM wajib diisi dan maksimal 20 karakter.';
+        }
+        if ($data['name'] === '' || mb_strlen($data['name']) < 3 || mb_strlen($data['name']) > 100) {
+            $errors['name'] = 'Nama wajib diisi (3–100 karakter).';
+        }
+        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($data['email']) > 150) {
+            $errors['email'] = 'Email tidak valid atau melebihi 150 karakter.';
+        }
+        if (!preg_match('/^\d{4}$/', $data['admission_year'])
+            || (int) $data['admission_year'] < 2000 || (int) $data['admission_year'] > (int) date('Y') + 1) {
+            $errors['admission_year'] = 'Tahun angkatan tidak valid.';
+        }
+        if (!in_array($data['entry_term'], ['Ganjil', 'Genap'], true)) {
+            $errors['entry_term'] = 'Semester awal masuk tidak valid.';
+        }
+        if ($data['program'] === '' || mb_strlen($data['program']) > 150) {
+            $errors['program'] = 'Program studi wajib diisi (maksimal 150 karakter).';
+        }
+        if (mb_strlen($data['class']) > 20) {
+            $errors['class'] = 'Kelas maksimal 20 karakter.';
+        }
+        if ($data['status'] === '') {
+            $errors['status'] = 'Status akun tidak valid.';
+        }
+        if ($data['academic_status'] === '') {
+            $errors['academic_status'] = 'Status mahasiswa tidak valid.';
+        }
+        return $errors;
+    }
+
+    private function studentFormError(array $errors, array $data, string $redirect): void
+    {
+        Session::flash('error', 'Periksa kembali data mahasiswa.');
+        Session::flash('field_errors', $errors);
+        Session::flash('old', $data);
+        $this->redirect($redirect);
     }
 
     public function studentShow(string $id): void
@@ -362,6 +737,8 @@ class AdminController extends Controller
             return;
         }
 
+        $semester = (new Semester())->forStudent((int) $id);
+        $student['semester_display'] = $semester['name'] ?? 'Belum Memulai';
         $this->view('admin/students/show', [
             'title'   => 'Detail Mahasiswa - TIF Hub',
             'user'    => Auth::user(),
@@ -622,6 +999,7 @@ class AdminController extends Controller
         Auth::requireAdmin();
         $warModel = new WarSetting();
         $claimModel = new ProjectClaim();
+        $integrityModel = new IntegrityDocument();
         $war = $warModel->current();
         $semesterId = (int) ($war['active_semester_id'] ?? ((new Semester())->allOrdered()[0]['id'] ?? 1));
         $claimedCount = $semesterId ? $claimModel->countClaimedInSemester($semesterId) : 0;
@@ -639,6 +1017,7 @@ class AdminController extends Controller
             'semesters'      => $semesters,
             'activeSemesterId' => $activeSemesterId,
             'csrf'           => Session::getCsrfToken(),
+            'integrityDocuments' => $integrityModel->getAllDocuments(),
         ]);
     }
 
@@ -683,6 +1062,85 @@ class AdminController extends Controller
         $warModel->updateSettings($data, (int) Auth::id());
         Session::flash('success', 'Pengaturan Project War disimpan.');
         $this->redirect('/admin/war');
+    }
+
+    public function integrityUpload(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $file = $_FILES['pakta_document'] ?? null;
+        if (!is_array($file)) {
+            $file = ['error' => UPLOAD_ERR_NO_FILE];
+        }
+        $result = (new IntegrityDocument())->upload(
+            $file,
+            (int) Auth::id(),
+            (string) $this->input('title', ''),
+            (string) $this->input('description', '')
+        );
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityPublish(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->publish((int) $id, (int) Auth::id());
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityUnpublish(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->unpublish((int) $id);
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityDelete(string $id): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            Session::flash('error', 'Token keamanan tidak valid.');
+            $this->redirect('/admin/war');
+        }
+        $result = (new IntegrityDocument())->deleteDraft((int) $id);
+        Session::flash($result['success'] ? 'success' : 'error', $result['message']);
+        $this->redirect('/admin/war');
+    }
+
+    public function integrityView(string $id): void
+    {
+        Auth::requireAdmin();
+        $stmt = \App\Core\Database::getInstance()->prepare(
+            'SELECT * FROM integrity_documents WHERE id = ?'
+        );
+        $stmt->execute([(int) $id]);
+        $document = $stmt->fetch();
+        $path = $document ? (new IntegrityDocument())->storagePath($document) : null;
+        if (!$path) {
+            http_response_code(404);
+            echo 'Dokumen tidak ditemukan.';
+            return;
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9_.-]/', '_', (string) $document['original_name']) . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     public function claims(): void

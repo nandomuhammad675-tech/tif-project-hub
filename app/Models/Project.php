@@ -19,6 +19,21 @@ class Project extends Model
         'updated_at',
     ];
 
+    private function memberCountSql(?int $claimSemesterId): string
+    {
+        if ($claimSemesterId !== null) {
+            $semesterId = max(0, $claimSemesterId);
+            return "(SELECT COUNT(*) FROM project_claims pc
+                    WHERE pc.project_id = p.id
+                      AND pc.semester_id = CASE WHEN p.is_all_semesters = 1 THEN {$semesterId} ELSE p.semester_id END
+                      AND pc.claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
+                      AND pc.claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
+                      AND pc.status = 'claimed')";
+        }
+
+        return '(SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id AND pm.removed_at IS NULL)';
+    }
+
     public function updateStudentFields(int $projectId, array $data): bool
     {
         $allowed = array_intersect_key($data, array_flip(self::STUDENT_EDITABLE_FIELDS));
@@ -29,10 +44,17 @@ class Project extends Model
         return $this->update($projectId, $allowed);
     }
 
-    public function getPublished(array $filters = [], string $sort = 'newest', int $limit = 12, int $offset = 0): array
+    public function getPublished(
+        array $filters = [],
+        string $sort = 'newest',
+        int $limit = 12,
+        int $offset = 0,
+        ?int $claimSemesterId = null
+    ): array
     {
         $where = ['p.is_published = 1'];
         $params = [];
+        $memberCountSql = $this->memberCountSql($claimSemesterId);
 
         if (!empty($filters['q'])) {
             $where[] = '(p.title LIKE ? OR p.description LIKE ? OR p.technologies LIKE ? OR p.short_desc LIKE ?)';
@@ -55,12 +77,12 @@ class Project extends Model
             $where[] = 'p.technologies LIKE ?';
             $params[] = '%' . $filters['tech'] . '%';
         }
-        // Filter status: available = belum ada anggota, taken = sudah ada anggota
+        // Student-facing status is scoped to the student's semester claim history.
         if (!empty($filters['availability'])) {
             if ($filters['availability'] === 'available') {
-                $where[] = '(SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) = 0';
+                $where[] = "{$memberCountSql} = 0";
             } elseif ($filters['availability'] === 'taken') {
-                $where[] = '(SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) > 0';
+                $where[] = "{$memberCountSql} > 0";
             }
         }
 
@@ -73,7 +95,7 @@ class Project extends Model
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon, c.slug AS category_slug,
                        CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                        s.code AS semester_code,
-                       (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
+                       {$memberCountSql} AS member_count
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
                 LEFT JOIN semesters s ON s.id = p.semester_id
@@ -86,10 +108,11 @@ class Project extends Model
         return $stmt->fetchAll();
     }
 
-    public function countPublished(array $filters = []): int
+    public function countPublished(array $filters = [], ?int $claimSemesterId = null): int
     {
         $where = ['p.is_published = 1'];
         $params = [];
+        $memberCountSql = $this->memberCountSql($claimSemesterId);
 
         if (!empty($filters['q'])) {
             $where[] = '(p.title LIKE ? OR p.description LIKE ? OR p.technologies LIKE ? OR p.short_desc LIKE ?)';
@@ -114,9 +137,9 @@ class Project extends Model
         }
         if (!empty($filters['availability'])) {
             if ($filters['availability'] === 'available') {
-                $where[] = '(SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) = 0';
+                $where[] = "{$memberCountSql} = 0";
             } elseif ($filters['availability'] === 'taken') {
-                $where[] = '(SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) > 0';
+                $where[] = "{$memberCountSql} > 0";
             }
         }
 
@@ -126,12 +149,13 @@ class Project extends Model
         return (int) $stmt->fetchColumn();
     }
 
-    public function findBySlug(string $slug): ?array
+    public function findBySlug(string $slug, ?int $claimSemesterId = null): ?array
     {
+        $memberCountSql = $this->memberCountSql($claimSemesterId);
         $sql = "SELECT p.*, c.name AS category_name, c.icon AS category_icon,
                        CASE WHEN p.is_all_semesters = 1 THEN 'Semua Semester' ELSE s.name END AS semester_name,
                        s.code AS semester_code,
-                       (SELECT COUNT(*) FROM project_members pm WHERE pm.project_id = p.id) AS member_count
+                       {$memberCountSql} AS member_count
                 FROM projects p
                 LEFT JOIN categories c ON c.id = p.category_id
                 LEFT JOIN semesters s ON s.id = p.semester_id
@@ -164,6 +188,8 @@ class Project extends Model
         $stmt = $this->db->prepare(
             "SELECT id FROM project_claims
              WHERE project_id = ? AND group_id = ? AND semester_id = ? AND status = 'claimed'
+               AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
+               AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
              LIMIT 1"
         );
         $stmt->execute([$projectId, $groupId, $semesterId]);
@@ -240,7 +266,7 @@ class Project extends Model
         $sql = "SELECT s.id, s.name, s.code, COUNT(p.id) AS total
                 FROM semesters s
                 LEFT JOIN projects p ON (p.semester_id = s.id OR p.is_all_semesters = 1) AND p.is_published = 1
-                WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
+                WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8')
                 GROUP BY s.id
                 ORDER BY s.id ASC";
         return $this->db->query($sql)->fetchAll();
@@ -286,7 +312,7 @@ class Project extends Model
             "SELECT s.id, s.name, COUNT(p.id) AS total
              FROM semesters s
              LEFT JOIN projects p ON (p.semester_id = s.id OR p.is_all_semesters = 1)
-             WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5')
+             WHERE s.code IN ('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8')
              GROUP BY s.id, s.name
              ORDER BY s.id ASC"
         )->fetchAll();
