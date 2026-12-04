@@ -184,6 +184,16 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
         border: 1px solid var(--border);
         box-shadow: var(--shadow-md);
     }
+    @media (max-width: 640px) {
+        .pf-steps { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .35rem; scrollbar-width: none; }
+        .pf-steps::-webkit-scrollbar { display: none; }
+        .pf-step { flex-shrink: 0; }
+        .mp-step, .mp-pick { padding: .95rem .9rem; }
+        .mp-title { flex-wrap: wrap; }
+        .mp-item { flex-wrap: wrap; }
+        .pf-actions-bar { padding: .85rem 1rem; }
+        .pf-actions-bar .btn { flex: 1 1 130px; justify-content: center; }
+    }
 </style>
 <a href="/admin/projects" class="back-link"><?= icon('arrow-left') ?> Kembali ke daftar proyek</a>
 <div class="adm-head adm-spot mt-2" data-reveal="up">

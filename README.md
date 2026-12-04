@@ -20,16 +20,39 @@ Konsep: **Marketplace Proyek + Sistem Tiket** (bukan CRUD kampus biasa).
 - Detail proyek + link GitHub & demo
 - Tiket klaim Project War untuk mahasiswa atau kelompok
 - Profil + daftar proyek kelompok
-- Pembuatan kelompok, undangan anggota dengan akun mahasiswa, dan penetapan ketua secara manual
+- Pembuatan kelompok lintas kelas/semester, undangan anggota dengan akun mahasiswa, dan penetapan ketua secara manual
+- Import mahasiswa massal dari Excel dengan pratinjau dan validasi duplikasi
+- Notifikasi dalam aplikasi untuk undangan, klaim, dan perubahan kelompok
 - **Project War**: klaim proyek dari Beranda/katalog/Wishlist, tiket pribadi di Profil, dan pengaitan klaim ke kelompok
 
 ### Admin
 - Dashboard statistik
 - Manajemen akun mahasiswa oleh Admin (buat, edit, aktifkan/nonaktifkan, reset password)
-- Pengaturan periode akademik di halaman Mahasiswa dan perhitungan semester otomatis dari angkatan
+- Pengaturan kalender akademik pada halaman tersendiri dan perhitungan semester otomatis dari angkatan
 - CRUD Proyek (publish/unpublish, kategori semester per proyek atau semua semester, anggota kelompok)
 - **Upload foto proyek** (multi foto, drag & drop, preview, pilih cover, hapus foto, **atur urutan foto**)
 - **Project War**: semester aktif, jadwal war, dokumen Pakta Integritas, daftar tiket klaim, tinjau pelanggaran
+
+## Persyaratan Hosting
+
+Gunakan hosting yang menyediakan:
+- PHP **8.1 sampai 8.4** (versi terkunci PhpSpreadsheet 1.30.x belum mendukung PHP 8.5).
+- MySQL 8 atau MariaDB yang kompatibel dengan InnoDB, foreign key, view, dan query yang dipakai migrasi.
+- Ekstensi PHP: `pdo_mysql`, `fileinfo`, `mbstring`, `zip`, `gd`, `dom`, `xml`, `xmlreader`, `xmlwriter`, `simplexml`, `iconv`, `libxml`, `ctype`, dan `zlib`.
+- HTTPS untuk situs yang sudah dipublikasikan.
+
+`vendor/` disertakan dalam paket ZIP sumber ini. Jika melakukan deploy dari Git atau menghapus folder `vendor/`, jalankan `composer install --no-dev --optimize-autoloader` di server/build environment.
+
+Untuk hosting baru:
+1. Arahkan document root ke `public/` jika panel hosting mendukungnya.
+2. Jika document root tidak dapat diubah, letakkan project pada root web dan gunakan `.htaccess` bawaan; pastikan server mengizinkan `mod_rewrite` dan aturan `.htaccess`.
+3. Salin `.env.example` menjadi `.env`; isi kredensial database hosting dan ubah `APP_ENV=production`, `APP_DEBUG=false`, `APP_TIMEZONE=Asia/Jakarta`.
+4. Buat database kosong dengan charset `utf8mb4`, lalu ikuti urutan import database dan migrasi di bawah.
+5. Pastikan `public/uploads/projects/` dapat ditulis oleh proses PHP. Jangan memberi izin tulis ke seluruh source code.
+6. Konfigurasikan rentang tanggal kalender akademik resmi dari halaman Pengaturan Akademik sebelum mahasiswa melakukan klaim.
+7. Uji login Admin, import satu mahasiswa percobaan, ganti password pertama kali, undangan kelompok, klaim, tiket, dan notifikasi sebelum membuka layanan untuk mahasiswa.
+
+Jangan unggah `.env`, folder `.git`, backup database, atau file ekspor berisi data pribadi ke repository publik.
 
 ## Instalasi
 
@@ -48,7 +71,12 @@ Konsep: **Marketplace Proyek + Sistem Tiket** (bukan CRUD kampus biasa).
    - `database/migrations_individual_claims_group_semester.sql`
    - `database/migrations_student_management_academic.sql`
    - `database/migrations_automatic_academic_calendar.sql`
+   - `database/migrations_academic_period_automatic_fallback.sql`
+   - `database/migrations_seed_semesters_6_to_8.sql`
    - `database/migrations_first_login_password.sql`
+   - `database/migrations_student_golongan.sql`
+   - `database/migrations_claim_snapshots_cross_semester.sql`
+   - `database/migrations_notifications.sql`
 
 **Lewat terminal** (gunakan **Command Prompt / cmd**, bukan PowerShell karena operator `<` tidak didukung di PowerShell):
 
@@ -63,7 +91,12 @@ mysql -u root -p tif_hub < database/migrations_project_all_semesters.sql
 mysql -u root -p tif_hub < database/migrations_individual_claims_group_semester.sql
 mysql -u root -p tif_hub < database/migrations_student_management_academic.sql
 mysql -u root -p tif_hub < database/migrations_automatic_academic_calendar.sql
+mysql -u root -p tif_hub < database/migrations_academic_period_automatic_fallback.sql
+mysql -u root -p tif_hub < database/migrations_seed_semesters_6_to_8.sql
 mysql -u root -p tif_hub < database/migrations_first_login_password.sql
+mysql -u root -p tif_hub < database/migrations_student_golongan.sql
+mysql -u root -p tif_hub < database/migrations_claim_snapshots_cross_semester.sql
+mysql -u root -p tif_hub < database/migrations_notifications.sql
 ```
 
 > **Sudah memiliki database berisi data?** Backup terlebih dahulu. Periksa struktur tabel,
@@ -76,13 +109,13 @@ mysql -u root -p tif_hub < database/migrations_first_login_password.sql
 > (Agustus–Januari = Ganjil; Februari–Juli = Genap); selesaikan konflik indeks yang terdeteksi
 > tanpa menghapus riwayat klaim.
 >
-> Jalankan `migrations_automatic_academic_calendar.sql` satu kali setelah migrasi tersebut.
-> Migrasi ini menambahkan tabel jadwal resmi yang masih kosong; Admin harus mengisi tanggal
-> kampus yang benar, dan tidak ada tanggal aktif yang diasumsikan atau dimasukkan otomatis.
+> Jalankan `migrations_automatic_academic_calendar.sql` satu kali setelah migrasi tersebut. Migrasi ini menambahkan tabel jadwal resmi yang masih kosong. Setelah itu jalankan `migrations_academic_period_automatic_fallback.sql` satu kali untuk memperbarui view periode aktif pada database yang sudah pernah dimigrasikan.
+> Jika rentang kalender resmi mencakup tanggal hari ini, rentang resmi tersebut menjadi prioritas. Jika belum ada rentang yang mencakup tanggal hari ini, sistem tetap menghitung semester otomatis menggunakan fallback tanggal server Asia/Jakarta: Januari–Juli = Genap pada tahun akademik yang dimulai tahun sebelumnya; Agustus–Desember = Ganjil pada tahun akademik yang dimulai tahun berjalan. Admin tetap dapat memasukkan rentang tanggal resmi melalui Pengaturan Akademik untuk mengikuti kalender kampus yang sebenarnya.
+> Jalankan `migrations_seed_semesters_6_to_8.sql` agar master semester 6–8 tersedia.
 >
 > Jalankan `migrations_first_login_password.sql` satu kali setelah migrasi manajemen mahasiswa.
-> Password awal akun baru dan hasil reset menggunakan NIM dan disimpan dalam bentuk hash.
-> Mahasiswa dapat masuk ke dashboard langsung, lalu mengganti password melalui Profil → Keamanan.
+> Password awal akun baru dan hasil reset menggunakan NIM, disimpan dalam bentuk hash, dan wajib diganti saat login pertama. Mahasiswa juga dapat mengganti password melalui Profil → Keamanan.
+> Jalankan `migrations_student_golongan.sql` satu kali untuk kolom Golongan, `migrations_claim_snapshots_cross_semester.sql` untuk snapshot klaim, dan `migrations_notifications.sql` untuk notifikasi in-app.
 
 ### 2. Konfigurasi `.env`
 
@@ -132,11 +165,23 @@ Set `APP_DEBUG=true` di `.env` untuk melihat detail error. Pastikan seluruh migr
 ## Akun dan Login
 
 - Registrasi mandiri mahasiswa tidak tersedia; Admin membuat akun dari menu **Mahasiswa**.
-- Password awal dibuat acak dan ditampilkan satu kali setelah akun dibuat atau password direset.
+- Password awal akun mahasiswa dibuat dari NIM dan disimpan sebagai hash. Mahasiswa wajib menggantinya pada login pertama; Admin dapat mengatur ulang ke password awal berbasis NIM.
 - Hash password tidak pernah ditampilkan. Akun Admin tetap menggunakan data akun yang sudah tersimpan di database.
-- Admin memasukkan rentang tanggal resmi kalender akademik melalui bagian **Pengaturan Akademik** di halaman **Mahasiswa**. Periode aktif ditentukan otomatis berdasarkan tanggal server (Asia/Jakarta); tanpa rentang yang mencakup hari ini, akun tetap dapat dikelola tetapi semesternya belum dihitung dan klaim dinonaktifkan.
+- Admin memasukkan rentang tanggal resmi kalender akademik melalui halaman **Pengaturan Akademik** tersendiri. Periode aktif ditentukan otomatis berdasarkan tanggal server (Asia/Jakarta); tanpa rentang yang mencakup hari ini, akun tetap dapat dikelola tetapi semesternya belum dihitung dan klaim dinonaktifkan.
 - Mahasiswa baru otomatis memakai semester awal masuk **Ganjil**; pengecualian **Genap** hanya tersedia saat Edit Mahasiswa.
 - Data mahasiswa lama tanpa angkatan ditandai **Perlu dilengkapi Admin**; semester awal yang kosong dianggap **Ganjil** bila angkatan tersedia. Sistem tidak menebak tahun angkatan atau memakai semester lama sebagai hasil otomatis.
+
+### Import Mahasiswa dan Reset Data Lama
+
+- Admin dapat mengunduh template Excel, mengunggah data, memeriksa pratinjau, lalu mengonfirmasi import. Kolom wajib: Nama Lengkap, NIM, Email, Program Studi, Angkatan, Status Mahasiswa. Kelas dan Golongan opsional. NIM diproses sebagai teks dan dipakai sebagai password awal.
+- NIM dan email harus unik di dalam file maupun database. Baris yang tidak valid tidak disimpan.
+- Reset data mahasiswa hanya melalui `database/reset_student_data.php`. Perintah tanpa argumen hanya melakukan dry run. Eksekusi membutuhkan backup dan konfirmasi eksplisit. Script mempertahankan Admin, proyek, kalender akademik, dan tiket bantuan milik Admin. Jangan jalankan di produksi.
+
+### Aturan Kelompok dan Klaim
+
+- Anggota kelompok boleh lintas kelas/golongan dan semester; setiap mahasiswa tetap hanya boleh berada pada satu kelompok aktif. Ketua dipilih manual.
+- Untuk proyek **Semua Semester**, klaim kelompok menggunakan semester Ketua Kelompok. Untuk proyek dengan semester tertentu, aturan lama tetap berlaku: mahasiswa yang menekan klaim harus cocok dengan semester proyek. Klaim individu menggunakan semester mahasiswa sendiri.
+- Semua anggota aktif kelompok dapat mengedit informasi pengerjaan proyek. Hanya pemilik tiket klaim yang dapat mengelola anggota/undangan/ketua.
 
 ## Struktur Folder
 

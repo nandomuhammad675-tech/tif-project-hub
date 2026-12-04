@@ -294,7 +294,7 @@
 
             if (nav) {
                 nav.classList.toggle('is-scrolled', y > 8);
-                if (y > 260 && y > lastY + 6 && !nav.contains(doc.activeElement)) nav.classList.add('is-hidden');
+                if (y > 260 && y > lastY + 6 && !nav.contains(doc.activeElement) && !nav.classList.contains('nav-open')) nav.classList.add('is-hidden');
                 else if (y < lastY - 6 || y <= 260) nav.classList.remove('is-hidden');
             }
             if (fromScroll === true && y > 0 && y + window.innerHeight >= html.scrollHeight - 4) revealVisibleNow();

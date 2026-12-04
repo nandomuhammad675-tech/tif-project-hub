@@ -370,6 +370,8 @@ $updatedAt = $row['updated_at'] ?? ($row['created_at'] ?? null);
 }
 @media (max-width: 600px) {
     .ap-hub-grid { grid-template-columns: 1fr; }
+    .ap-panel { padding: 1.05rem; border-radius: 18px; }
+    .ap-body { padding: 0 1.05rem 1.25rem; }
     .ap-row { flex-direction: column; align-items: flex-start; gap: .35rem; }
     .ap-row strong { text-align: left; }
 }

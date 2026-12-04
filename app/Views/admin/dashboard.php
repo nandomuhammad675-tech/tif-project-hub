@@ -216,12 +216,19 @@ $semLabel = function (string $name): string {
         .dsh-row2 { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
-        .dsh-hero { padding: 1.5rem 1.25rem; border-radius: 22px; }
+        .dsh-hero { padding: 1.4rem 1.15rem; border-radius: 22px; }
         .dsh-side { grid-template-columns: 1fr; }
-        .dsh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .dsh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+        .dsh-kpi { padding: 1rem .95rem; border-radius: 18px; }
+        .dsh-kpi-val { font-size: 1.75rem; }
+        .dsh-card { padding: 1.05rem; border-radius: 18px; }
+        .dsh-ch { flex-wrap: wrap; }
         .dsh-row3 { grid-template-columns: 1fr; }
         .dsh-tag { display: none; }
         .dsh-cols { gap: .3rem; }
+    }
+    @media (max-width: 400px) {
+        .dsh-kpis { grid-template-columns: 1fr; }
     }
 </style>
 

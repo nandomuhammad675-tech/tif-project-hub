@@ -15,6 +15,8 @@ use App\Models\ProjectClaim;
 use App\Models\ClaimViolation;
 use App\Models\IntegrityDocument;
 use App\Helpers\ImageUploader;
+use App\Helpers\StudentExcelImport;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AdminController extends Controller
 {
@@ -437,15 +439,21 @@ class AdminController extends Controller
         }
 
         $data = $this->studentFormData();
+        // New student accounts always start in Ganjil; a special Genap intake
+        // can only be set later through the Admin edit form when justified.
+        $data['entry_term'] = 'Ganjil';
         $errors = $this->validateStudentData($data);
         $period = Semester::currentPeriod();
         if (!$errors) {
-            $number = Semester::numberForAdmission(
-                (int) $data['admission_year'],
-                (string) $data['entry_term'],
-                (string) $period['academic_year'],
-                (string) $period['term']
-            );
+            $number = null;
+            if (($period['status'] ?? '') === 'active') {
+                $number = Semester::numberForAdmission(
+                    (int) $data['admission_year'],
+                    (string) $data['entry_term'],
+                    (string) $period['academic_year'],
+                    (string) $period['term']
+                );
+            }
             $data['semester'] = $number !== null && $number <= 8 ? $number : null;
         }
         if ($errors) {
@@ -475,6 +483,207 @@ class AdminController extends Controller
 
         Session::flash('success', 'Akun mahasiswa berhasil dibuat. Password awal menggunakan NIM dan wajib diganti saat login pertama.');
         $this->redirect('/admin/students/' . $created['id']);
+    }
+
+    public function studentImport(): void
+    {
+        Auth::requireAdmin();
+        Session::remove('admin_student_import_rows');
+        $this->view('admin/students/import', [
+            'title' => 'Impor Mahasiswa - TIF Hub',
+            'user' => Auth::user(),
+            'csrf' => Session::getCsrfToken(),
+            'importErrors' => Session::flash('import_errors'),
+        ]);
+    }
+
+    public function studentImportTemplate(): void
+    {
+        Auth::requireAdmin();
+        $spreadsheet = StudentExcelImport::template();
+        $filename = 'template_import_mahasiswa.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0, no-store');
+        header('X-Content-Type-Options: nosniff');
+        (new Xlsx($spreadsheet))->save('php://output');
+        exit;
+    }
+
+    public function studentImportPreview(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            Session::flash('import_errors', ['File belum dipilih atau gagal diunggah.']);
+            $this->redirect('/admin/students/import');
+        }
+        if ((int) ($file['size'] ?? 0) <= 0 || (int) $file['size'] > 10 * 1024 * 1024) {
+            Session::flash('import_errors', ['Ukuran file harus lebih dari 0 dan maksimal 10 MB.']);
+            $this->redirect('/admin/students/import');
+        }
+        $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($extension, ['xlsx', 'xls'], true) || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+            Session::flash('import_errors', ['File harus berupa unggahan Excel .xlsx atau .xls yang valid.']);
+            $this->redirect('/admin/students/import');
+        }
+
+        $fileInfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $fileInfo->file((string) $file['tmp_name']);
+        $allowedMimes = $extension === 'xlsx'
+            ? ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream']
+            : ['application/vnd.ms-excel', 'application/CDFV2', 'application/octet-stream'];
+        if (!in_array($mime, $allowedMimes, true)) {
+            Session::flash('import_errors', ['Isi file tidak sesuai dengan format Excel yang dipilih.']);
+            $this->redirect('/admin/students/import');
+        }
+
+        $signature = file_get_contents((string) $file['tmp_name'], false, null, 0, 8);
+        $validSignature = $extension === 'xlsx'
+            ? is_string($signature) && str_starts_with($signature, "PK\x03\x04")
+            : is_string($signature) && str_starts_with($signature, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1");
+        if (!$validSignature) {
+            Session::flash('import_errors', ['Struktur file bukan workbook Excel yang valid.']);
+            $this->redirect('/admin/students/import');
+        }
+
+        $parsed = StudentExcelImport::parse((string) $file['tmp_name']);
+        if (!empty($parsed['fatal'])) {
+            Session::flash('import_errors', [(string) $parsed['fatal']]);
+            $this->redirect('/admin/students/import');
+        }
+        if (empty($parsed['rows'])) {
+            Session::flash('import_errors', ['File tidak berisi baris data mahasiswa.']);
+            $this->redirect('/admin/students/import');
+        }
+
+        $rows = StudentExcelImport::validate($parsed['rows']);
+        $validCount = count(array_filter($rows, static fn(array $row): bool => !empty($row['is_valid'])));
+        if ($validCount === 0) {
+            Session::flash('import_errors', ['Tidak ada baris valid. Perbaiki data pada file lalu unggah ulang.']);
+        }
+
+        Session::set('admin_student_import_rows', $rows);
+        $this->view('admin/students/import_preview', [
+            'title' => 'Pratinjau Impor Mahasiswa - TIF Hub',
+            'user' => Auth::user(),
+            'rows' => $rows,
+            'validCount' => $validCount,
+            'invalidCount' => count($rows) - $validCount,
+            'csrf' => Session::getCsrfToken(),
+        ]);
+    }
+
+    public function studentImportConfirm(): void
+    {
+        Auth::requireAdmin();
+        if (!$this->validateCsrf()) {
+            $this->backWithError('Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
+        }
+
+        $rows = Session::get('admin_student_import_rows', []);
+        if (!is_array($rows) || $rows === []) {
+            Session::flash('error', 'Sesi pratinjau impor sudah berakhir. Unggah ulang file Excel.');
+            $this->redirect('/admin/students/import');
+        }
+
+        $validRows = array_values(array_filter($rows, static fn(array $row): bool => !empty($row['is_valid'])));
+        if ($validRows === []) {
+            Session::flash('error', 'Tidak ada baris valid yang dapat disimpan.');
+            $this->redirect('/admin/students/import');
+        }
+
+        // Recalculate semester at confirmation time; the preview may have stayed open
+        // while the official calendar period changed.
+        $activePeriod = Semester::currentPeriod();
+        foreach ($validRows as &$validRow) {
+            $semesterNumber = null;
+            if (($activePeriod['status'] ?? '') === 'active') {
+                $calculated = Semester::numberForAdmission(
+                    (int) $validRow['admission_year'],
+                    'Ganjil',
+                    (string) $activePeriod['academic_year'],
+                    (string) $activePeriod['term']
+                );
+                $semesterNumber = ($calculated !== null && $calculated <= 8) ? $calculated : null;
+            }
+            $validRow['entry_term'] = 'Ganjil';
+            $validRow['semester'] = $semesterNumber;
+        }
+        unset($validRow);
+
+        $report = [];
+        $inserted = 0;
+        $dbError = null;
+        try {
+            $inserted = (new User())->createManagedStudentsBatch($validRows);
+        } catch (\Throwable $e) {
+            $dbError = $e->getMessage();
+            error_log('[AdminController::studentImportConfirm] ' . $dbError);
+        }
+
+        foreach ($rows as $row) {
+            if (empty($row['is_valid'])) {
+                $row['import_status'] = 'Gagal';
+                $row['message'] = implode(' ', (array) ($row['errors'] ?? []));
+            } elseif ($dbError !== null) {
+                $row['import_status'] = 'Gagal';
+                $row['message'] = 'Transaksi dibatalkan; tidak ada data yang disimpan. Periksa NIM/email lalu coba lagi.';
+            } else {
+                $row['import_status'] = 'Berhasil';
+                $row['message'] = 'Akun dan profil mahasiswa dibuat. Password awal NIM.';
+            }
+            unset($row['errors'], $row['is_valid']);
+            $report[] = $row;
+        }
+
+        Session::remove('admin_student_import_rows');
+        Session::set('admin_student_import_report', $report);
+
+        if ($dbError !== null) {
+            Session::flash('error', 'Impor gagal dan seluruh transaksi dibatalkan. Tidak ada akun yang tersimpan.');
+        } else {
+            Session::flash('success', $inserted . ' akun mahasiswa berhasil diimpor.');
+        }
+        $this->redirect('/admin/students/import/result');
+    }
+
+    public function studentImportResult(): void
+    {
+        Auth::requireAdmin();
+        $report = Session::get('admin_student_import_report', []);
+        if (!is_array($report) || $report === []) {
+            Session::flash('error', 'Belum ada laporan impor. Unggah file Excel terlebih dahulu.');
+            $this->redirect('/admin/students/import');
+        }
+        $success = count(array_filter($report, static fn(array $row): bool => ($row['import_status'] ?? '') === 'Berhasil'));
+        $this->view('admin/students/import_result', [
+            'title' => 'Hasil Impor Mahasiswa - TIF Hub',
+            'user' => Auth::user(),
+            'report' => $report,
+            'successCount' => $success,
+            'failedCount' => count($report) - $success,
+        ]);
+    }
+
+    public function studentImportReport(): void
+    {
+        Auth::requireAdmin();
+        $report = Session::get('admin_student_import_report', []);
+        if (!is_array($report) || $report === []) {
+            Session::flash('error', 'Laporan impor tidak tersedia.');
+            $this->redirect('/admin/students/import');
+        }
+        $csv = StudentExcelImport::csv($report);
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="laporan_impor_mahasiswa_' . date('Ymd_His') . '.csv"');
+        header('Cache-Control: no-store');
+        echo "\xEF\xBB\xBF" . $csv;
+        exit;
     }
 
     public function studentEdit(string $id): void
@@ -517,12 +726,15 @@ class AdminController extends Controller
         $errors = $this->validateStudentData($data);
         $period = Semester::currentPeriod();
         if (!$errors) {
-            $number = Semester::numberForAdmission(
-                (int) $data['admission_year'],
-                (string) $data['entry_term'],
-                (string) $period['academic_year'],
-                (string) $period['term']
-            );
+            $number = null;
+            if (($period['status'] ?? '') === 'active') {
+                $number = Semester::numberForAdmission(
+                    (int) $data['admission_year'],
+                    (string) $data['entry_term'],
+                    (string) $period['academic_year'],
+                    (string) $period['term']
+                );
+            }
             $data['semester'] = $number !== null && $number <= 8 ? $number : null;
         }
 
@@ -672,6 +884,7 @@ class AdminController extends Controller
             'name' => trim((string) $this->input('name', '')),
             'email' => strtolower(trim((string) $this->input('email', ''))),
             'class' => trim((string) $this->input('class', '')),
+            'golongan' => trim((string) $this->input('golongan', '')),
             'admission_year' => trim((string) $this->input('admission_year', '')),
             'entry_term' => trim((string) $this->input('entry_term', 'Ganjil')),
             'program' => trim((string) $this->input('program', '')),
@@ -707,6 +920,9 @@ class AdminController extends Controller
         }
         if (mb_strlen($data['class']) > 20) {
             $errors['class'] = 'Kelas maksimal 20 karakter.';
+        }
+        if (mb_strlen($data['golongan'] ?? '') > 20) {
+            $errors['golongan'] = 'Golongan maksimal 20 karakter.';
         }
         if ($data['status'] === '') {
             $errors['status'] = 'Status akun tidak valid.';

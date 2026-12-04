@@ -9,6 +9,35 @@ class ProjectGroup extends Model
 {
     protected string $table = 'project_groups';
 
+    /** Kirim notifikasi ke anggota aktif akun dalam suatu kelompok. */
+    private function notifyGroupMembers(
+        int $groupId,
+        string $type,
+        string $title,
+        string $message,
+        string $url = '/profile#kelompok',
+        array $excludeUserIds = []
+    ): void {
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT DISTINCT student_user_id FROM project_group_members WHERE group_id = ? AND student_user_id IS NOT NULL'
+            );
+            $stmt->execute([$groupId]);
+            $notification = new Notification();
+            $excluded = array_map('intval', $excludeUserIds);
+            foreach ($stmt->fetchAll() as $member) {
+                $recipientId = (int) ($member['student_user_id'] ?? 0);
+                if ($recipientId <= 0 || in_array($recipientId, $excluded, true)) {
+                    continue;
+                }
+                $notification->createNotification($recipientId, $type, $title, $message, (string) $groupId, $url);
+            }
+        } catch (\Throwable $e) {
+            // Kegagalan notifikasi tidak boleh membatalkan perubahan kelompok yang sah.
+            error_log('[ProjectGroup::notifyGroupMembers] ' . $e->getMessage());
+        }
+    }
+
     /**
      * Resolve a student's personal group. A group membership is not tied to
      * shared credentials: every student keeps its own user_id and session.
@@ -27,6 +56,53 @@ class ProjectGroup extends Model
         return $membership ?: null;
     }
 
+    /**
+     * Get the active leader's current computed semester for claim eligibility.
+     * The leader's semester is calculated from the official academic calendar,
+     * not trusted from a stale group or session value.
+     */
+    public function activeLeaderSemester(int $groupId): ?array
+    {
+        if ($groupId <= 0) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT pg.leader_user_id
+             FROM project_groups pg
+             JOIN users leader ON leader.id = pg.leader_user_id
+             WHERE pg.id = ? AND pg.status = 'active'
+               AND leader.role = 'mahasiswa'
+               AND leader.status = 'active'
+               AND leader.academic_status = 'aktif'
+               AND EXISTS (
+                   SELECT 1 FROM project_group_members leader_member
+                   WHERE leader_member.group_id = pg.id
+                     AND leader_member.student_user_id = leader.id
+               )
+             LIMIT 1"
+        );
+        $stmt->execute([$groupId]);
+        $leaderId = (int) ($stmt->fetchColumn() ?: 0);
+        if ($leaderId <= 0) {
+            return null;
+        }
+
+        $leaderSemester = (new Semester())->forStudent($leaderId);
+        if (!$leaderSemester || ($leaderSemester['status'] ?? '') !== 'active'
+            || (int) ($leaderSemester['id'] ?? 0) <= 0) {
+            return null;
+        }
+
+        return [
+            'leader_user_id' => $leaderId,
+            'semester_id' => (int) $leaderSemester['id'],
+            'semester_number' => (int) ($leaderSemester['number'] ?? 0),
+            'semester_name' => (string) ($leaderSemester['name'] ?? ''),
+            'semester_code' => (string) ($leaderSemester['code'] ?? ''),
+        ];
+    }
+
     private function resolveLoginGroupAfterConflict(int $userId): ?array
     {
         $stmt = $this->db->prepare(
@@ -43,6 +119,7 @@ class ProjectGroup extends Model
     public function createForUser(int $userId, string $name = ''): array
     {
         try {
+            (new AcademicPeriod())->current();
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
                 "SELECT u.id, u.name, u.nim, u.class, s.id AS semester_id
@@ -53,9 +130,9 @@ class ProjectGroup extends Model
             );
             $stmt->execute([$userId]);
             $user = $stmt->fetch();
-            if (!$user || empty($user['semester_id'])) {
+            if (!$user) {
                 $this->db->rollBack();
-                return ['success' => false, 'message' => 'Akun mahasiswa aktif dengan semester valid diperlukan untuk membuat kelompok.'];
+                return ['success' => false, 'message' => 'Akun mahasiswa aktif diperlukan untuk membuat kelompok.'];
             }
 
             $stmt = $this->db->prepare(
@@ -85,7 +162,7 @@ class ProjectGroup extends Model
                      leader_user_id, active_project_id, status, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, NULL, NULL, \'active\', NOW(), NOW())'
             );
-            $stmt->execute([$name, (int) $user['semester_id'], $userId, $userId, $userId]);
+            $stmt->execute([$name, !empty($user['semester_id']) ? (int) $user['semester_id'] : null, $userId, $userId, $userId]);
             $groupId = (int) $this->db->lastInsertId();
 
             $stmt = $this->db->prepare(
@@ -129,57 +206,77 @@ class ProjectGroup extends Model
         return $group ?: null;
     }
 
+    /**
+     * Kelompok boleh berisi anggota lintas kelas dan semester.
+     * semester_id kelompok hanya menyimpan semester Ketua sebagai acuan tampilan,
+     * bukan syarat keanggotaan. Tanpa Ketua, nilai lama dibiarkan.
+     */
     public function syncSemesterForMembers(int $groupId): void
     {
+        (new AcademicPeriod())->current();
         $stmt = $this->db->prepare(
-            "SELECT id FROM project_groups
-             WHERE id = ? AND status = 'active'
+            "SELECT pg.id, pg.leader_user_id, s.id AS leader_semester_id
+             FROM project_groups pg
+             LEFT JOIN users leader ON leader.id = pg.leader_user_id
+             LEFT JOIN semesters s ON s.code = CONCAT('S', leader.semester)
+             WHERE pg.id = ? AND pg.status = 'active'
              LIMIT 1 FOR UPDATE"
         );
         $stmt->execute([$groupId]);
-        if (!$stmt->fetch()) {
-            return;
-        }
-
-        $stmt = $this->db->prepare(
-            "SELECT COUNT(*) AS member_count,
-                    SUM(gm.student_user_id IS NULL OR semester.id IS NULL) AS invalid_count,
-                    COUNT(DISTINCT semester.id) AS semester_count,
-                    MIN(semester.id) AS semester_id
-             FROM project_group_members gm
-             LEFT JOIN users u ON u.id = gm.student_user_id
-             LEFT JOIN semesters semester ON semester.code = CONCAT('S', u.semester)
-             WHERE gm.group_id = ?
-               AND (gm.student_user_id IS NULL OR u.status = 'active')"
-        );
-        $stmt->execute([$groupId]);
-        $members = $stmt->fetch();
-        if ((int) ($members['member_count'] ?? 0) <= 0
-            || (int) ($members['invalid_count'] ?? 0) > 0
-            || (int) ($members['semester_count'] ?? 0) !== 1) {
+        $group = $stmt->fetch();
+        if (!$group || empty($group['leader_semester_id'])) {
             return;
         }
 
         $this->db->prepare(
             'UPDATE project_groups SET semester_id = ?, updated_at = NOW() WHERE id = ?'
-        )->execute([(int) $members['semester_id'], $groupId]);
+        )->execute([(int) $group['leader_semester_id'], $groupId]);
     }
 
+    /**
+     * Hak pengelolaan anggota mengikuti pemilik tiket klaim kelompok yang
+     * masih menjadi active_project_id. Sebelum kelompok mempunyai klaim,
+     * pembuat/pengelola awal dapat mengatur kelompok agar undangan bisa dibuat.
+     */
     public function canManage(int $groupId, int $userId): bool
     {
+        if ($groupId <= 0 || $userId <= 0) {
+            return false;
+        }
+
         $stmt = $this->db->prepare(
-            "SELECT 1 FROM project_groups pg
+            "SELECT 1
+             FROM project_groups pg
              JOIN project_group_members gm ON gm.group_id = pg.id
              WHERE pg.id = ? AND pg.status = 'active'
                AND gm.student_user_id = ?
                AND (
-                   pg.created_by_user_id = ?
-                   OR pg.manager_user_id = ?
-                   OR pg.account_user_id = ?
+                   EXISTS (
+                       SELECT 1
+                       FROM project_claims pc
+                       WHERE pc.group_id = pg.id
+                         AND pc.project_id = pg.active_project_id
+                         AND pc.user_id = ?
+                         AND pc.status = 'claimed'
+                   )
+                   OR (
+                       NOT EXISTS (
+                           SELECT 1
+                           FROM project_claims pc
+                           WHERE pc.group_id = pg.id
+                             AND pc.project_id = pg.active_project_id
+                             AND pc.status = 'claimed'
+                       )
+                       AND (
+                           pg.created_by_user_id = ?
+                           OR pg.manager_user_id = ?
+                           OR pg.account_user_id = ?
+                       )
+                   )
                )
              LIMIT 1"
         );
-        $stmt->execute([$groupId, $userId, $userId, $userId, $userId]);
+        $stmt->execute([$groupId, $userId, $userId, $userId, $userId, $userId]);
         return (bool) $stmt->fetchColumn();
     }
 
@@ -195,11 +292,13 @@ class ProjectGroup extends Model
         try {
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
-                "SELECT id, semester_id FROM project_groups
-                 WHERE id = ? AND status = 'active'
+                "SELECT pg.id, pg.name, inviter.name AS inviter_name
+                 FROM project_groups pg
+                 JOIN users inviter ON inviter.id = ? AND inviter.role = 'mahasiswa'
+                 WHERE pg.id = ? AND pg.status = 'active'
                  FOR UPDATE"
             );
-            $stmt->execute([$groupId]);
+            $stmt->execute([$inviterId, $groupId]);
             $group = $stmt->fetch();
             if (!$group || !$this->canManage($groupId, $inviterId)) {
                 $this->db->rollBack();
@@ -207,9 +306,8 @@ class ProjectGroup extends Model
             }
 
             $stmt = $this->db->prepare(
-                "SELECT u.id, u.academic_status, s.id AS semester_id
+                "SELECT u.id, u.class, u.academic_status
                  FROM users u
-                 LEFT JOIN semesters s ON s.code = CONCAT('S', u.semester)
                  WHERE u.id = ? AND u.role = 'mahasiswa' AND u.status = 'active'
                    AND u.academic_status = 'aktif'
                  FOR UPDATE"
@@ -219,14 +317,6 @@ class ProjectGroup extends Model
             if (!$invitee) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Mahasiswa tidak dapat diundang karena akun atau status akademiknya tidak aktif.'];
-            }
-            if (empty($invitee['semester_id'])) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Semester mahasiswa belum valid sehingga undangan tidak dapat dikirim.'];
-            }
-            if ((int) $invitee['semester_id'] !== (int) ($group['semester_id'] ?? 0)) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Mahasiswa tidak dapat diundang karena semester tidak sesuai dengan semester kelompok.'];
             }
 
             $stmt = $this->db->prepare(
@@ -258,9 +348,20 @@ class ProjectGroup extends Model
                  VALUES (?, ?, ?, \'pending\', NOW())'
             );
             $stmt->execute([$groupId, $inviteeId, $inviterId]);
+
+            // Notif ke invitee
+            (new \App\Models\Notification())->createNotification(
+                $inviteeId,
+                'group_invite',
+                'Undangan Kelompok Baru',
+                'Anda diundang untuk bergabung dengan kelompok "' . $group['name'] . '" oleh ' . $group['inviter_name'] . '.',
+                (string) $this->db->lastInsertId(),
+                '/profile'
+            );
+
             $this->db->commit();
             return ['success' => true, 'message' => 'Undangan berhasil dikirim.'];
-        } catch (PDOException $e) {
+        } catch (\Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             error_log('[ProjectGroup::sendInvitation] ' . $e->getMessage());
             return ['success' => false, 'message' => 'Undangan gagal dikirim.'];
@@ -319,12 +420,22 @@ class ProjectGroup extends Model
                 $this->db->prepare(
                     "UPDATE group_invitations SET status = 'rejected', resolved_at = NOW() WHERE id = ?"
                 )->execute([$invitationId]);
+                (new \App\Models\Notification())->createNotification(
+                    (int) $invitation['inviter_user_id'],
+                    'group_invite_rejected',
+                    'Undangan Ditolak',
+                    'Mahasiswa telah menolak undangan Anda untuk bergabung ke kelompok.',
+                    (string) $invitation['group_id'],
+                    '/profile#kelompok'
+                );
                 $this->db->commit();
                 return ['success' => true, 'message' => 'Undangan ditolak.'];
             }
 
             $stmt = $this->db->prepare(
-                "SELECT id, semester_id FROM project_groups WHERE id = ? AND status = 'active' FOR UPDATE"
+                "SELECT pg.id, pg.name, pg.leader_user_id
+                 FROM project_groups pg
+                 WHERE pg.id = ? AND pg.status = 'active' FOR UPDATE"
             );
             $stmt->execute([(int) $invitation['group_id']]);
             $group = $stmt->fetch();
@@ -334,9 +445,8 @@ class ProjectGroup extends Model
             }
 
             $stmt = $this->db->prepare(
-                'SELECT u.id, u.name, u.nim, u.class, s.id AS semester_id
+                'SELECT u.id, u.name, u.nim, u.class
                  FROM users u
-                 LEFT JOIN semesters s ON s.code = CONCAT(\'S\', u.semester)
                  WHERE u.id = ? AND u.role = \'mahasiswa\' AND u.status = \'active\'
                    AND u.academic_status = \'aktif\' FOR UPDATE'
             );
@@ -346,53 +456,67 @@ class ProjectGroup extends Model
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Undangan tidak dapat diterima karena akun atau status akademik mahasiswa tidak aktif.'];
             }
-            if (empty($student['semester_id'])) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Undangan tidak dapat diterima karena semester mahasiswa belum valid.'];
-            }
-            if ((int) $student['semester_id'] !== (int) ($group['semester_id'] ?? 0)) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Undangan ditolak karena semester mahasiswa tidak sesuai dengan semester kelompok.'];
-            }
 
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_claims
-                 WHERE group_id = ? AND semester_id = ? AND status = 'claimed'
+                "SELECT id, project_id FROM project_claims
+                 WHERE group_id = ? AND status = 'claimed'
                    AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                    AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                  LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([(int) $group['id'], (int) $student['semester_id']]);
+            $stmt->execute([(int) $group['id']]);
             $groupClaim = $stmt->fetch();
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_claims
-                 WHERE user_id = ? AND semester_id = ? AND status = 'claimed' AND group_id IS NULL
+                "SELECT id, project_id FROM project_claims
+                 WHERE user_id = ? AND status = 'claimed' AND group_id IS NULL
                    AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                    AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                  LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$userId, (int) $student['semester_id']]);
+            $stmt->execute([$userId]);
             $personalClaim = $stmt->fetch();
             if ($groupClaim && $personalClaim) {
                 $this->db->rollBack();
-                return ['success' => false, 'message' => 'Kelompok dan mahasiswa sudah memiliki klaim berbeda untuk semester ini; undangan belum dapat diterima.'];
+                return ['success' => false, 'message' => 'Kelompok dan mahasiswa sudah memiliki klaim berbeda untuk periode ini; undangan belum dapat diterima.'];
             }
             if ($personalClaim) {
                 $stmt = $this->db->prepare(
                     "SELECT pc.id
                      FROM project_claims pc
                      JOIN project_group_members gm ON gm.student_user_id = pc.user_id
-                     WHERE gm.group_id = ? AND pc.semester_id = ? AND pc.status = 'claimed'
+                     WHERE gm.group_id = ? AND pc.status = 'claimed'
                        AND pc.claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                        AND pc.claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                        AND pc.group_id IS NULL
                      LIMIT 1 FOR UPDATE"
                 );
-                $stmt->execute([(int) $group['id'], (int) $student['semester_id']]);
+                $stmt->execute([(int) $group['id']]);
                 if ($stmt->fetch()) {
                     $this->db->rollBack();
-                    return ['success' => false, 'message' => 'Anggota kelompok lain sudah memiliki klaim pribadi untuk semester ini. Selesaikan pengaitan klaim terlebih dahulu.'];
+                    return ['success' => false, 'message' => 'Anggota kelompok lain sudah memiliki klaim pribadi untuk periode ini. Selesaikan pengaitan klaim terlebih dahulu.'];
                 }
+            }
+
+            $claimToLink = null;
+            if (!$groupClaim) {
+                $stmt = $this->db->prepare(
+                    "SELECT pc.id, pc.project_id, pc.user_id
+                     FROM project_claims pc
+                     JOIN project_group_members gm ON gm.student_user_id = pc.user_id
+                     WHERE gm.group_id = ? AND pc.status = 'claimed'
+                       AND pc.group_id IS NULL
+                       AND pc.claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
+                       AND pc.claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
+                     FOR UPDATE"
+                );
+                $stmt->execute([(int) $group['id']]);
+                $memberClaims = $stmt->fetchAll();
+                if (count($memberClaims) > 1) {
+                    $this->db->rollBack();
+                    return ['success' => false, 'message' => 'Kelompok memiliki beberapa klaim pribadi untuk periode ini. Selesaikan konflik klaim sebelum menerima undangan.'];
+                }
+
+                $claimToLink = $memberClaims[0] ?? $personalClaim;
             }
 
             $stmt = $this->db->prepare(
@@ -415,6 +539,58 @@ class ProjectGroup extends Model
                 (int) $invitation['group_id'], $userId,
                 $student['name'], $student['nim'], $student['class'],
             ]);
+            $membershipId = (int) $this->db->lastInsertId();
+
+            if ($groupClaim) {
+                $projectId = (int) $groupClaim['project_id'];
+                $this->db->prepare(
+                    'UPDATE project_groups SET active_project_id = ?, updated_at = NOW() WHERE id = ?'
+                )->execute([$projectId, (int) $group['id']]);
+                $this->db->prepare(
+                    'INSERT INTO project_members
+                        (project_id, user_id, group_member_id, member_name, member_nim, member_class, role_in_project)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)'
+                )->execute([
+                    $projectId,
+                    $userId,
+                    $membershipId,
+                    $student['name'],
+                    $student['nim'],
+                    $student['class'],
+                    (int) ($group['leader_user_id'] ?? 0) === $userId ? 'Ketua' : 'Anggota',
+                ]);
+            } elseif ($claimToLink) {
+                $projectId = (int) $claimToLink['project_id'];
+                $stmt = $this->db->prepare(
+                    'UPDATE project_claims SET group_id = ? WHERE id = ? AND group_id IS NULL'
+                );
+                $stmt->execute([(int) $group['id'], (int) $claimToLink['id']]);
+                if ($stmt->rowCount() !== 1) {
+                    $this->db->rollBack();
+                    return ['success' => false, 'message' => 'Klaim pribadi berubah dan tidak dapat dihubungkan. Undangan belum diterima.'];
+                }
+                (new \App\Models\ProjectClaim())->refreshSnapshotForGroup((int) $claimToLink['id'], (int) $group['id']);
+                $this->db->prepare(
+                    'UPDATE project_groups SET active_project_id = ?, updated_at = NOW() WHERE id = ?'
+                )->execute([$projectId, (int) $group['id']]);
+                $this->db->prepare('DELETE FROM project_members WHERE project_id = ?')->execute([$projectId]);
+                $this->db->prepare(
+                    'INSERT INTO project_members
+                        (project_id, user_id, group_member_id, member_name, member_nim, member_class, role_in_project, created_at)
+                     SELECT ?, gm.student_user_id, gm.id,
+                            COALESCE(u.name, gm.member_name),
+                            COALESCE(u.nim, gm.member_nim),
+                            COALESCE(u.class, gm.member_class),
+                            CASE WHEN pg.leader_user_id = gm.student_user_id THEN \'Ketua\' ELSE \'Anggota\' END,
+                            NOW()
+                     FROM project_group_members gm
+                     LEFT JOIN users u ON u.id = gm.student_user_id
+                     JOIN project_groups pg ON pg.id = gm.group_id
+                     WHERE gm.group_id = ?
+                       AND (gm.student_user_id IS NULL OR u.status = \'active\')'
+                )->execute([$projectId, (int) $group['id']]);
+            }
+
             $this->db->prepare(
                 "UPDATE group_invitations SET status = 'accepted', resolved_at = NOW()
                  WHERE id = ?"
@@ -423,8 +599,20 @@ class ProjectGroup extends Model
                 "UPDATE group_invitations SET status = 'cancelled', resolved_at = NOW()
                  WHERE group_id = ? AND invitee_user_id = ? AND status = 'pending' AND id <> ?"
             )->execute([(int) $invitation['group_id'], $userId, $invitationId]);
+            $this->notifyGroupMembers(
+                (int) $group['id'],
+                'group_member_joined',
+                'Anggota Baru Bergabung',
+                $student['name'] . ' telah bergabung dengan kelompok ' . $group['name'] . '.',
+                '/profile#kelompok',
+                [$userId]
+            );
             $this->db->commit();
-            return ['success' => true, 'message' => 'Undangan diterima. Anda telah bergabung ke kelompok.'];
+            $message = 'Undangan diterima. Anda telah bergabung ke kelompok.';
+            if ($groupClaim || $claimToLink) {
+                $message .= ' Tiket proyek kelompok kini digunakan bersama.';
+            }
+            return ['success' => true, 'message' => $message];
         } catch (PDOException $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
             error_log('[ProjectGroup::resolveInvitation] ' . $e->getMessage());
@@ -435,7 +623,8 @@ class ProjectGroup extends Model
     public function cancelInvitation(int $invitationId, int $managerId): array
     {
         $stmt = $this->db->prepare(
-            'SELECT gi.* FROM group_invitations gi
+            'SELECT gi.*, pg.name AS group_name FROM group_invitations gi
+             JOIN project_groups pg ON pg.id = gi.group_id
              WHERE gi.id = ? AND gi.status = \'pending\''
         );
         $stmt->execute([$invitationId]);
@@ -447,6 +636,14 @@ class ProjectGroup extends Model
             "UPDATE group_invitations SET status = 'cancelled', resolved_at = NOW()
              WHERE id = ? AND status = 'pending'"
         )->execute([$invitationId]);
+        (new Notification())->createNotification(
+            (int) $invitation['invitee_user_id'],
+            'group_invite_cancelled',
+            'Undangan Kelompok Dibatalkan',
+            'Undangan untuk bergabung dengan kelompok ' . (string) $invitation['group_name'] . ' telah dibatalkan.',
+            (string) $invitation['group_id'],
+            '/profile'
+        );
         return ['success' => true, 'message' => 'Undangan dibatalkan.'];
     }
 
@@ -489,6 +686,20 @@ class ProjectGroup extends Model
                      WHERE group_id = ? AND student_user_id = ?"
                 )->execute([$groupId, $leaderUserId]);
             }
+            $this->syncSemesterForMembers($groupId);
+            $leaderName = 'Ketua kelompok belum ditentukan';
+            if ($leaderUserId !== null) {
+                $leaderStmt = $this->db->prepare('SELECT name FROM users WHERE id = ? LIMIT 1');
+                $leaderStmt->execute([$leaderUserId]);
+                $leaderName = (string) ($leaderStmt->fetchColumn() ?: 'Ketua baru');
+            }
+            $this->notifyGroupMembers(
+                $groupId,
+                'group_leader_changed',
+                'Ketua Kelompok Diperbarui',
+                'Ketua kelompok sekarang: ' . $leaderName . '.',
+                '/profile#kelompok'
+            );
             $this->db->commit();
             return ['success' => true, 'message' => $leaderUserId === null
                 ? 'Penetapan ketua dikosongkan.'
@@ -508,10 +719,14 @@ class ProjectGroup extends Model
                     COALESCE(u.nim, gm.member_nim) AS nim,
                     COALESCE(u.class, gm.member_class) AS class,
                     gm.role_in_group,
+                    CASE WHEN gm.student_user_id IS NULL THEN NULL ELSE 1 END AS class_matches_group,
+                    CASE WHEN gm.student_user_id IS NULL THEN NULL ELSE 1 END AS semester_matches_group,
                     CASE WHEN pg.leader_user_id = gm.student_user_id THEN 'Ketua' ELSE 'Anggota' END AS role_in_project
              FROM project_group_members gm
              LEFT JOIN users u ON u.id = gm.student_user_id
              JOIN project_groups pg ON pg.id = gm.group_id
+             LEFT JOIN users owner ON owner.id = pg.manager_user_id
+             LEFT JOIN semesters s ON s.code = CONCAT('S', u.semester)
              WHERE gm.group_id = ?
              ORDER BY (pg.leader_user_id = gm.student_user_id) DESC,
                       COALESCE(u.name, gm.member_name) ASC"
@@ -530,12 +745,10 @@ class ProjectGroup extends Model
         try {
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_groups
-                 WHERE id = ? AND account_user_id = ? AND manager_user_id = ? AND status = 'active'
-                 FOR UPDATE"
+                "SELECT id, name FROM project_groups WHERE id = ? AND status = 'active' FOR UPDATE"
             );
-            $stmt->execute([$groupId, $accountUserId, $accountUserId]);
-            if (!$stmt->fetch()) {
+            $stmt->execute([$groupId]);
+            if (!$stmt->fetch() || !$this->canManage($groupId, $accountUserId)) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akses pengelolaan kelompok ditolak.'];
             }
@@ -560,11 +773,10 @@ class ProjectGroup extends Model
         $stmt = $this->db->prepare(
             "SELECT u.id, u.nim, u.name, u.class, u.email, s.name AS semester_name
              FROM users u
-             JOIN semesters s ON s.code = CONCAT('S', u.semester)
+             LEFT JOIN semesters s ON s.code = CONCAT('S', u.semester)
              JOIN project_groups pg ON pg.id = ? AND pg.status = 'active'
              WHERE u.role = 'mahasiswa' AND u.status = 'active'
                AND u.academic_status = 'aktif'
-               AND s.id = pg.semester_id
                AND (
                    u.name LIKE ?
                    OR u.nim LIKE ?
@@ -600,21 +812,19 @@ class ProjectGroup extends Model
         try {
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
-                "SELECT * FROM project_groups
-                 WHERE id = ? AND account_user_id = ? AND manager_user_id = ? AND status = 'active'
-                 FOR UPDATE"
+                "SELECT pg.* FROM project_groups pg
+                 WHERE pg.id = ? AND pg.status = 'active' FOR UPDATE"
             );
-            $stmt->execute([$groupId, $accountUserId, $accountUserId]);
+            $stmt->execute([$groupId]);
             $group = $stmt->fetch();
-            if (!$group) {
+            if (!$group || !$this->canManage($groupId, $accountUserId)) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akses pengelolaan kelompok ditolak.'];
             }
 
             $stmt = $this->db->prepare(
-                "SELECT u.id, u.name, u.nim, u.class, s.id AS semester_id
+                "SELECT u.id, u.name, u.nim, u.class
                  FROM users u
-                 LEFT JOIN semesters s ON s.code = CONCAT('S', u.semester)
                  WHERE u.id = ? AND u.role = 'mahasiswa' AND u.status = 'active'
                    AND u.academic_status = 'aktif' FOR UPDATE"
             );
@@ -624,52 +834,44 @@ class ProjectGroup extends Model
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Mahasiswa tidak dapat ditambahkan karena akun atau status akademiknya tidak aktif.'];
             }
-            if (empty($student['semester_id'])) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Semester mahasiswa belum valid.'];
-            }
-            if ((int) $student['semester_id'] !== (int) ($group['semester_id'] ?? 0)) {
-                $this->db->rollBack();
-                return ['success' => false, 'message' => 'Mahasiswa tidak dapat ditambahkan karena semester tidak sesuai dengan semester kelompok.'];
-            }
 
             $stmt = $this->db->prepare(
                 "SELECT id FROM project_claims
-                 WHERE group_id = ? AND semester_id = ? AND status = 'claimed'
+                 WHERE group_id = ? AND status = 'claimed'
                    AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                    AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                  LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$groupId, (int) $student['semester_id']]);
+            $stmt->execute([$groupId]);
             $groupClaim = $stmt->fetch();
             $stmt = $this->db->prepare(
                 "SELECT id FROM project_claims
-                 WHERE user_id = ? AND semester_id = ? AND status = 'claimed' AND group_id IS NULL
+                 WHERE user_id = ? AND status = 'claimed' AND group_id IS NULL
                    AND claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                    AND claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                  LIMIT 1 FOR UPDATE"
             );
-            $stmt->execute([$studentUserId, (int) $student['semester_id']]);
+            $stmt->execute([$studentUserId]);
             $personalClaim = $stmt->fetch();
             if ($groupClaim && $personalClaim) {
                 $this->db->rollBack();
-                return ['success' => false, 'message' => 'Kelompok dan mahasiswa sudah memiliki klaim berbeda untuk semester ini.'];
+                return ['success' => false, 'message' => 'Kelompok dan mahasiswa sudah memiliki klaim berbeda untuk periode ini.'];
             }
             if ($personalClaim) {
                 $stmt = $this->db->prepare(
                     "SELECT pc.id
                      FROM project_claims pc
                      JOIN project_group_members gm ON gm.student_user_id = pc.user_id
-                     WHERE gm.group_id = ? AND pc.semester_id = ? AND pc.status = 'claimed'
+                     WHERE gm.group_id = ? AND pc.status = 'claimed'
                        AND pc.claimed_academic_year = (SELECT academic_year FROM current_academic_period LIMIT 1)
                        AND pc.claimed_term = (SELECT term FROM current_academic_period LIMIT 1)
                        AND pc.group_id IS NULL
                      LIMIT 1 FOR UPDATE"
                 );
-                $stmt->execute([$groupId, (int) $student['semester_id']]);
+                $stmt->execute([$groupId]);
                 if ($stmt->fetch()) {
                     $this->db->rollBack();
-                    return ['success' => false, 'message' => 'Anggota kelompok lain sudah memiliki klaim pribadi untuk semester ini.'];
+                    return ['success' => false, 'message' => 'Anggota kelompok lain sudah memiliki klaim pribadi untuk periode ini.'];
                 }
             }
 
@@ -744,6 +946,23 @@ class ProjectGroup extends Model
                 ]);
             }
 
+            $groupName = (string) ($group['name'] ?? 'kelompok');
+            (new Notification())->createNotification(
+                $studentUserId,
+                'group_member_added',
+                'Anda Ditambahkan ke Kelompok',
+                'Anda telah ditambahkan ke kelompok ' . $groupName . '.',
+                (string) $groupId,
+                '/profile#kelompok'
+            );
+            $this->notifyGroupMembers(
+                $groupId,
+                'group_member_added',
+                'Anggota Baru Ditambahkan',
+                $student['name'] . ' telah ditambahkan ke kelompok ' . $groupName . '.',
+                '/profile#kelompok',
+                [$studentUserId]
+            );
             $this->db->commit();
             return ['success' => true, 'message' => $student['name'] . ' berhasil ditambahkan ke kelompok.'];
         } catch (PDOException $e) {
@@ -781,13 +1000,13 @@ class ProjectGroup extends Model
         try {
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
-                "SELECT id, active_project_id FROM project_groups
-                 WHERE id = ? AND account_user_id = ? AND manager_user_id = ? AND status = 'active'
-                 FOR UPDATE"
+                "SELECT pg.id, pg.active_project_id
+                 FROM project_groups pg
+                 WHERE pg.id = ? AND pg.status = 'active' FOR UPDATE"
             );
-            $stmt->execute([$groupId, $accountUserId, $accountUserId]);
+            $stmt->execute([$groupId]);
             $group = $stmt->fetch();
-            if (!$group) {
+            if (!$group || !$this->canManage($groupId, $accountUserId)) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akses pengelolaan kelompok ditolak.'];
             }
@@ -860,12 +1079,11 @@ class ProjectGroup extends Model
         try {
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
-                "SELECT id FROM project_groups
-                 WHERE id = ? AND account_user_id = ? AND manager_user_id = ? AND status = 'active'
-                 FOR UPDATE"
+                "SELECT id, name FROM project_groups WHERE id = ? AND status = 'active' FOR UPDATE"
             );
-            $stmt->execute([$groupId, $accountUserId, $accountUserId]);
-            if (!$stmt->fetch()) {
+            $stmt->execute([$groupId]);
+            $group = $stmt->fetch();
+            if (!$group || !$this->canManage($groupId, $accountUserId)) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akses pengelolaan kelompok ditolak.'];
             }
@@ -907,6 +1125,26 @@ class ProjectGroup extends Model
             )->execute([$groupId, $membershipId]);
             $this->db->prepare('DELETE FROM project_group_members WHERE id = ? AND group_id = ?')
                 ->execute([$membershipId, $groupId]);
+
+            $groupName = (string) ($group['name'] ?? 'kelompok');
+            if ($studentUserId !== null) {
+                (new Notification())->createNotification(
+                    $studentUserId,
+                    'group_member_removed',
+                    'Anda Dikeluarkan dari Kelompok',
+                    'Keanggotaan Anda pada kelompok ' . $groupName . ' telah berakhir.',
+                    (string) $groupId,
+                    '/profile'
+                );
+            }
+            $this->notifyGroupMembers(
+                $groupId,
+                'group_member_removed',
+                'Keanggotaan Kelompok Berubah',
+                $member['name'] . ' telah dikeluarkan dari kelompok ' . $groupName . '.',
+                '/profile#kelompok',
+                $studentUserId !== null ? [$studentUserId] : []
+            );
 
             if ($studentUserId === null) {
                 $this->db->commit();
@@ -953,21 +1191,20 @@ class ProjectGroup extends Model
             $this->db->beginTransaction();
             $stmt = $this->db->prepare(
                 "SELECT pg.id FROM project_groups pg
-                 JOIN project_group_members manager_members
-                   ON manager_members.group_id = pg.id AND manager_members.student_user_id = ?
-                 WHERE pg.id = ? AND pg.status = 'active'
-                   AND (pg.created_by_user_id = ? OR pg.manager_user_id = ? OR pg.account_user_id = ?)
-                 FOR UPDATE"
+                 WHERE pg.id = ? AND pg.status = 'active' FOR UPDATE"
             );
-            $stmt->execute([$managerUserId, $groupId, $managerUserId, $managerUserId, $managerUserId]);
-            if (!$stmt->fetch()) {
+            $stmt->execute([$groupId]);
+            $group = $stmt->fetch();
+            if (!$group || !$this->canManage($groupId, $managerUserId)) {
                 $this->db->rollBack();
                 return ['success' => false, 'message' => 'Akses pengelolaan kelompok ditolak.'];
             }
 
             $stmt = $this->db->prepare(
-                'SELECT gm.id, gm.student_user_id
+                'SELECT gm.id, gm.student_user_id, gm.member_class,
+                        COALESCE(u.class, gm.member_class) AS current_class
                  FROM project_group_members gm
+                 LEFT JOIN users u ON u.id = gm.student_user_id
                  WHERE gm.group_id = ? AND gm.id = ?
                  FOR UPDATE'
             );

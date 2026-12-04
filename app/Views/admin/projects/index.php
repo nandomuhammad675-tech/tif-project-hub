@@ -82,6 +82,9 @@ foreach ($projects as $item) {
         color: var(--muted);
     }
     .apj-shown strong { color: var(--ink); }
+    @media (max-width: 600px) {
+        .apj-shown { flex-wrap: wrap; padding: .65rem .9rem; }
+    }
     @media (prefers-reduced-motion: reduce) {
         .apj-thumb img { transition: none; }
     }

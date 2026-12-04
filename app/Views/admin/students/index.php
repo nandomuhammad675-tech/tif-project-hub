@@ -170,9 +170,11 @@ tr:hover .stu-av { transform: scale(1.08); }
 .student-pages a.disabled { pointer-events: none; opacity: .42; }
 
 @media (max-width: 640px) {
-    .stu-foot { flex-direction: column; align-items: flex-start; }
+    .stu-foot { flex-direction: column; align-items: flex-start; gap: .75rem; padding: .85rem .95rem; }
+    .student-pages { flex-wrap: wrap; }
     .cohort-alert { align-items: flex-start; flex-direction: column; }
-    .academic-panel > summary { align-items: flex-start; }
+    .academic-panel > summary { align-items: flex-start; padding: .9rem 1rem; }
+    .academic-panel-body { padding: .95rem; }
     .period-summary { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -191,6 +193,7 @@ tr:hover .stu-av { transform: scale(1.08); }
     <div class="adm-head-actions">
         <span class="adm-badge adm-badge-info"><span class="adm-badge-dot"></span> <?= (int) $totalStudents ?> Terdaftar</span>
         <a href="/admin/academic-settings" class="btn btn-outline"><?= icon('calendar') ?> Pengaturan Akademik</a>
+        <a href="/admin/students/import" class="btn btn-outline"><?= icon('folder') ?> Import Excel</a>
         <a href="/admin/students/create" class="btn btn-primary"><?= icon('plus') ?> Tambah Mahasiswa</a>
     </div>
 </div>

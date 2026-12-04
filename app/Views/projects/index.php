@@ -194,17 +194,29 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
     .pc-wish-btn.is-on:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
     @media (prefers-reduced-motion: reduce) { .pc-wish-btn, .pc-wish-btn .pc-star { transition: none; } }
 
+    @media (max-width: 960px) {
+        .fp-grid { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 768px) {
-        .fp-grid { grid-template-columns: 1fr; }
+        .fp-grid { grid-template-columns: minmax(0, 1fr); }
         .chip-row.scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .35rem; scrollbar-width: thin; }
         .fp-search .btn { padding: 0 1.1rem; }
         .reset-link { margin-left: 0; }
+    }
+    @media (max-width: 560px) {
+        .filter-panel { padding: .95rem 1rem; border-radius: 18px; }
+        .fp-search input { height: 44px; font-size: .88rem; min-width: 0; }
+        .fp-search .btn { height: 44px; padding: 0 .95rem; font-size: .86rem; }
+        .segmented a { padding: .5rem .45rem; font-size: .78rem; }
+        .result-bar { flex-wrap: wrap; gap: .4rem; }
+        .work-banner { flex-direction: column; align-items: stretch; }
+        .work-banner .btn { width: 100%; justify-content: center; }
     }
 </style>
 
 <div class="catalog-head">
     <h1>Katalog Proyek</h1>
-    <p>Temukan proyek yang cocok denganmu: cari lewat kata kunci atau saring berdasarkan kategori dan status.</p>
+    <p>Cari proyek yang kamu suka. Ketik kata kunci, atau persempit pilihan lewat kategori dan status.</p>
 </div>
 
 <?php if (!empty($userProject)): ?>
@@ -292,7 +304,7 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
 <div class="empty-state">
     <div class="icon"><?= icon($hasFilter ? 'search' : 'folder') ?></div>
     <?php if ($hasFilter): ?>
-    <p>Belum ada proyek yang cocok dengan pencarianmu.<br>Coba ganti kata kunci atau hapus beberapa filter.</p>
+    <p>Yah, belum ada proyek yang cocok.<br>Coba kata kunci lain atau kurangi filternya.</p>
     <a href="/projects" class="btn btn-primary" style="margin-top:1rem;">Reset semua filter</a>
     <?php else: ?>
     <p><strong>Belum ada proyek tersedia.</strong><br>Proyek yang dibuka admin akan tampil di sini saat Project War dimulai.</p>
@@ -311,6 +323,7 @@ $csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
             'show_claim'    => true,
             'wishlisted'    => isset($wishlistSet[(int) $p['id']]),
             'student_semester_id' => (int) ($studentSemesterId ?? 0),
+            'all_semesters_eligible' => !empty($allSemesterEligible),
             'user_claim'    => $userClaim ?? null,
             'has_claim'     => !empty($hasClaim),
             'war_active'    => !empty($warActive),

@@ -101,11 +101,19 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
 
     @media (max-width: 720px) {
         .cs-hero { padding: 1.5rem 1.15rem 1.2rem; border-radius: 22px; }
-        .cs-steps { grid-template-columns: 1fr; gap: .5rem; }
+        .cs-steps { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
         .cs-step small { display: none; }
+        .cs-search { max-width: none; width: 100%; flex-basis: 100%; }
+        .cs-filters { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: .3rem; scrollbar-width: none; }
+        .cs-filters::-webkit-scrollbar { display: none; }
+        .cs-filter { flex-shrink: 0; }
         .cs-count { margin-left: 0; width: 100%; }
-        .cs-bar { flex-direction: column; align-items: stretch; gap: .7rem; padding: .85rem; }
+        .cs-bar { flex-direction: column; align-items: stretch; gap: .7rem; padding: .85rem; border-radius: 18px; }
         .cs-bar .btn { width: 100%; }
+    }
+    @media (max-width: 480px) {
+        .cs-pick { flex-wrap: wrap; }
+        .cs-sel-ico { width: 38px; height: 38px; border-radius: 12px; }
     }
     @media (prefers-reduced-motion: reduce) { .cs-eyebrow i { animation: none; } .cs-card, .cs-check, .cs-check svg { transition: none; } }
 </style>
@@ -115,7 +123,7 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
 <section class="cs-hero">
     <span class="cs-eyebrow"><i></i> War Proyek Dibuka</span>
     <h1>Pilih Proyek untuk Diklaim</h1>
-    <p class="lead">Jelajahi proyek dan buka detail untuk melihat informasi lengkapnya.</p>
+    <p class="lead">Lihat-lihat dulu, lalu buka detail proyek yang menarik sebelum kamu klaim.</p>
 
     <div class="cs-meta">
         <span class="cs-chip">
@@ -140,7 +148,7 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
 <?php if (empty($projects)): ?>
 <div class="empty-state" style="margin-top:1.5rem;">
     <div class="icon">📭</div>
-    <p>Tidak ada proyek tersedia untuk diklaim saat ini.</p>
+    <p>Belum ada proyek yang bisa diklaim saat ini.</p>
 </div>
 <?php else: ?>
 
@@ -167,7 +175,9 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
         $hay   = mb_strtolower(($p['title'] ?? '') . ' ' . $techs . ' ' . ($p['course_name'] ?? '') . ' ' . ($p['short_desc'] ?? '') . ' ' . $cat);
         $isTaken = !empty($p['is_taken']);
         $semesterMatches = !empty($p['is_all_semesters'])
-            || (int) ($p['semester_id'] ?? 0) === (int) ($studentSemester['id'] ?? 0);
+            ? !empty($allSemesterEligible)
+            : ((int) ($studentSemesterId ?? ($studentSemester['id'] ?? 0)) > 0
+                && (int) ($p['semester_id'] ?? 0) === (int) ($studentSemesterId ?? ($studentSemester['id'] ?? 0)));
     ?>
     <article class="project-card cs-card" data-cat="<?= e($cat) ?>" data-hay="<?= e($hay) ?>">
         <a href="/projects/<?= e($p['slug']) ?>" class="thumb" aria-label="Lihat detail <?= e($p['title']) ?>">

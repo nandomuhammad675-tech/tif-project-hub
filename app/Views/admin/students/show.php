@@ -216,6 +216,12 @@ $isActive = ($student['status'] ?? '') === 'active';
     @media (max-width: 860px) {
         .st-grid { grid-template-columns: 1fr; }
     }
+    @media (max-width: 560px) {
+        .st-panel { padding: 1.05rem; border-radius: 18px; }
+        .st-id { border-radius: 18px; }
+        .st-id-body { padding: 0 1rem 1.15rem; }
+        .st-row { flex-direction: column; align-items: flex-start; gap: .3rem; }
+    }
     @media (prefers-reduced-motion: reduce) {
         .st-cover::before, .st-cover::after { animation: none; }
         .st-mini-box, .st-row { transition: none; }

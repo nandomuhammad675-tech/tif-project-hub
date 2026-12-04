@@ -39,6 +39,12 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
     .cd-link { display: inline-flex; align-items: center; gap: .35rem; margin-top: 1rem; font-size: .85rem; font-weight: 800; color: var(--primary); padding: .45rem .9rem; border-radius: 999px; background: var(--primary-light); transition: background .2s ease; }
     .cd-link:hover { background: #cfe9f1; }
     @media (max-width: 900px) { .cd-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) {
+        .cd-hero { padding: 1.2rem; border-radius: 18px; }
+        .cd-card { padding: 1.05rem; border-radius: 18px; }
+        .cd-row { flex-direction: column; gap: .25rem; }
+        .cd-row b, .cd-chips { text-align: left; justify-content: flex-start; }
+    }
 </style>
 
 <a href="/admin/claims" class="back-link">← Kembali ke tiket klaim</a>

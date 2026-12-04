@@ -152,7 +152,8 @@ $teamCnt     = count($teams ?? []);
     .pf-edit-btn .ico { width: 16px; height: 16px; }
 
     /* ---------- Konten kanan: Tab navigasi & Panel ---------- */
-    .pf-main { min-width: 0; display: grid; gap: 1.25rem; }
+    .pf-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .pf-side { min-width: 0; }
     .pf-tabs {
         scroll-margin-top: 90px;
         display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
@@ -255,7 +256,7 @@ $teamCnt     = count($teams ?? []);
 
     /* Empty state lebih ringkas di dalam panel */
     .pf-panel .empty-state { padding: 2.2rem 1.25rem; border-radius: 16px; }
-    .pf-panel .project-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.15rem; }
+    .pf-panel .project-grid { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 1.15rem; }
 
     /* ---------- Pengatur foto (crop) ---------- */
     .crop-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: rgba(2,37,51,.62); backdrop-filter: blur(3px); }
@@ -332,7 +333,7 @@ $teamCnt     = count($teams ?? []);
     .team-edit-form input { width: 100%; min-width: 0; padding: .58rem .65rem; border: 1px solid var(--border); border-radius: 9px; font: inherit; font-size: .82rem; background: #fff; }
     .team-edit-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,121,146,.12); }
     .team-edit-actions { grid-column: 1 / -1; display: flex; gap: .45rem; }
-    @media (max-width: 700px) { .team-edit-form { grid-template-columns: 1fr; } .team-edit-actions { grid-column: auto; } }
+    @media (max-width: 700px) { .team-edit-form { grid-template-columns: minmax(0, 1fr); } .team-edit-actions { grid-column: auto; } }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
@@ -355,13 +356,22 @@ $teamCnt     = count($teams ?? []);
     }
 
     @media (max-width: 960px) {
-        .pf-layout { grid-template-columns: 1fr; }
+        .pf-layout { grid-template-columns: minmax(0, 1fr); }
         .pf-side { position: static; }
+    }
+    @media (max-width: 600px) {
+        .pf-bg { inset: -30px -14px auto -14px; }
     }
     @media (max-width: 560px) {
         .team-role { display: none; }
-        .pf-panel { padding: 1.1rem; }
+        .pf-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+        .pf-tabs::-webkit-scrollbar { display: none; }
+        .pf-tab { flex-shrink: 0; }
+        .pf-panel { padding: 1.05rem; border-radius: 18px; }
+        .pf-ticket { padding: .95rem 1rem; }
         .pf-ticket .t-side { width: 100%; justify-content: space-between; }
+        .pf-stats { gap: .4rem; }
+        .pf-stat b { font-size: 1.22rem; }
     }
     @media (prefers-reduced-motion: reduce) {
         .crop-dialog, .pf-panel.is-switching { animation: none; }
@@ -375,7 +385,7 @@ $teamCnt     = count($teams ?? []);
     <div class="pf-head" data-reveal="up">
         <div>
             <h1>Profil Saya</h1>
-            <p>Kelola biodata, foto profil, tiket war, proyek aktif, dan anggota kelompokmu di satu tempat.</p>
+            <p>Biodata, tiket, proyek, dan kelompokmu ada di satu tempat.</p>
         </div>
         <div class="pf-head-actions">
             <span class="pf-live-pill"><i aria-hidden="true"></i>Akun Aktif</span>
@@ -476,7 +486,7 @@ $teamCnt     = count($teams ?? []);
                         <span class="pf-sec-ico"><?= icon('ticket') ?></span>
                         <div>
                             <h2>Tiket Proyek Saya <?php if ($ticketCnt): ?><span class="count"><?= (int) $ticketCnt ?></span><?php endif; ?></h2>
-                            <p>Bukti resmi klaim Project War yang sudah diamankan.</p>
+                            <p>Bukti klaim Project War yang sudah kamu amankan.</p>
                         </div>
                     </div>
                 </div>
@@ -592,7 +602,7 @@ $teamCnt     = count($teams ?? []);
                         <span class="pf-sec-ico"><?= icon('users') ?></span>
                         <div>
                             <h2>Kelompok Proyek <span class="count"><?= (int) $teamCnt ?></span></h2>
-                            <p>Daftar anggota kelompok bersama dan proyek yang mereka klaim.</p>
+                            <p>Teman sekelompokmu dan proyek yang mereka klaim.</p>
                         </div>
                     </div>
                     <a href="/profile/edit#members" class="btn btn-outline btn-sm"><?= icon('users') ?> Kelola Anggota</a>
@@ -678,7 +688,7 @@ $teamCnt     = count($teams ?? []);
                 <div class="empty-state">
                     <div class="icon"><?= icon('users') ?></div>
                     <p><strong>Kamu belum tergabung dalam kelompok.</strong></p>
-                    <p class="text-sm">Kelola kelompok dan undangan melalui Profil.</p>
+                    <p class="text-sm">Buat kelompok atau terima undangan lewat Edit Profil.</p>
                     <a href="/profile/edit#members" class="btn btn-primary btn-sm" style="margin-top:1rem;">Kelola Kelompok</a>
                 </div>
             </section>

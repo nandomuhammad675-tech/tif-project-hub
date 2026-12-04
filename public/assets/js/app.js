@@ -14,6 +14,49 @@
     if (tg) tg.addEventListener('click', function () { toggleSidebar(!sb.classList.contains('open')); });
     if (ov) ov.addEventListener('click', function () { toggleSidebar(false); });
 
+    /* ---------- Navbar mahasiswa (menu hamburger di HP/tablet) ---------- */
+    var siteNav = document.getElementById('site-nav');
+    var navToggle = document.getElementById('nav-toggle');
+    var navBackdrop = document.getElementById('nav-backdrop');
+    function setNav(open) {
+        if (!siteNav || !navToggle) return;
+        siteNav.classList.toggle('nav-open', open);
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+        if (navBackdrop) navBackdrop.classList.toggle('show', open);
+        if (open) {
+            // Tutup dropdown notifikasi agar tidak menumpuk dengan menu
+            var nd = document.getElementById('notif-dropdown');
+            var nb = document.getElementById('notif-bell');
+            if (nd) nd.hidden = true;
+            if (nb) nb.setAttribute('aria-expanded', 'false');
+        }
+    }
+    if (siteNav && navToggle) {
+        navToggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            setNav(!siteNav.classList.contains('nav-open'));
+        });
+        if (navBackdrop) navBackdrop.addEventListener('click', function () { setNav(false); });
+        siteNav.querySelectorAll('.nav-links a').forEach(function (a) {
+            a.addEventListener('click', function () { setNav(false); });
+        });
+        var navBell = document.getElementById('notif-bell');
+        if (navBell) navBell.addEventListener('click', function () { setNav(false); });
+        document.addEventListener('click', function (e) {
+            if (siteNav.classList.contains('nav-open') && !siteNav.contains(e.target)) setNav(false);
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && siteNav.classList.contains('nav-open')) {
+                setNav(false);
+                navToggle.focus();
+            }
+        });
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 1200) setNav(false);
+        });
+    }
+
     /* Progress bar & count-up sekarang ditangani animations.js */
 
     /* ---------- Gallery + lightbox (halaman detail proyek) ---------- */
@@ -53,6 +96,231 @@
             });
             if (imgs.length < 2) lb.querySelectorAll('.lb-prev,.lb-next').forEach(function (b) { b.style.display = 'none'; });
         }
+    }
+
+    /* ---------- Notifikasi ---------- */
+    var notifWrapper = document.getElementById('notif-wrapper');
+    if (notifWrapper) {
+        var bell = document.getElementById('notif-bell');
+        var badge = document.getElementById('notif-badge');
+        var dropdown = document.getElementById('notif-dropdown');
+        var list = document.getElementById('notif-list');
+        var csrfToken = notifWrapper.getAttribute('data-csrf') || '';
+
+        function localNotificationUrl(value) {
+            try {
+                var parsed = new URL(value || '/notifications', window.location.origin);
+                return parsed.origin === window.location.origin
+                    ? parsed.pathname + parsed.search + parsed.hash
+                    : '/notifications';
+            } catch (error) {
+                return '/notifications';
+            }
+        }
+
+        // Ikon statis (aman untuk innerHTML) + warna menurut jenis notifikasi
+        var NI = {
+            bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+            check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>',
+            users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+            alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>'
+        };
+        function notifMeta(type) {
+            switch (type) {
+                case 'claim_success':          return { icon: NI.check, tone: 'success' };
+                case 'group_member_added':     return { icon: NI.users, tone: 'success' };
+                case 'group_invite':           return { icon: NI.users, tone: 'info' };
+                case 'group_invite_rejected':
+                case 'group_invite_cancelled': return { icon: NI.alert, tone: 'warn' };
+                case 'group_member_removed':   return { icon: NI.alert, tone: 'danger' };
+                default:                       return { icon: NI.bell,  tone: 'info' };
+            }
+        }
+
+        var notifHeadLabel = dropdown ? dropdown.querySelector('.notif-header > span') : null;
+
+        function updateNotificationBadge(count) {
+            var unread = Math.max(0, Number(count) || 0);
+            if (unread > 0) {
+                badge.textContent = unread > 99 ? '99+' : String(unread);
+                badge.style.display = 'block';
+                bell.setAttribute('aria-label', 'Notifikasi, ' + unread + ' belum dibaca');
+            } else {
+                badge.style.display = 'none';
+                bell.setAttribute('aria-label', 'Notifikasi');
+            }
+            if (notifHeadLabel) {
+                notifHeadLabel.textContent = 'Notifikasi';
+                if (unread > 0) {
+                    var pill = document.createElement('span');
+                    pill.className = 'notif-count';
+                    pill.textContent = unread > 99 ? '99+' : String(unread);
+                    notifHeadLabel.appendChild(pill);
+                }
+            }
+        }
+
+        function notifState(icon, title, hint, retry) {
+            var box = document.createElement('div');
+            box.className = 'notif-state';
+            var ico = document.createElement('span');
+            ico.className = 'ns-ico';
+            ico.innerHTML = icon;
+            var t = document.createElement('strong');
+            t.textContent = title;
+            box.appendChild(ico);
+            box.appendChild(t);
+            if (hint) {
+                var h = document.createElement('p');
+                h.textContent = hint;
+                box.appendChild(h);
+            }
+            if (retry) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ns-retry';
+                btn.textContent = 'Coba lagi';
+                btn.addEventListener('click', function () { fetchNotifications(true); });
+                box.appendChild(btn);
+            }
+            return box;
+        }
+
+        function notifSkeleton() {
+            var wrap = document.createElement('div');
+            wrap.className = 'notif-skel';
+            wrap.setAttribute('aria-hidden', 'true');
+            for (var i = 0; i < 3; i++) {
+                var row = document.createElement('div');
+                row.className = 'ns-row';
+                row.innerHTML = '<i class="ns-c"></i><span><i class="ns-l"></i><i class="ns-l s"></i></span>';
+                wrap.appendChild(row);
+            }
+            return wrap;
+        }
+
+        function fetchNotifications(showLoading) {
+            if (showLoading === true && !list.children.length) {
+                list.replaceChildren(notifSkeleton());
+            }
+            fetch('/notifications/fetch', {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Gagal mengambil notifikasi.');
+                    return response.json();
+                })
+                .then(function (data) {
+                    updateNotificationBadge(data.unread_count);
+                    list.replaceChildren();
+                    if (!Array.isArray(data.notifications) || data.notifications.length === 0) {
+                        list.appendChild(notifState(NI.bell, 'Belum ada notifikasi',
+                            'Kabar soal klaim proyek dan kelompokmu akan muncul di sini.'));
+                        return;
+                    }
+
+                    data.notifications.forEach(function (notification) {
+                        var meta = notifMeta(notification.type);
+                        var unreadItem = !Number(notification.is_read);
+
+                        var item = document.createElement('a');
+                        item.href = localNotificationUrl(notification.url);
+                        item.className = 'notif-item' + (unreadItem ? ' unread' : '');
+
+                        var ico = document.createElement('span');
+                        ico.className = 'ni-ico tone-' + meta.tone;
+                        ico.innerHTML = meta.icon;
+
+                        var body = document.createElement('span');
+                        body.className = 'ni-body';
+                        var title = document.createElement('strong');
+                        title.textContent = notification.title || 'Notifikasi';
+                        var message = document.createElement('p');
+                        message.textContent = notification.message || '';
+                        var time = document.createElement('small');
+                        time.textContent = notification.created_at_formatted || '';
+                        body.appendChild(title);
+                        if (notification.message) body.appendChild(message);
+                        body.appendChild(time);
+
+                        item.appendChild(ico);
+                        item.appendChild(body);
+                        if (unreadItem) {
+                            var dot = document.createElement('i');
+                            dot.className = 'ni-dot';
+                            dot.setAttribute('aria-label', 'Belum dibaca');
+                            item.appendChild(dot);
+                        }
+
+                        if (unreadItem) {
+                            item.addEventListener('click', function (event) {
+                                event.preventDefault();
+                                fetch('/notifications/' + encodeURIComponent(notification.id) + '/read', {
+                                    method: 'POST',
+                                    credentials: 'same-origin',
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                        'X-CSRF-Token': csrfToken
+                                    }
+                                })
+                                    .then(function (response) {
+                                        if (!response.ok) throw new Error('Notifikasi tidak dapat ditandai dibaca.');
+                                        return response.json();
+                                    })
+                                    .then(function (result) {
+                                        if (!result.success) throw new Error(result.message || 'Gagal memperbarui notifikasi.');
+                                        updateNotificationBadge(result.unread_count);
+                                        window.location.assign(localNotificationUrl(result.redirect_url || notification.url));
+                                    })
+                                    .catch(function (error) {
+                                        console.error(error);
+                                        fetchNotifications();
+                                    });
+                            });
+                        }
+                        list.appendChild(item);
+                    });
+                })
+                .catch(function (error) {
+                    console.error(error);
+                    if (dropdown && !dropdown.hidden) {
+                        list.replaceChildren(notifState(NI.alert, 'Notifikasi belum bisa dimuat',
+                            'Periksa koneksi internetmu, lalu coba lagi.', true));
+                    }
+                });
+        }
+
+        function closeNotifDropdown() {
+            if (!dropdown.hidden) {
+                dropdown.hidden = true;
+                bell.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        bell.addEventListener('click', function () {
+            dropdown.hidden = !dropdown.hidden;
+            bell.setAttribute('aria-expanded', String(!dropdown.hidden));
+            if (!dropdown.hidden) fetchNotifications(true);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !dropdown.hidden) {
+                closeNotifDropdown();
+                bell.focus();
+            }
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!notifWrapper.contains(event.target)) {
+                dropdown.hidden = true;
+                bell.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        // Polling notifikasi setiap 60 detik.
+        window.setInterval(fetchNotifications, 60000);
+        fetchNotifications();
     }
 
     /* ---------- Admin: foto proyek ---------- */

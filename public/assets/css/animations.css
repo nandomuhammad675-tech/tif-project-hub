@@ -237,6 +237,11 @@ tbody tr:hover .cell-thumb { scale: 1.1; rotate: -4deg; }
 .to-top:hover .bar { stroke: #fff; }
 .to-top .arrow { width: 20px; height: 20px; position: relative; }
 
+@media (max-width: 600px) {
+    .to-top { width: 42px; height: 42px; right: .9rem; bottom: .9rem; }
+    .to-top .arrow { width: 17px; height: 17px; }
+}
+
 /* ---------- Hormati preferensi reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
     .hero > .bubble, .scroll-progress, .cursor-glow { display: none; }

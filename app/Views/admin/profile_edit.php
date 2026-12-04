@@ -308,8 +308,9 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
     @media (max-width: 560px) {
         .ed-grid { grid-template-columns: 1fr; }
         .ed-nav { grid-template-columns: 1fr; }
-        .ed-form, .ed-panel-head { padding-left: 1.1rem; padding-right: 1.1rem; }
-        .ed-actions .btn { flex: 1; }
+        .ed-form, .ed-panel-head { padding-left: 1.05rem; padding-right: 1.05rem; }
+        .ed-actions .btn { flex: 1 1 120px; }
+        .ed-dirty { width: 100%; margin-right: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
         .ed-panel, .ed-cover, .ed-cover-shine, .crop-dialog { animation: none !important; }

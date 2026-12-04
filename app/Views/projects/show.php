@@ -332,6 +332,14 @@ $imgCount  = count($imageUrls);
         .pd .gallery-main { transform: none; }
         .pd-info { padding: 1.25rem; }
     }
+    @media (max-width: 560px) {
+        .pd-topbar { gap: .55rem; }
+        .pd-stats { width: 100%; }
+        .pd-actions form, .pd-actions .btn { min-width: 0; flex: 1 1 100%; width: 100%; }
+        .pd-desc { padding: 1.15rem 1.1rem; border-radius: 18px; }
+        .pd-empty-label { max-width: calc(100% - 1.5rem); white-space: normal; text-align: center; }
+        .pd .detail-info-list li strong { min-width: 92px; }
+    }
 </style>
 
 <div class="pd" id="pd">
@@ -471,20 +479,20 @@ $imgCount  = count($imageUrls);
                 <?php elseif (empty($isClaimable)): ?>
                     <div class="pd-claim-strip">
                         <span class="pd-claim-info"><?= icon('lock') ?> Proyek belum dibuka untuk klaim</span>
-                        <span class="pd-claim-note">Proyek tetap dapat dilihat, tetapi Admin belum mengaktifkan klaimnya.</span>
+                        <span class="pd-claim-note">Kamu tetap bisa melihat proyek ini, tapi Admin belum membuka klaimnya.</span>
                         <button type="button" class="btn btn-primary btn-sm" disabled>Klaim Proyek</button>
                     </div>
                 <?php elseif (empty($warActive)): ?>
                     <div class="pd-claim-strip">
                         <span class="pd-claim-info"><?= icon('calendar') ?> Periode klaim belum dibuka</span>
-                        <span class="pd-claim-note">Proyek tetap dapat dilihat. Klaim aktif saat Project War dibuka Admin.</span>
+                        <span class="pd-claim-note">Kamu tetap bisa melihat proyek ini. Klaim aktif saat Admin membuka Project War.</span>
                         <button type="button" class="btn btn-primary btn-sm" disabled>Klaim Proyek</button>
                     </div>
                 <?php else: ?>
                     <div class="pd-claim-strip is-open">
                         <div>
                             <div class="pd-claim-info"><?= icon('ticket') ?> Proyek tersedia untuk diklaim</div>
-                            <span class="pd-claim-note">Klaim langsung dari detail ini atau simpan ke Wishlist untuk nanti.</span>
+                            <span class="pd-claim-note">Klaim sekarang, atau simpan ke Wishlist dulu untuk nanti.</span>
                         </div>
                         <form method="POST" action="/projects/<?= (int)$project['id'] ?>/claim" data-confirm="Setiap mahasiswa atau kelompok hanya dapat memiliki satu klaim per semester." data-confirm-title="Klaim proyek ini?" data-confirm-ok="Ya, klaim proyek" data-confirm-detail="<?= e($project['title']) ?>">
                             <input type="hidden" name="_token" value="<?= e($csrf ?? \App\Core\Session::getCsrfToken()) ?>">

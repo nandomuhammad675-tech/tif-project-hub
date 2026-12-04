@@ -71,6 +71,12 @@ set_exception_handler(function (Throwable $e): void {
     echo '<p><a href="/">← Kembali ke beranda</a></p></div></body></html>';
 });
 
+// Composer autoload (PhpSpreadsheet untuk impor Excel)
+$composerAutoload = dirname(__DIR__) . '/vendor/autoload.php';
+if (file_exists($composerAutoload)) {
+    require $composerAutoload;
+}
+
 // Autoloader
 spl_autoload_register(function (string $class): void {
     $prefix = 'App\\';

@@ -156,15 +156,16 @@ $has = function (string $key) use ($errors) {
     @media (prefers-reduced-motion: reduce) { .cs-menu, .cs-chev, .cs-opt .cs-num, .cs-opt .cs-check { transition: none; } }
 
     @media (max-width: 960px) {
-        .ed-layout { grid-template-columns: 1fr; }
+        .ed-layout { grid-template-columns: minmax(0, 1fr); }
         .ed-side { position: static; }
-        .ed-nav { grid-template-columns: 1fr 1fr; }
+        .ed-nav { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
     }
     @media (max-width: 560px) {
-        .ed-grid { grid-template-columns: 1fr; }
-        .ed-nav { grid-template-columns: 1fr; }
-        .ed-form, .ed-panel-head { padding-left: 1.1rem; padding-right: 1.1rem; }
-        .ed-actions .btn { flex: 1; }
+        .ed-grid { grid-template-columns: minmax(0, 1fr); }
+        .ed-nav { grid-template-columns: minmax(0, 1fr); }
+        .ed-form, .ed-panel-head { padding-left: 1.05rem; padding-right: 1.05rem; }
+        .ed-actions .btn { flex: 1 1 130px; }
+        .ed-dirty { width: 100%; margin-right: 0; }
     }
 
     /* ---------- Anggota Kelompok ---------- */
@@ -231,14 +232,14 @@ $has = function (string $key) use ($errors) {
     .team-manual-form input { width: 100%; min-width: 0; padding: .68rem .75rem; border: 1.5px solid var(--border); border-radius: 12px; font: inherit; font-size: .86rem; background: #fff; }
     .team-manual-form input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
     .team-manual-form button { grid-column: 1 / -1; justify-self: start; }
-    @media (max-width: 700px) { .team-manual-form, .team-edit-form { grid-template-columns: 1fr; } .team-edit-actions { grid-column: auto; } }
+    @media (max-width: 700px) { .team-manual-form, .team-edit-form { grid-template-columns: minmax(0, 1fr); } .team-edit-actions { grid-column: auto; } }
     .team-foot { padding: .9rem 1.25rem 1.05rem; border-top: 1px dashed var(--border); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); background: #fff; }
     .btn-leave { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
     .btn-leave:hover { background: #fee2e2; }
     @media (max-width: 560px) {
         .team-role { display: none; }
         .mb-wrap { padding: 1.1rem; }
-        .team-name-form { grid-template-columns: 1fr; }
+        .team-name-form { grid-template-columns: minmax(0, 1fr); }
         .team-name-form label { grid-column: auto; }
     }
 </style>
@@ -246,7 +247,7 @@ $has = function (string $key) use ($errors) {
 <a href="/profile" class="ed-back"><?= icon('arrow-left') ?> Kembali ke profil</a>
 <div class="ed-head">
     <h1>Edit Profil</h1>
-    <p>Perbarui data dirimu dan jaga keamanan akunmu.</p>
+    <p>Perbarui datamu dan jaga akunmu tetap aman.</p>
 </div>
 
 <div class="ed-layout">
@@ -355,7 +356,7 @@ $has = function (string $key) use ($errors) {
                     </div>
 
                     <div class="form-group">
-                        <label for="current_semester">Semester berjalan (otomatis)</label>
+                        <label for="current_semester">Semester</label>
                         <div class="ed-field">
                             <input class="form-control" id="current_semester" value="<?= e($user['semester_label'] ?? 'Perlu dilengkapi Admin') ?>" readonly>
                             <?= icon('calendar', 'ico-l') ?>
@@ -378,7 +379,7 @@ $has = function (string $key) use ($errors) {
                         </div>
                     </div>
                 </div>
-                <p class="text-muted mt-2">Identitas akademik dikelola oleh Admin. Hubungi Admin jika terdapat data yang perlu diperbaiki.</p>
+                <p class="text-muted mt-2">Data akademik diatur oleh Admin. Ada yang keliru? Hubungi Admin untuk memperbaikinya.</p>
             </div>
         </section>
 
@@ -388,14 +389,9 @@ $has = function (string $key) use ($errors) {
                 <span class="ph-ico"><?= icon('shield') ?></span>
                 <div>
                     <h2>Ganti Password</h2>
-                    <p>Masukkan password lama untuk memastikan ini benar-benar kamu.</p>
+                    <p>Masukkan password lamamu dulu supaya kami yakin ini benar-benar kamu.</p>
                 </div>
             </div>
-            <?php if (!empty($row['must_change_password'])): ?>
-                <div class="alert alert-info" role="status">
-                    Password awal akunmu masih menggunakan NIM. Ganti password di bagian ini untuk menjaga keamanan akun.
-                </div>
-            <?php endif; ?>
             <form class="ed-form" id="form-security" method="POST" action="/profile/password" novalidate>
                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
 
@@ -452,7 +448,7 @@ $has = function (string $key) use ($errors) {
                 <span class="ph-ico"><?= icon('users') ?></span>
                 <div>
                     <h2>Anggota Kelompok</h2>
-                    <p>Cari mahasiswa berdasarkan nama atau NIM, lalu tambahkan ke kelompok proyekmu.</p>
+                    <p>Cari teman lewat nama atau NIM, lalu ajak ke kelompok proyekmu.</p>
                 </div>
             </div>
 
@@ -511,7 +507,7 @@ $has = function (string $key) use ($errors) {
                 <div class="mb-empty">
                     <?= icon('users') ?>
                     <h3>Belum ada kelompok proyek</h3>
-                    <p>Login atau registrasi tidak otomatis membuat kelompok. Buat kelompok baru atau terima undangan yang tampil di atas untuk bergabung.</p>
+                    <p>Kamu belum punya kelompok. Buat kelompok baru, atau terima undangan yang masuk untuk bergabung.</p>
                     <form class="team-name-form" method="POST" action="/profile/group/create" style="margin:.8rem auto 0;">
                         <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                         <input type="hidden" name="_from" value="settings">
@@ -611,15 +607,15 @@ $has = function (string $key) use ($errors) {
 
                         <?php if ($isManager): ?>
                         <div class="team-add">
-                                            <h4>Cari &undang anggota</h4>
-                                            <p>Cari berdasarkan nama atau NIM. Hanya mahasiswa dengan status akademik Aktif yang dapat diundang; undangan harus diterima.</p>
+                                            <h4>Cari &amp; undang anggota</h4>
+                                            <p>Cari lewat nama atau NIM. Boleh beda kelas atau semester, asalkan statusnya Aktif. Undangan baru berlaku setelah diterima.</p>
                                             <form class="team-manual-form" method="POST" action="/profile/invitations">
                                                 <input type="hidden" name="_token" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="_from" value="settings">
-                                                <label>Nama atau NIM
-                                                    <input type="text" id="member-search-<?= $pid ?>" minlength="2" placeholder="Contoh: 2341720001 atau nama mahasiswa" autocomplete="off">
+                                                <label for="member-search-<?= $pid ?>">Nama atau NIM
+                                                    <input type="text" id="member-search-<?= $pid ?>" minlength="2" placeholder="Ketik nama atau NIM" autocomplete="off" inputmode="search" enterkeyhint="search">
                                                 </label>
-                                                <label>Mahasiswa
+                                                <label for="member-select-<?= $pid ?>">Hasil pencarian
                                                     <select name="user_id" id="member-select-<?= $pid ?>" class="form-control" required>
                                                         <option value="">Cari mahasiswa terlebih dahulu</option>
                                                     </select>

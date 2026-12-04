@@ -1,0 +1,454 @@
+/* ============================================================
+   TIF Hub: perbaikan responsif akun mahasiswa
+   Dimuat SETELAH app.css & animations.css (lihat layouts/student.php).
+   Selector diawali "body" supaya menang atas <style> inline di tiap view.
+   ============================================================ */
+
+/* 1. Tinggi layar HP: 100vh terpotong bar alamat browser, pakai dvh */
+body { min-height: 100vh; min-height: 100dvh; }
+
+/* 2. Teks panjang (judul proyek, nama, email) tidak boleh mendorong layout */
+body .project-card h3,
+body .pd-title,
+body .wl-card h3,
+body .wl-title,
+body .pf-name,
+body .pf-info dd,
+body .team-info,
+body .notif-item,
+body .detail-info-list li,
+body .ticket-tbl td {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* 3. Grid "1fr" bisa melebar karena isi: kunci dengan minmax(0, 1fr) */
+body .war-timer .t-grid,
+body .pw-meter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* langkah klaim: 3 kolom hanya di layar lebar (di HP view-nya sendiri 1 kolom) */
+@media (min-width: 721px) {
+  body .cs-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 4. Tablet (601-960px): dua kolom rapi untuk filter, bukan satu kolom lebar */
+@media (min-width: 601px) and (max-width: 960px) {
+  body .ed-layout,
+  body .pf-layout { gap: 1.1rem; }
+}
+
+/* 5. HP & tablet: input 16px agar iOS/Android tidak zoom otomatis saat fokus */
+@media (max-width: 900px) {
+  body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  body select,
+  body textarea,
+  body .dd-btn,
+  body .cs-trigger {
+    font-size: 16px;
+  }
+}
+
+/* 6. Layar sentuh: target tekan minimal 44px, tanpa efek hover yang "menempel" */
+@media (hover: none) and (pointer: coarse) {
+  body .btn,
+  body .btn-sm,
+  body .chip,
+  body .pf-tab,
+  body .ed-tab,
+  body .segmented a,
+  body .pagination a,
+  body .pagination span {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body .btn-block { display: flex; }
+  body .btn[hidden],
+  body .chip[hidden] { display: none; }
+  body .btn-icon { min-width: 44px; min-height: 44px; }
+  body .team-edit-toggle,
+  body .team-del button { min-width: 40px; min-height: 40px; }
+  body .tag-active a { width: 28px; height: 28px; }
+
+  body .project-card:hover,
+  body .wl-card:hover,
+  body .pf-card:hover,
+  body .pf-stat:hover,
+  body .pf-ticket:hover,
+  body .team-card:hover,
+  body .team-row:hover { transform: none; }
+  body .project-card:hover .thumb img,
+  body .wl-card:hover .wl-thumb img { transform: none; }
+}
+
+/* 7. Pop up (logout & konfirmasi): bisa di-scroll saat HP landscape */
+body .cf-dialog,
+body .lo-dialog {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body .cf-overlay,
+body .lo-overlay {
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+           max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+/* 8. HP berponi / landscape: hindari konten tertutup notch */
+@supports (padding: max(0px)) {
+  body .navbar {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  body .container {
+    padding-left: max(0.9rem, env(safe-area-inset-left));
+    padding-right: max(0.9rem, env(safe-area-inset-right));
+  }
+  body .site-footer { padding-bottom: max(1.05rem, env(safe-area-inset-bottom)); }
+}
+
+/* 9. HP landscape (tinggi pendek): panel menu & dropdown notifikasi tidak keluar layar */
+@media (max-height: 480px) and (orientation: landscape) {
+  body .navbar .nav-links { max-height: calc(100dvh - 56px); }
+  body .navbar .notif-dropdown { max-height: calc(100dvh - 64px); overflow-y: auto; }
+  body .hero { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+}
+
+/* 10. Layar sangat sempit (<=360px) */
+@media (max-width: 360px) {
+  body .container { padding-left: 0.7rem; padding-right: 0.7rem; }
+  body .hero h1 { font-size: 1.45rem; }
+  body .hero-stats { gap: 0.9rem; }
+  body .pf-stat b { font-size: 1.1rem; }
+  body .war-timer .t-cell b { font-size: 1.1rem; }
+  body .war-timer .t-cell span { font-size: 0.62rem; }
+}
+
+/* 11. Notifikasi dropdown di desktop jangan lebih lebar dari layar */
+body .notif-dropdown { max-width: calc(100vw - 1.5rem); }
+
+/* 12. Kartu Kelompok (Profil & Edit Profil) di HP: tidak menumpuk */
+@media (max-width: 560px) {
+  /* header kelompok: [label peran | jumlah anggota] lalu nama kelompok satu baris penuh */
+  body .team-head:has(.team-kicker):not(:has(.team-name-form)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    padding: 0.85rem 1rem;
+  }
+  body .team-head:has(.team-kicker):not(:has(.team-name-form)) > div { display: contents; }
+  body .team-head:not(:has(.team-name-form)) .team-kicker {
+    grid-column: 1; grid-row: 1;
+    font-size: 0.74rem; letter-spacing: 0.2px; text-transform: none;
+    white-space: nowrap; min-width: 0;
+  }
+  body .team-head:not(:has(.team-name-form)) .team-count { grid-column: 2; grid-row: 1; padding: 0.2rem 0.65rem; }
+  body .team-head:has(.team-kicker):not(:has(.team-name-form)) h3 {
+    grid-column: 1 / -1; grid-row: 2;
+    margin-top: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere;
+  }
+
+  /* baris anggota: avatar | nama (boleh 2 baris) | tombol edit & hapus di samping kanan */
+  body .team-list { padding: 0.25rem 0.55rem; }
+  body .team-row:has(> .team-av) {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 0.6rem; row-gap: 0.55rem;
+    align-items: center;
+    padding: 0.65rem 0.3rem;
+  }
+  body .team-row:has(> .team-av) .team-av { grid-column: 1; grid-row: 1; width: 36px; height: 36px; border-radius: 11px; font-size: 0.76rem; }
+  body .team-row:has(> .team-av) .team-info { grid-column: 2; grid-row: 1; }
+  body .team-row:has(> .team-av) .team-member-actions { grid-column: 3; grid-row: 1; gap: 0.3rem; }
+  body .team-row:has(> .team-av) .team-edit-form { grid-column: 1 / -1; grid-row: 2; }
+  body .team-member-actions .team-edit-toggle,
+  body .team-member-actions .team-del button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; border-radius: 10px; }
+  body .team-info strong {
+    white-space: normal; overflow: visible; text-overflow: clip;
+    overflow-wrap: anywhere; line-height: 1.3;
+  }
+
+  /* catatan + tombol keluar: tersusun rapi, tombol selebar kartu */
+  body .team-foot {
+    flex-direction: column; align-items: stretch; gap: 0.7rem;
+    padding: 0.85rem 1rem 1rem; text-align: center;
+  }
+  body .team-foot form,
+  body .team-foot .btn { width: 100%; }
+  body .team-foot .btn { justify-content: center; }
+
+  /* tombol "Kelola Anggota" selebar panel, tidak mengambang kiri */
+  body #kelompok .pf-section-head .btn { width: 100%; justify-content: center; }
+}
+
+/* HP sangat kecil: dua tombol aksi disusun atas-bawah agar nama tetap lega */
+@media (max-width: 350px) {
+  body .team-row:has(> .team-av) .team-member-actions { flex-direction: column; }
+}
+
+/* 12b. Kartu Kelompok untuk PENGELOLA (ada form nama & ketua) + form cari anggota.
+   Perbaikan: form tidak lagi terjepit di kolom sempit sebelah badge "n anggota",
+   semua input & tombol selebar kartu dan tersusun atas-bawah. */
+
+/* Input cari: ikon kaca pembesar (semua ukuran layar) */
+body .team-manual-form input[id^="member-search-"] {
+  padding-left: 2.5rem;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 0.85rem center;
+}
+/* Dropdown hasil pencarian: abu-abu selama belum ada yang dipilih */
+body .team-manual-form select:has(option[value=""]:checked) { color: var(--muted); }
+body .team-name-form select.form-control,
+body .team-manual-form select.form-control { text-overflow: ellipsis; }
+
+@media (max-width: 560px) {
+  body .mb-wrap { padding: 0.8rem; }
+  body .mb-intro { padding: 0.75rem 0.85rem; font-size: 0.8rem; gap: 0.6rem; }
+  body .team-card { border-radius: 16px; margin-bottom: 0.85rem; }
+
+  /* header kelompok pengelola: [peran | jumlah] -> nama -> form nama -> form ketua */
+  body .team-head:has(.team-name-form) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.6rem;
+    padding: 0.9rem 0.85rem 1rem;
+  }
+  body .team-head:has(.team-name-form) > div { display: contents; }
+  body .team-head:has(.team-name-form) .team-kicker {
+    grid-column: 1; grid-row: 1; min-width: 0;
+    font-size: 0.74rem; letter-spacing: 0.2px; text-transform: none; white-space: nowrap;
+  }
+  body .team-head:has(.team-name-form) .team-count { grid-column: 2; grid-row: 1; padding: 0.2rem 0.65rem; }
+  body .team-head:has(.team-name-form) h3 {
+    grid-column: 1 / -1; grid-row: 2; margin: 0;
+    font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere;
+  }
+
+  /* tiap form pengaturan = satu blok putih selebar kartu */
+  body .team-head .team-name-form {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    max-width: none; width: 100%;
+    margin-top: 0.2rem;
+    padding: 0.75rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  body .team-name-form label { grid-column: auto; font-size: 0.74rem; }
+  body .team-name-form input,
+  body .team-name-form select.form-control {
+    width: 100%; min-width: 0; min-height: 44px;
+    padding: 0.62rem 0.8rem; border-radius: 11px;
+  }
+  body .team-name-form select.form-control { padding-right: 2.2rem; }
+  body .team-name-form button { width: 100%; min-height: 44px; justify-content: center; }
+
+  /* daftar anggota */
+  body .team-list { padding: 0.2rem 0.5rem; }
+  body .team-info small { overflow-wrap: anywhere; }
+  body .team-info strong em { display: inline-block; }
+
+  /* form edit anggota: satu kolom, tombol sama lebar */
+  body .team-edit-form { padding: 0.7rem; gap: 0.6rem; }
+  body .team-edit-form input { min-height: 44px; padding: 0.6rem 0.75rem; }
+  body .team-edit-actions .btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+
+  /* cari & undang anggota */
+  body .team-add { padding: 0.9rem 0.85rem 1rem; }
+  body .team-add p { font-size: 0.78rem; }
+  body .team-manual-form { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  body .team-manual-form input,
+  body .team-manual-form select.form-control {
+    min-height: 46px; padding-top: 0.62rem; padding-bottom: 0.62rem; border-radius: 12px;
+  }
+  body .team-manual-form input[id^="member-search-"] { padding-left: 2.5rem; }
+  body .team-manual-form select.form-control { padding-right: 2.2rem; }
+  body .team-manual-form button { grid-column: 1; justify-self: stretch; width: 100%; min-height: 46px; justify-content: center; }
+
+  /* buat kelompok baru (kondisi kosong) */
+  body .mb-empty { padding: 1.6rem 0.9rem; }
+  body .mb-empty .team-name-form { width: 100%; max-width: none; }
+  body .mb-empty .team-name-form input { width: 100%; min-height: 44px; }
+
+  /* undangan masuk / pending: info di atas, tombol di bawah */
+  body .team-row:not(:has(> .team-av)) { flex-wrap: wrap; row-gap: 0.55rem; }
+  body .team-row:not(:has(> .team-av)) .team-info { flex: 1 0 100%; }
+  body .team-row:not(:has(> .team-av)) form { flex: 1 1 0; }
+  body .team-row:not(:has(> .team-av)) form .btn { width: 100%; justify-content: center; }
+}
+
+/* 13. Footer: teks tidak tertutup tombol "ke atas" di HP */
+@media (max-width: 600px) {
+  body .site-footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 14. Menu navbar di HP/tablet: rapi, jelas, dan tombol Keluar mudah dikenali */
+@media (max-width: 1200px) {
+  body .navbar .nav-links {
+    gap: 0.25rem;
+    padding: 0.6rem 0.85rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  body .navbar .nav-links > a:not(.btn) {
+    min-height: 50px;
+    font-size: 0.97rem;
+    padding: 0.7rem 0.95rem;
+  }
+  body .navbar .nav-links > a:not(.btn) .nav-ico { width: 22px; height: 22px; }
+
+  /* kartu akun: foto + nama lengkap di atas, tombol Keluar selebar kartu di bawah */
+  body .navbar .user-chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.8rem 0.85rem;
+    margin: 0.7rem 0 0;
+    padding: 0.9rem;
+    border-radius: 18px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  body .navbar .user-chip .avatar { width: 46px; height: 46px; font-size: 0.95rem; }
+  body .navbar .user-meta { grid-column: 2; min-width: 0; }
+  body .navbar .user-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    font-size: 0.96rem;
+  }
+  body .navbar .user-role { font-size: 0.78rem; }
+
+  body .navbar .user-chip .user-logout {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    gap: 0.55rem;
+    border-radius: 13px;
+    background: #fff;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 0.93rem;
+    font-weight: 700;
+  }
+  body .navbar .user-chip .user-logout:hover,
+  body .navbar .user-chip .user-logout:active { background: #fee2e2; color: #991b1b; }
+  body .navbar .user-chip .user-logout .nav-ico { width: 18px; height: 18px; }
+  /* label "Keluar" selalu tampil (sebelumnya disembunyikan di layar <=380px) */
+  body .navbar .user-chip .user-logout span { display: inline; }
+}
+
+/* 15. Notifikasi dropdown (desktop & HP) */
+body .notif-dropdown {
+  width: min(380px, calc(100vw - 1.5rem));
+  max-height: min(78vh, 520px);
+  max-height: min(78dvh, 520px);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(2, 37, 51, 0.2), 0 2px 8px rgba(2, 37, 51, 0.06);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+body .notif-header {
+  position: sticky; top: 0; z-index: 2;
+  flex-wrap: wrap;
+  padding: 0.8rem 1rem;
+  font-size: 0.95rem;
+}
+body .notif-header > span { display: inline-flex; align-items: center; gap: 0.45rem; }
+body .notif-count {
+  min-width: 22px; padding: 0.1rem 0.5rem; border-radius: 999px;
+  background: var(--primary); color: #fff; font-size: 0.7rem; font-weight: 800; text-align: center;
+}
+body .notif-header-actions { gap: 0.4rem; margin-left: auto; }
+body .notif-mark-all,
+body .notif-header-actions a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 0.7rem;
+  border-radius: 999px; border: 1px solid var(--border); background: #fff;
+  font-size: 0.74rem; font-weight: 700; color: var(--primary-dark); white-space: nowrap;
+}
+body .notif-mark-all:hover,
+body .notif-header-actions a:hover { background: var(--primary-light); border-color: rgba(3, 121, 146, 0.4); }
+
+body .notif-item {
+  position: relative;
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #eef4f7;
+}
+body .notif-item:last-child { border-bottom: 0; }
+body .notif-item.unread { background: linear-gradient(135deg, #eef9fc, #fff); }
+body .notif-item:hover { background: var(--bg); }
+body .notif-item:focus-visible { outline: 3px solid rgba(3, 121, 146, 0.35); outline-offset: -3px; }
+body .ni-ico {
+  flex: none; width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: var(--primary-light); color: var(--primary-dark);
+}
+body .ni-ico svg { width: 19px; height: 19px; }
+body .ni-ico.tone-success { background: #dcfce7; color: #15803d; }
+body .ni-ico.tone-warn    { background: #fef3c7; color: #b45309; }
+body .ni-ico.tone-danger  { background: #fee2e2; color: #b91c1c; }
+body .ni-body { flex: 1; min-width: 0; display: block; }
+body .notif-item strong { font-size: 0.86rem; margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+body .notif-item.unread strong { font-weight: 800; }
+body .notif-item p {
+  margin: 0.15rem 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+body .notif-item small { margin-top: 0.3rem; font-size: 0.72rem; }
+body .ni-dot {
+  flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--primary); box-shadow: 0 0 0 3px rgba(3, 121, 146, 0.18);
+}
+
+/* keadaan kosong / gagal memuat */
+body .notif-state { padding: 2rem 1.25rem 2.1rem; text-align: center; }
+body .notif-state .ns-ico {
+  width: 52px; height: 52px; margin: 0 auto 0.75rem; border-radius: 16px;
+  display: grid; place-items: center; background: var(--primary-light); color: var(--primary);
+}
+body .notif-state .ns-ico svg { width: 24px; height: 24px; }
+body .notif-state strong { display: block; font-size: 0.95rem; }
+body .notif-state p { margin: 0.3rem auto 0; max-width: 250px; font-size: 0.8rem; line-height: 1.5; color: var(--muted); }
+body .notif-state .ns-retry {
+  margin-top: 0.9rem; min-height: 38px; padding: 0 1.1rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--primary); background: #fff; color: var(--primary-dark); font: inherit; font-size: 0.82rem; font-weight: 700;
+}
+body .notif-state .ns-retry:hover { background: var(--primary-light); }
+
+/* kerangka loading */
+body .notif-skel .ns-row { display: flex; gap: 0.75rem; padding: 0.9rem 1rem; align-items: center; }
+body .notif-skel .ns-row > span { flex: 1; display: grid; gap: 0.5rem; }
+body .notif-skel i {
+  display: block; border-radius: 8px;
+  background: linear-gradient(90deg, #e9f1f5 25%, #f6fafc 50%, #e9f1f5 75%);
+  background-size: 200% 100%; animation: shimmer 1.3s linear infinite;
+}
+body .notif-skel .ns-c { width: 38px; height: 38px; border-radius: 12px; flex: none; }
+body .notif-skel .ns-l { height: 11px; width: 80%; }
+body .notif-skel .ns-l.s { width: 50%; }
+
+@media (max-width: 1200px) {
+  body .navbar .notif-dropdown {
+    left: 0.6rem; right: 0.6rem; width: auto; max-width: 460px;
+    max-height: min(74vh, 520px); max-height: min(74dvh, 520px);
+  }
+}
+@media (max-width: 380px) {
+  body .notif-header { padding: 0.7rem 0.85rem; }
+  body .notif-item { padding: 0.75rem 0.85rem; gap: 0.6rem; }
+}
+@media (hover: none) and (pointer: coarse) {
+  body .notif-mark-all,
+  body .notif-header-actions a { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .notif-skel i { animation: none; }
+}

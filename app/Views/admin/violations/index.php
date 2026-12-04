@@ -193,6 +193,11 @@ foreach ($violations as $item) {
     @media (max-width: 860px) {
         .vl-body { grid-template-columns: 1fr; }
     }
+    @media (max-width: 560px) {
+        .vl-top { padding: .75rem 1rem; }
+        .vl-body { padding: 1rem; gap: 1rem; }
+        .vl-card { border-radius: 16px; }
+    }
     @media (prefers-reduced-motion: reduce) {
         .vl-card { transition: none; }
     }

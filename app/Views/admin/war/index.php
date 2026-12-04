@@ -124,7 +124,18 @@ $isOpen    = !empty($war['is_open']);
     .wr-links { margin-top: 1.25rem; font-size: .85rem; }
 
     @media (max-width: 1100px) { .wr-layout { grid-template-columns: 1fr; } .wr-side { position: static; } }
-    @media (max-width: 640px) { .wr-stats { grid-template-columns: 1fr; } .wr-times { grid-template-columns: 1fr; } .wr-step { flex-direction: column; gap: .6rem; } }
+    @media (max-width: 640px) {
+        .wr-stats { grid-template-columns: 1fr; gap: .75rem; }
+        .wr-times { grid-template-columns: 1fr; }
+        .wr-step { flex-direction: column; gap: .6rem; }
+        .wr-card { padding: 1.1rem; border-radius: 18px; }
+        .wr-dt-pop,
+        .wr-field:nth-child(2) .wr-dt-pop { left: 0; right: auto; width: 100%; min-width: 256px; max-width: calc(100vw - 44px); }
+    }
+    @media (max-width: 420px) {
+        .wr-row { flex-direction: column; gap: .2rem; }
+        .wr-row b { text-align: left; }
+    }
 </style>
 
 <div class="wr-head page-head">

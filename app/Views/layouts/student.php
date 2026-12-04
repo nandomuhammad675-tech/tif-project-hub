@@ -3,46 +3,79 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title><?= e($title ?? 'TIF Hub') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/animations.css') ?>">
+    <link rel="stylesheet" href="<?= asset('css/responsive-fixes.css') ?>">
 </head>
-<body style="display:flex;flex-direction:column;min-height:100vh;">
-<nav class="navbar">
-    <a href="/" class="brand">
-        <img src="<?= asset('images/logo-jti.png') ?>" alt="JTI Logo">
+<body style="display:flex;flex-direction:column;">
+<nav class="navbar" id="site-nav" aria-label="Navigasi utama">
+    <a href="/" class="brand" aria-label="TIF Hub - Beranda">
+        <img src="<?= asset('images/logo-jti.png') ?>" alt="Logo JTI">
         <div class="brand-text">
             TIF Hub
             <span>Jurusan Teknologi Informasi</span>
         </div>
     </a>
-    <div class="nav-links">
-        <a href="/" class="<?= $uri === '/' ? 'active' : '' ?>">Beranda</a>
-        <a href="/projects" class="<?= str_starts_with($uri, '/projects') ? 'active' : '' ?>">Proyek</a>
-        <a href="/wishlists" class="<?= str_starts_with($uri, '/wishlists') ? 'active' : '' ?>">Wishlist</a>
-        <a href="/profile" class="<?= str_starts_with($uri, '/profile') ? 'active' : '' ?>">Profil</a>
-        <div class="user-chip">
-            <?php if (!empty($user['avatar'])): ?>
-            <a href="/profile" aria-label="Profil saya"><img class="avatar" style="object-fit:cover;" src="<?= e(\App\Helpers\ImageUploader::avatarUrl($user['avatar'])) ?>" alt="Foto <?= e($user['name'] ?? '') ?>"></a>
-            <?php else: ?>
-            <span class="avatar"><?= e(initials($user['name'] ?? '')) ?></span>
-            <?php endif; ?>
-            <span class="user-name"><?= e($user['name'] ?? '') ?></span>
-            <a href="/logout" class="btn btn-sm btn-outline">Logout</a>
+
+    <div class="nav-right">
+        <div class="nav-links" id="nav-menu">
+            <a href="/" class="<?= $uri === '/' ? 'active' : '' ?>"><?= icon('home', 'nav-ico') ?><span>Beranda</span></a>
+            <a href="/projects" class="<?= str_starts_with($uri, '/projects') ? 'active' : '' ?>"><?= icon('folder', 'nav-ico') ?><span>Proyek</span></a>
+            <a href="/wishlists" class="<?= str_starts_with($uri, '/wishlists') ? 'active' : '' ?>"><?= icon('bookmark', 'nav-ico') ?><span>Wishlist</span></a>
+            <a href="/profile" class="<?= str_starts_with($uri, '/profile') ? 'active' : '' ?>"><?= icon('user', 'nav-ico') ?><span>Profil</span></a>
+
+            <div class="user-chip">
+                <?php if (!empty($user['avatar'])): ?>
+                <a href="/profile" class="user-avatar-link" aria-label="Profil saya"><img class="avatar" style="object-fit:cover;" src="<?= e(\App\Helpers\ImageUploader::avatarUrl($user['avatar'])) ?>" alt="Foto <?= e($user['name'] ?? '') ?>"></a>
+                <?php else: ?>
+                <span class="avatar"><?= e(initials($user['name'] ?? '')) ?></span>
+                <?php endif; ?>
+                <span class="user-meta">
+                    <span class="user-name"><?= e($user['name'] ?? '') ?></span>
+                    <small class="user-role">Mahasiswa</small>
+                </span>
+                <a href="/logout" class="btn btn-sm btn-outline user-logout" aria-label="Keluar dari akun"><?= icon('log-out', 'nav-ico') ?><span>Keluar</span></a>
+            </div>
         </div>
+
+        <div class="nav-notifications" id="notif-wrapper" data-csrf="<?= e(\App\Core\Session::getCsrfToken()) ?>" style="position:relative;">
+            <button type="button" id="notif-bell" class="btn-icon" aria-label="Notifikasi" aria-expanded="false">
+                <?= icon('bell') ?>
+                <span id="notif-badge" class="notif-badge" style="display:none;">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown" hidden>
+                <div class="notif-header">
+                    <span>Notifikasi</span>
+                    <div class="notif-header-actions">
+                        <form method="POST" action="/notifications/read-all">
+                            <input type="hidden" name="_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <button type="submit" class="notif-mark-all">Tandai dibaca</button>
+                        </form>
+                        <a href="/notifications">Lihat Semua</a>
+                    </div>
+                </div>
+                <div id="notif-list"></div>
+            </div>
+        </div>
+
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Buka menu" aria-expanded="false" aria-controls="nav-menu">
+            <span></span><span></span><span></span>
+        </button>
     </div>
 </nav>
+<div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>
 <main class="container" style="flex:1;width:100%;">
     <?php include __DIR__ . '/../partials/flash_toasts.php'; ?>
     <?= $content ?? '' ?>
 </main>
 <footer class="site-footer">
     <img src="<?= asset('images/logo-jti.png') ?>" alt="JTI">
-    <p>COS · Project · © 2026</p>
+    <p><span class="site-foot-pill">COS · Project · © 2026 · TIF Hub Jurusan Teknologi Informasi</span></p>
 </footer>
 <?php include __DIR__ . '/../partials/logout_modal.php'; ?>
 <?php include __DIR__ . '/../partials/confirm_modal.php'; ?>

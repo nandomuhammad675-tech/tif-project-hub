@@ -75,22 +75,32 @@ $fieldError = static fn(string $name): string => (string) (($errors[$name] ?? ''
             <input id="class" name="class" class="form-control" maxlength="20" value="<?= e($values['class'] ?? '') ?>">
             <?php if ($fieldError('class')): ?><small class="text-danger"><?= e($fieldError('class')) ?></small><?php endif; ?>
         </div>
+
+        <div class="form-group">
+            <label for="golongan">Golongan (opsional)</label>
+            <input id="golongan" name="golongan" class="form-control" maxlength="20" value="<?= e($values['golongan'] ?? '') ?>">
+            <?php if ($fieldError('golongan')): ?><small class="text-danger"><?= e($fieldError('golongan')) ?></small><?php endif; ?>
+        </div>
         <div class="form-group">
             <label for="admission_year">Tahun angkatan *</label>
             <input id="admission_year" name="admission_year" class="form-control" type="number" min="2000" max="<?= (int) date('Y') + 1 ?>"
                    required value="<?= e($values['admission_year'] ?? '') ?>">
             <?php if ($fieldError('admission_year')): ?><small class="text-danger"><?= e($fieldError('admission_year')) ?></small><?php endif; ?>
         </div>
-        <div class="form-group">
-            <label for="entry_term">Semester awal masuk *</label>
-            <select id="entry_term" name="entry_term" class="form-control" required>
-                <?php foreach (['Ganjil', 'Genap'] as $term): ?>
-                    <option value="<?= e($term) ?>" <?= ($values['entry_term'] ?? 'Ganjil') === $term ? 'selected' : '' ?>><?= e($term) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <small class="text-muted">Ganjil adalah pilihan awal. Sesuaikan jika data penerimaan resmi menunjukkan Genap.</small>
-            <?php if ($fieldError('entry_term')): ?><small class="text-danger"><?= e($fieldError('entry_term')) ?></small><?php endif; ?>
-        </div>
+        <?php if ($isEdit): ?>
+            <div class="form-group">
+                <label for="entry_term">Semester awal masuk</label>
+                <select id="entry_term" name="entry_term" class="form-control">
+                    <?php foreach (['Ganjil', 'Genap'] as $term): ?>
+                        <option value="<?= e($term) ?>" <?= ($values['entry_term'] ?? 'Ganjil') === $term ? 'selected' : '' ?>><?= e($term) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="text-muted">Default mahasiswa adalah Ganjil. Ubah ke Genap hanya jika mahasiswa memang mulai kuliah pada semester Genap.</small>
+                <?php if ($fieldError('entry_term')): ?><small class="text-danger"><?= e($fieldError('entry_term')) ?></small><?php endif; ?>
+            </div>
+        <?php else: ?>
+            <input type="hidden" name="entry_term" value="Ganjil">
+        <?php endif; ?>
         <div class="form-group">
             <label for="academic_status">Status mahasiswa *</label>
             <select id="academic_status" name="academic_status" class="form-control" required>
@@ -109,7 +119,7 @@ $fieldError = static fn(string $name): string => (string) (($errors[$name] ?? ''
             <?php if ($fieldError('status')): ?><small class="text-danger"><?= e($fieldError('status')) ?></small><?php endif; ?>
         </div>
         <div class="form-group" style="grid-column:1/-1">
-            <span id="semester-preview-label" style="display:block;font-weight:700;margin-bottom:.45rem">Semester berjalan (hasil perhitungan otomatis)</span>
+            <span id="semester-preview-label" style="display:block;font-weight:700;margin-bottom:.45rem">Semester</span>
             <div id="semester-preview" class="adm-empty" role="status" aria-labelledby="semester-preview-label"
                  data-active-year="<?= e($academicPeriod['academic_year'] ?? '') ?>"
                  data-active-term="<?= e($academicPeriod['term'] ?? '') ?>"
@@ -119,8 +129,8 @@ $fieldError = static fn(string $name): string => (string) (($errors[$name] ?? ''
         </div>
     </div>
     <p class="text-muted mt-2">
-        Semester dihitung otomatis dari angkatan dan semester awal masuk, tanpa perlu mengatur kalender akademik
-        (Ganjil dimulai Agustus; Genap dimulai Februari).
+        Semester dihitung otomatis berdasarkan angkatan dan kalender akademik resmi yang telah dikonfigurasi Admin.
+        Mahasiswa baru secara default dianggap mulai pada semester Ganjil.
     </p>
     <div class="student-form-actions mt-3">
         <button type="submit" class="btn btn-primary">

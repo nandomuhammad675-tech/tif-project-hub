@@ -393,22 +393,34 @@ $statusMap = [
     .wt-open { flex: none; font-size: .82rem; font-weight: 800; color: var(--primary); }
 
     @media (max-width: 960px) {
-        .wr-layout { grid-template-columns: 1fr; }
+        .wr-layout { grid-template-columns: minmax(0, 1fr); }
         .wr-summary { position: static; }
     }
     @media (max-width: 860px) {
         .war-steps-track { display: none; }
-        .war-steps { grid-template-columns: 1fr; }
+        .war-steps { grid-template-columns: minmax(0, 1fr); }
         .war-ticket { rotate: 0deg; }
-        .war-hero { grid-template-columns: 1fr; padding: 1.5rem; }
-        .war-facts { grid-template-columns: 1fr; }
+        .war-hero { grid-template-columns: minmax(0, 1fr); padding: 1.5rem; }
+        .war-facts { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 560px) {
+        .wr-summary { padding: 1.1rem; }
         .wr-timeline { padding-left: 2.6rem; }
         .wr-timeline::before { left: 14px; }
         .wr-node { left: -2.6rem; width: 30px; height: 30px; font-size: .72rem; }
         .wr-card p { padding-left: 0; margin-top: .45rem; }
         .wr-tag { margin-left: 0; }
+        .war-hero { padding: 1.25rem 1.05rem; border-radius: 18px; gap: 1.1rem; }
+        .war-hero h2 { font-size: 1.35rem; }
+        .war-actions { flex-direction: column; align-items: stretch; }
+        .war-cta { width: 100%; justify-content: center; text-align: center; padding: .8rem 1.1rem; font-size: .92rem; }
+        .war-timer { padding: .9rem .8rem; }
+        .war-timer .t-grid { gap: .35rem; }
+        .war-timer .t-cell { padding: .5rem .15rem; }
+        .war-timer .t-cell b { font-size: 1.25rem; }
+        .war-ticket { padding: 1rem 1.05rem; }
+        .wt-bottom { flex-direction: column; align-items: flex-start; gap: .45rem; }
+        .war-fact { padding: .85rem .95rem; gap: .75rem; }
     }
     @media (prefers-reduced-motion: reduce) {
         .war-steps-track::after, .war-sec-pill .dot, .war-hero::before, .war-hero::after,
@@ -425,7 +437,7 @@ $statusMap = [
             </span>
             <div>
                 <h3>Cara ikut Project War</h3>
-                <p>Ikuti alur singkat ini untuk mengamankan proyek incaranmu.</p>
+                <p>Tiga langkah singkat supaya proyek incaranmu aman.</p>
             </div>
         </div>
         <span class="war-sec-pill">⚡ 3 Langkah Cepat</span>
@@ -450,7 +462,7 @@ $statusMap = [
                     <span class="ws-arrow" aria-hidden="true">→</span>
                 </div>
                 <h4>Klaim dan Pilih Proyek</h4>
-                <p>Mahasiswa dapat langsung memilih proyek. Jika sudah tergabung dalam kelompok, klaim dapat dihubungkan ke kelompok melalui Profil.</p>
+                <p>Pilih proyek yang kamu mau. Kalau sudah punya kelompok, hubungkan klaimnya ke kelompok lewat Profil.</p>
             </div>
             <div class="war-step" data-reveal="up" data-delay="0.25">
                 <div class="ws-top">
@@ -459,7 +471,7 @@ $statusMap = [
                     <span class="ws-arrow" aria-hidden="true">✓</span>
                 </div>
                 <h4>Tiket Proyek Tersimpan</h4>
-                <p>Tiket tersimpan di Profil. Klaim yang dihubungkan ke kelompok dapat dilihat oleh seluruh anggota kelompok.</p>
+                <p>Tiketmu otomatis tersimpan di Profil. Kalau klaimnya dihubungkan ke kelompok, semua anggota bisa melihatnya.</p>
             </div>
         </div>
     </div>
@@ -487,7 +499,7 @@ $statusMap = [
                 </span>
                 <div>
                     <h3>Aturan main Project War</h3>
-                    <p>Ketentuan resmi agar pemilihan proyek berlangsung adil dan tertib.</p>
+                    <p>Aturan singkat supaya pemilihan proyek tetap adil dan tertib untuk semua.</p>
                 </div>
             </div>
             <span class="war-sec-pill is-warn"><span class="dot" aria-hidden="true"></span>Wajib dibaca sebelum klaim!</span>
@@ -497,7 +509,7 @@ $statusMap = [
             <aside class="wr-summary" data-reveal="left" data-delay="0.06">
                 <span class="wr-sum-badge">⚖️ Prinsip Fair Play</span>
                 <h4>Pahami Sebelum Mengunci Pilihan</h4>
-                <p>Jika klaim akan dihubungkan ke kelompok, pastikan pilihan proyek sudah disepakati bersama.</p>
+                <p>Kalau klaim mau dihubungkan ke kelompok, pastikan dulu pilihan proyeknya sudah disepakati bersama.</p>
                 <ul class="wr-mini-list">
                     <li><span class="m-ico">1×</span><span><strong>1 jatah klaim</strong> per mahasiswa atau kelompok setiap semester.</span></li>
                     <li class="is-amber"><span class="m-ico">!</span><span>Pelanggaran klaim <strong>ditolak dan dicatat</strong> oleh sistem.</span></li>
@@ -544,14 +556,14 @@ $statusMap = [
                             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </a>
                         <span class="war-note">✓ Diklaim <?= e(format_datetime($userClaim['claimed_at'] ?? null)) ?></span>
-                    <?php elseif ($isActive && !empty($studentSemester['id'])): ?>
+                    <?php elseif ($isActive && !empty($canOpenClaimSelection)): ?>
                         <a href="/claims/select" class="war-cta is-live" id="btn-klaim-sekarang">🎯 Klaim Proyek Sekarang!</a>
                     <?php elseif ($isActive): ?>
                         <button type="button" class="war-cta" disabled>🎯 Klaim Proyek Belum Tersedia</button>
-                        <span class="war-note">Semester Anda belum dimulai atau data akademik belum lengkap.</span>
+                        <span class="war-note">Semestermu belum dimulai atau data akademikmu belum lengkap.</span>
                     <?php else: ?>
                         <button type="button" class="war-cta" disabled>🎯 Klaim Proyek Sekarang</button>
-                        <span class="war-note">Aktif saat Project War dibuka admin.</span>
+                        <span class="war-note">Tombol ini aktif saat Admin membuka Project War.</span>
                     <?php endif; ?>
                 </div>
             </div>

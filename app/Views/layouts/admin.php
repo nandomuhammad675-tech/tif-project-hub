@@ -130,6 +130,29 @@ $ico = [
         .admin-footer {
             background: rgba(255, 255, 255, .45);
             backdrop-filter: blur(8px);
+            margin-top: auto;
+        }
+        /* Card fallback dipakai halaman import mahasiswa */
+        .ed-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: var(--shadow-sm);
+            padding: 1.35rem;
+        }
+        .adm-foot-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: .36rem .95rem;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #f4fbfd 0%, #ffffff 100%);
+            border: 1px solid var(--border);
+            font-size: .75rem;
+            font-weight: 600;
+            letter-spacing: .25px;
+            color: var(--muted);
+            box-shadow: var(--shadow-sm);
         }
 
         /* Back link pill inside admin pages */
@@ -577,9 +600,25 @@ $ico = [
             .adm-kpis { grid-template-columns: repeat(2, 1fr); }
         }
         @media (max-width: 600px) {
-            .adm-head { padding: 1.1rem 1.15rem; }
+            .adm-head { padding: 1.05rem 1.05rem; border-radius: 18px; }
             .adm-head-ico { width: 42px; height: 42px; border-radius: 12px; }
-            .adm-kpis { grid-template-columns: 1fr 1fr; gap: .7rem; }
+            .adm-head-actions { width: 100%; }
+            .adm-head-actions .btn { flex: 1 1 auto; justify-content: center; }
+            .adm-kpis { grid-template-columns: 1fr 1fr; gap: .65rem; }
+            .adm-kpi { padding: .9rem .95rem; border-radius: 16px; }
+            .adm-toolbar { padding: .75rem .85rem; gap: .65rem; }
+            .adm-search-wrap { flex: 1 1 100%; max-width: none; }
+            .adm-pills {
+                width: 100%; border-radius: 14px; overflow-x: auto; flex-wrap: nowrap;
+                scrollbar-width: none;
+            }
+            .adm-pills::-webkit-scrollbar { display: none; }
+            .adm-pill { flex-shrink: 0; }
+            .adm-foot-pill { font-size: .7rem; padding: .34rem .72rem; line-height: 1.35; }
+            .ed-card { padding: 1rem; border-radius: 16px; }
+        }
+        @media (max-width: 400px) {
+            .adm-kpis { grid-template-columns: 1fr; }
         }
         @media (prefers-reduced-motion: reduce) {
             .topbar-dot, .adm-badge-dot, .adm-empty-ico { animation: none !important; }
@@ -632,7 +671,7 @@ $ico = [
             <?php include __DIR__ . '/../partials/flash_toasts.php'; ?>
             <?= $content ?? '' ?>
         </main>
-        <footer class="admin-footer">TIF Hub Admin · Jurusan Teknologi Informasi · © 2026</footer>
+        <footer class="admin-footer"><span class="adm-foot-pill">COS · Project · © 2026 · TIF Hub Jurusan Teknologi Informasi</span></footer>
     </div>
 </div>
 <?php include __DIR__ . '/../partials/logout_modal.php'; ?>
