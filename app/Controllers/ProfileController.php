@@ -7,6 +7,7 @@ use App\Core\Auth;
 use App\Core\Session;
 use App\Helpers\ImageUploader;
 use App\Helpers\RateLimiter;
+use App\Helpers\SecurityLogger;
 use App\Models\User;
 use App\Models\Project;
 use App\Models\ProjectClaim;
@@ -290,6 +291,7 @@ class ProfileController extends Controller
         $pwLimit   = RateLimiter::check($pwRateKey, 6, $pwWindow);
         if ($pwLimit['blocked']) {
             $mins = max(1, (int) ceil($pwLimit['retry_after'] / 60));
+            SecurityLogger::log('auth.password_rate_limited', ['scope' => 'student'], 'alert');
             $this->editError('security', ['_' => "Terlalu banyak percobaan ganti password gagal. Coba lagi dalam {$mins} menit."]);
         }
 
@@ -307,6 +309,7 @@ class ProfileController extends Controller
 
         if (!$row || $current === '' || strlen($current) > 255 || !$userModel->verifyPassword($current, $row['password'])) {
             RateLimiter::hit($pwRateKey, $pwWindow);
+            SecurityLogger::log('auth.password_change_failed', ['scope' => 'student'], 'warn');
             $errors['current_password'] = 'Password saat ini salah.';
         }
 
@@ -342,6 +345,7 @@ class ProfileController extends Controller
         Session::generateCsrfToken();
         Auth::refreshPasswordSignature((string) $fresh['password']);
         Session::set('must_change_password', false);
+        SecurityLogger::log('auth.password_changed', ['scope' => 'student'], 'info');
 
         $this->redirectWithSuccess('/profile/edit#security', 'Password berhasil diganti.');
     }

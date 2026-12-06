@@ -559,7 +559,7 @@ if (!in_array($currentPath, ['/admin/profile/edit', '/admin/profile/password', '
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var $ = function (id) { return document.getElementById(id); };
 

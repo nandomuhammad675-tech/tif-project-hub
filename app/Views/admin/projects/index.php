@@ -396,7 +396,7 @@ foreach ($projects as $item) {
         </div>
     </div>
 
-    <script>
+    <script nonce="<?= e(csp_nonce()) ?>">
     (function () {
         var q = document.getElementById('prj-q');
         var clear = document.getElementById('prj-clear');

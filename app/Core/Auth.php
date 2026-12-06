@@ -181,6 +181,10 @@ class Auth
         $currentSig = $user ? self::passwordSignature((string) ($user['password'] ?? '')) : '';
         $sigMismatch = is_string($storedSig) && $storedSig !== '' && !hash_equals($storedSig, $currentSig);
         if (!$user || ($user['role'] ?? '') !== 'admin' || ($user['status'] ?? 'active') !== 'active' || $sigMismatch) {
+            \App\Helpers\SecurityLogger::log('auth.session_invalidated', [
+                'scope'  => 'admin',
+                'reason' => $sigMismatch ? 'password_changed' : 'account_invalid',
+            ], 'warn');
             self::logout();
             Session::flash('error', 'Sesi akun administrator tidak lagi valid. Silakan login kembali.');
             header('Location: /login');
@@ -213,6 +217,10 @@ class Auth
         $currentSig = $user ? self::passwordSignature((string) ($user['password'] ?? '')) : '';
         $sigMismatch = is_string($storedSig) && $storedSig !== '' && !hash_equals($storedSig, $currentSig);
         if (!$user || ($user['role'] ?? '') !== 'mahasiswa' || ($user['status'] ?? '') !== 'active' || $sigMismatch) {
+            \App\Helpers\SecurityLogger::log('auth.session_invalidated', [
+                'scope'  => 'student',
+                'reason' => $sigMismatch ? 'password_changed' : 'account_invalid',
+            ], 'warn');
             self::logout();
             Session::flash('error', 'Sesi akun tidak lagi valid. Silakan login kembali.');
             header('Location: /login');

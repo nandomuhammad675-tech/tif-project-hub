@@ -599,7 +599,7 @@ tr:hover .stu-av { transform: scale(1.08); }
         </button>
     </div>
 </div>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var box = document.getElementById('cohortAlertBanner');
     var btn = document.getElementById('cohortAlertClose');
@@ -642,7 +642,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             <button type="button" id="stu-clear" class="adm-search-clear" aria-label="Bersihkan pencarian">&times;</button>
         </div>
         <label class="stu-size stu-filter">Angkatan
-            <select name="admission_year" onchange="this.form.submit()">
+            <select name="admission_year" data-auto-submit>
                 <option value="">Semua Angkatan</option>
                 <option value="missing" <?= ($filters['admission_year'] ?? '') === 'missing' ? 'selected' : '' ?>>Belum dilengkapi</option>
                 <?php foreach ($admissionYears as $year): ?>
@@ -651,7 +651,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             </select>
         </label>
         <label class="stu-size stu-filter">Semester
-            <select name="semester" onchange="this.form.submit()">
+            <select name="semester" data-auto-submit>
                 <option value="">Semua Semester</option>
                 <?php for ($semesterNumber = 1; $semesterNumber <= 8; $semesterNumber++): ?>
                     <option value="<?= $semesterNumber ?>" <?= ($filters['semester'] ?? '') === (string) $semesterNumber ? 'selected' : '' ?>>Semester <?= $semesterNumber ?></option>
@@ -660,7 +660,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             </select>
         </label>
         <label class="stu-size stu-filter">Status mahasiswa
-            <select name="academic_status" onchange="this.form.submit()">
+            <select name="academic_status" data-auto-submit>
                 <option value="">Semua</option>
                 <?php foreach (['aktif' => 'Aktif', 'tidak_aktif' => 'Tidak Aktif', 'mengundurkan_diri' => 'Mengundurkan Diri', 'belum_membayar_ukt' => 'Belum Membayar UKT'] as $value => $label): ?>
                     <option value="<?= e($value) ?>" <?= ($filters['academic_status'] ?? '') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
@@ -668,7 +668,7 @@ tr:hover .stu-av { transform: scale(1.08); }
             </select>
         </label>
         <label class="stu-size stu-filter">Status akun
-            <select name="account_status" onchange="this.form.submit()">
+            <select name="account_status" data-auto-submit>
                 <option value="">Semua</option>
                 <option value="active" <?= ($filters['account_status'] ?? '') === 'active' ? 'selected' : '' ?>>Aktif</option>
                 <option value="inactive" <?= ($filters['account_status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Nonaktif</option>
@@ -681,7 +681,7 @@ tr:hover .stu-av { transform: scale(1.08); }
         </div>
         <label class="stu-size stu-filter stu-per-page">
             <span>Tampilkan</span>
-            <select id="per-page" name="per_page" data-tdd-min="104" onchange="this.form.submit()">
+            <select id="per-page" name="per_page" data-tdd-min="104" data-auto-submit>
                 <option value="10" <?= $perPage === '10' ? 'selected' : '' ?>>10</option>
                 <option value="50" <?= $perPage === '50' ? 'selected' : '' ?>>50</option>
                 <option value="100" <?= $perPage === '100' ? 'selected' : '' ?>>100</option>
@@ -817,7 +817,7 @@ tr:hover .stu-av { transform: scale(1.08); }
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var q = document.getElementById('stu-q');
     var clear = document.getElementById('stu-clear');

@@ -362,7 +362,7 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var sd = document.getElementById('pf-short-desc');
     var cnt = document.getElementById('pf-short-cnt');
@@ -386,7 +386,7 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
 })();
 </script>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var dataEl = document.getElementById('mp-data');
     if (!dataEl) return;
@@ -551,7 +551,7 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
 })();
 </script>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
     var CHEV = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';

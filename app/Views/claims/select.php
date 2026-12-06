@@ -223,7 +223,7 @@ $endsAt = !empty($war['ends_at']) ? strtotime($war['ends_at']) : null;
     Coba kata kunci lain atau ganti filter kategori.
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
   var cards   = [].slice.call(document.querySelectorAll('.cs-card'));
   var q       = document.getElementById('cs-q');

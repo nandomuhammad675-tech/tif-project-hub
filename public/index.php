@@ -24,7 +24,13 @@ if (file_exists($envFile)) {
 
 date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'Asia/Jakarta');
 
-// HTTP Security Headers (Clickjacking, MIME sniffing, Referrer, CSP, hapus header versi PHP)
+// Nonce unik per-request untuk Content-Security-Policy ketat (tanpa script-src 'unsafe-inline')
+$cspNonce = base64_encode(random_bytes(16));
+if (!defined('CSP_NONCE')) {
+    define('CSP_NONCE', $cspNonce);
+}
+
+// HTTP Security Headers (Clickjacking, MIME sniffing, Referrer, CSP ketat dengan nonce, hapus header versi PHP)
 if (!headers_sent()) {
     header_remove('X-Powered-By');
     header('X-Frame-Options: SAMEORIGIN');
@@ -32,7 +38,7 @@ if (!headers_sent()) {
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Cross-Origin-Opener-Policy: same-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{$cspNonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
     $remoteAddr = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
     $trustProxy = getenv('TRUST_PROXY') === 'true'
         || ($remoteAddr !== '' && filter_var($remoteAddr, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false);

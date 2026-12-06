@@ -1109,3 +1109,16 @@
         enhanceAll();
     }
 })();
+
+/* Auto-submit filter dropdown tanpa atribut inline onchange="..." (kompatibel CSP nonce ketat) */
+(function () {
+    document.addEventListener('change', function (e) {
+        var el = e.target && e.target.closest ? e.target.closest('select[data-auto-submit]') : null;
+        if (!el || !el.form) return;
+        if (typeof el.form.requestSubmit === 'function') {
+            el.form.requestSubmit();
+        } else {
+            el.form.submit();
+        }
+    });
+})();

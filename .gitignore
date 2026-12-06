@@ -17,6 +17,8 @@
 # Logs
 *.log
 /logs/
+/storage/logs/*
+!/storage/logs/.htaccess
 
 # Backup database & upload sebelum pembersihan data
 /database/backups/

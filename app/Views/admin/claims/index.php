@@ -203,7 +203,7 @@
 </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var root = document.getElementById('cl-dd');
     if (!root) return;
@@ -252,7 +252,7 @@
 })();
 </script>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     document.querySelectorAll('.cl-row').forEach(function (tr) {
         function go() { var a = tr.querySelector('a.cl-link'); if (a) a.click(); else window.location.href = tr.dataset.href; }
@@ -261,7 +261,7 @@
     });
 })();
 </script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var sel = document.getElementById('semester_id');
     if (!sel) return;

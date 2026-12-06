@@ -17,6 +17,7 @@ use App\Models\IntegrityDocument;
 use App\Models\Notification;
 use App\Helpers\ImageUploader;
 use App\Helpers\RateLimiter;
+use App\Helpers\SecurityLogger;
 use App\Helpers\StudentExcelImport;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -151,6 +152,7 @@ class AdminController extends Controller
         $pwLimit = RateLimiter::check($pwRateKey, 6, $pwWindow);
         if ($pwLimit['blocked']) {
             $mins = max(1, (int) ceil($pwLimit['retry_after'] / 60));
+            SecurityLogger::log('auth.password_rate_limited', ['scope' => 'admin'], 'alert');
             $this->profileError("Terlalu banyak percobaan ubah kata sandi gagal. Coba lagi dalam {$mins} menit.", '/admin/profile/password');
         }
 
@@ -171,6 +173,7 @@ class AdminController extends Controller
                 : 'Kata sandi saat ini tidak cocok.';
         } elseif (!$userModel->verifyPassword($currentPassword, $row['password'] ?? '')) {
             RateLimiter::hit($pwRateKey, $pwWindow);
+            SecurityLogger::log('auth.password_change_failed', ['scope' => 'admin'], 'warn');
             $errors['current_password'] = 'Kata sandi saat ini tidak cocok.';
         }
 
@@ -208,6 +211,7 @@ class AdminController extends Controller
         Session::generateCsrfToken();
         Auth::refreshPasswordSignature($newHash);
         Session::set('must_change_password', false);
+        SecurityLogger::log('auth.password_changed', ['scope' => 'admin'], 'info');
 
         $this->redirectWithSuccess('/admin/profile', 'Kata sandi administrator berhasil diperbarui.');
     }
@@ -672,6 +676,7 @@ class AdminController extends Controller
         if ($dbError !== null) {
             Session::flash('error', 'Impor gagal dan seluruh transaksi dibatalkan. Tidak ada akun yang tersimpan.');
         } else {
+            SecurityLogger::log('admin.student_imported', ['inserted' => $inserted], 'info');
             Session::flash('success', $inserted . ' akun mahasiswa berhasil diimpor.');
         }
         $this->redirect('/admin/students/import/result');
@@ -803,6 +808,7 @@ class AdminController extends Controller
             $this->redirect('/admin/students');
         }
 
+        SecurityLogger::log('admin.student_password_reset', ['student_id' => (int) $id], 'info');
         Session::flash('success', 'Password direset ke NIM mahasiswa. Mahasiswa wajib menggantinya saat login berikutnya.');
         $this->redirect('/admin/students/' . (int) $id);
     }
@@ -1000,6 +1006,7 @@ class AdminController extends Controller
 
         $userModel = new User();
         if ($userModel->setStudentAccountStatus((int) $id, 'inactive')) {
+            SecurityLogger::log('admin.student_deactivated', ['student_id' => (int) $id], 'warn');
             Session::flash('success', 'Akun mahasiswa dinonaktifkan. Riwayat dan tiket tetap tersimpan.');
         } else {
             Session::flash('error', 'Mahasiswa tidak ditemukan.');
@@ -1017,6 +1024,7 @@ class AdminController extends Controller
 
         $userModel = new User();
         if ($userModel->setStudentAccountStatus((int) $id, 'active')) {
+            SecurityLogger::log('admin.student_activated', ['student_id' => (int) $id], 'info');
             Session::flash('success', 'Akun mahasiswa berhasil diaktifkan dan dapat login kembali.');
         } else {
             Session::flash('error', 'Mahasiswa tidak ditemukan.');
@@ -1296,6 +1304,7 @@ class AdminController extends Controller
 
         $projectModel = new Project();
         $projectModel->deleteWithImages((int) $id);
+        SecurityLogger::log('admin.project_deleted', ['project_id' => (int) $id], 'warn');
         Session::flash('success', 'Proyek dihapus.');
         $this->redirect('/admin/projects');
     }
@@ -1352,8 +1361,8 @@ class AdminController extends Controller
             return ($dt && $dt->format('Y-m-d H:i:s') === $normalized) ? $dt : null;
         };
 
-        $startsRaw = trim((string) $this->input('starts_at', ''));
-        $endsRaw = trim((string) $this->input('ends_at', ''));
+        $startsRaw = $this->inputString('starts_at', '');
+        $endsRaw = $this->inputString('ends_at', '');
         $startsDt = $startsRaw !== '' ? $parseStrictDateTime($startsRaw) : null;
         $endsDt = $endsRaw !== '' ? $parseStrictDateTime($endsRaw) : null;
         if (($startsRaw !== '' && $startsDt === null) || ($endsRaw !== '' && $endsDt === null)) {
@@ -1369,14 +1378,14 @@ class AdminController extends Controller
 
         $warModel = new WarSetting();
         $semesterModel = new Semester();
-        $activeSemesterId = (int) $this->input('active_semester_id', 0);
+        $activeSemesterId = $this->inputInt('active_semester_id', 0);
         if ($activeSemesterId <= 0 || !$semesterModel->isValidId($activeSemesterId)) {
             $this->backWithError('Semester aktif wajib dipilih dan harus valid.');
             return;
         }
 
         $data = [
-            'is_open'            => (string) $this->input('is_open', '0') === '1' ? 1 : 0,
+            'is_open'            => $this->inputString('is_open', '0') === '1' ? 1 : 0,
             'starts_at'          => $starts,
             'ends_at'            => $ends,
             'active_semester_id' => $activeSemesterId,
@@ -1409,6 +1418,13 @@ class AdminController extends Controller
             );
         }
 
+        SecurityLogger::log('admin.war_updated', [
+            'is_open'            => $data['is_open'],
+            'active_semester_id' => $data['active_semester_id'],
+            'starts_at'          => $data['starts_at'],
+            'ends_at'            => $data['ends_at'],
+            'status'             => $newStatus,
+        ], 'info');
         Session::flash('success', 'Pengaturan Project War disimpan.');
         $this->redirect('/admin/war');
     }
@@ -1428,9 +1444,12 @@ class AdminController extends Controller
         $result = (new IntegrityDocument())->upload(
             $file,
             (int) Auth::id(),
-            (string) $this->input('title', ''),
-            (string) $this->input('description', '')
+            $this->inputString('title', ''),
+            $this->inputString('description', '')
         );
+        if (!empty($result['success'])) {
+            SecurityLogger::log('admin.pakta_uploaded', ['title' => $this->inputString('title', '')], 'info');
+        }
         Session::flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect('/admin/war');
     }
@@ -1444,6 +1463,7 @@ class AdminController extends Controller
         }
         $result = (new IntegrityDocument())->publish((int) $id, (int) Auth::id());
         if (!empty($result['success'])) {
+            SecurityLogger::log('admin.pakta_published', ['document_id' => (int) $id], 'info');
             (new Notification())->notifyActiveStudents(
                 'integrity_published',
                 'Pakta Integritas Baru Tersedia',
@@ -1464,6 +1484,9 @@ class AdminController extends Controller
             $this->redirect('/admin/war');
         }
         $result = (new IntegrityDocument())->unpublish((int) $id);
+        if (!empty($result['success'])) {
+            SecurityLogger::log('admin.pakta_unpublished', ['document_id' => (int) $id], 'info');
+        }
         Session::flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect('/admin/war');
     }
@@ -1476,6 +1499,9 @@ class AdminController extends Controller
             $this->redirect('/admin/war');
         }
         $result = (new IntegrityDocument())->deleteDraft((int) $id);
+        if (!empty($result['success'])) {
+            SecurityLogger::log('admin.pakta_deleted', ['document_id' => (int) $id], 'warn');
+        }
         Session::flash($result['success'] ? 'success' : 'error', $result['message']);
         $this->redirect('/admin/war');
     }
@@ -1601,6 +1627,11 @@ class AdminController extends Controller
         $violation = $violationModel->findWithProject((int) $id);
         $ok = $violationModel->review((int) $id, $status, $penaltyVal, $note !== '' ? $note : null, (int) Auth::id());
         if ($ok) {
+            SecurityLogger::log('admin.violation_reviewed', [
+                'violation_id' => (int) $id,
+                'decision'     => $status,
+                'penalty'      => $penaltyVal,
+            ], 'info');
             if ($violation && !empty($violation['user_id'])) {
                 $projTitle = trim((string) ($violation['project_title'] ?? ''));
                 $projPart = $projTitle !== '' ? ' pada proyek "' . $projTitle . '"' : '';

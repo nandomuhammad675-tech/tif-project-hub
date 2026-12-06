@@ -345,7 +345,7 @@ $isOpen    = !empty($war['is_open']);
     </div>
 </section>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     function isEn() { return !!(window.TifI18n && window.TifI18n.getLang() === 'en'); }
     var MONTHS_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];

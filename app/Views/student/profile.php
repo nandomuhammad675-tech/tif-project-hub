@@ -742,7 +742,7 @@ $teamCnt     = count($teams ?? []);
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 /* Tab filter + salin kode tiket + efek spotlight profil */
 (function () {
     var shell = document.getElementById('pf-shell');
@@ -833,7 +833,7 @@ $teamCnt     = count($teams ?? []);
     }
 })();
 </script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 document.querySelectorAll('.team-edit-toggle').forEach(function (button) {
     button.addEventListener('click', function () {
         var row = button.closest('.team-row');
@@ -863,7 +863,7 @@ document.querySelectorAll('.team-edit-cancel').forEach(function (button) {
 });
 </script>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var $ = function (id) { return document.getElementById(id); };
     var form = $('avatar-form'), input = $('avatar-input'), errBox = $('avatar-error');

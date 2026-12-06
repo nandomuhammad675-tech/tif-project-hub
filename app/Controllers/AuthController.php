@@ -6,6 +6,7 @@ use App\Core\Controller;
 use App\Core\Auth;
 use App\Core\Session;
 use App\Helpers\RateLimiter;
+use App\Helpers\SecurityLogger;
 use App\Models\User;
 use App\Models\ProjectGroup;
 
@@ -73,6 +74,10 @@ class AuthController extends Controller
         if ($idLimit['blocked'] || $ipLimit['blocked']) {
             $retrySec = max($idLimit['retry_after'], $ipLimit['retry_after']);
             $mins = max(1, (int) ceil($retrySec / 60));
+            SecurityLogger::log('auth.login_rate_limited', [
+                'identifier'  => mb_strtolower($email, 'UTF-8'),
+                'retry_after' => $retrySec,
+            ], 'alert');
             Session::flash('error', "Terlalu banyak percobaan login gagal. Coba lagi dalam {$mins} menit.");
             Session::flash('old_email', $email);
             $this->redirect('/login');
@@ -89,6 +94,10 @@ class AuthController extends Controller
         if (!$user || !$passwordOk) {
             RateLimiter::hit($idKey, $window);
             RateLimiter::hit($ipKey, $window);
+            SecurityLogger::log('auth.login_failed', [
+                'identifier' => mb_strtolower($email, 'UTF-8'),
+                'reason'     => 'invalid_credentials',
+            ], 'warn');
             Session::flash('error', 'Email/NIM atau password salah.');
             Session::flash('old_email', $email);
             $this->redirect('/login');
@@ -96,6 +105,11 @@ class AuthController extends Controller
 
         if (($user['status'] ?? 'active') !== 'active') {
             RateLimiter::hit($idKey, $window);
+            SecurityLogger::log('auth.login_failed', [
+                'identifier' => mb_strtolower($email, 'UTF-8'),
+                'target_id'  => (int) $user['id'],
+                'reason'     => 'inactive_account',
+            ], 'warn');
             Session::flash('error', 'Akun Anda tidak aktif. Hubungi administrator.');
             $this->redirect('/login');
         }
@@ -108,6 +122,10 @@ class AuthController extends Controller
         }
 
         Auth::login($user);
+        SecurityLogger::log('auth.login_success', [
+            'user_id' => (int) $user['id'],
+            'role'    => (string) ($user['role'] ?? ''),
+        ], 'info');
         Session::flash('welcome', $user['name']);
         Auth::redirectByRole();
     }
@@ -118,10 +136,17 @@ class AuthController extends Controller
     public function logout(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !$this->validateCsrf()) {
+            SecurityLogger::log('auth.logout_rejected', [
+                'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+            ], 'warn');
             Session::flash('error', 'Gunakan tombol Keluar pada aplikasi untuk mengakhiri sesi.');
             Auth::redirectByRole();
         }
 
+        SecurityLogger::log('auth.logout', [
+            'user_id' => Auth::id(),
+            'role'    => Session::get('user_role'),
+        ], 'info');
         Auth::logout();
         Session::flash('success', 'Anda berhasil logout.');
         $this->redirect('/login');

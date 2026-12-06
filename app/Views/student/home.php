@@ -631,7 +631,7 @@ $statusMap = [
 </section>
 
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
   var box = document.getElementById('war-countdown');
   if (box) {

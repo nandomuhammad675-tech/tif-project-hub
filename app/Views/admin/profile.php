@@ -623,7 +623,7 @@ $updatedAt = $row['updated_at'] ?? ($row['created_at'] ?? null);
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var $ = function (id) { return document.getElementById(id); };
     var form = $('ap-avatar-form'), input = $('ap-avatar-input'), errBox = $('ap-avatar-error');

@@ -68,7 +68,7 @@ $loAvatar = !empty($loUser['avatar']) ? \App\Helpers\ImageUploader::avatarUrl($l
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var modal = document.getElementById('logout-modal');
     var okBtn = document.getElementById('lo-confirm');

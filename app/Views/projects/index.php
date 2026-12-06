@@ -272,7 +272,7 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
         </div>
         <div>
             <label class="fp-label" for="f-semester">Semester</label>
-            <select name="semester_id" id="f-semester" class="form-control" data-dd onchange="this.form.submit()">
+            <select name="semester_id" id="f-semester" class="form-control" data-dd data-auto-submit>
                 <option value="">Semua semester</option>
                 <?php foreach ($semesters as $s): ?>
                 <option value="<?= (int) $s['id'] ?>" <?= (string) $filters['semester_id'] === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
@@ -281,7 +281,7 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
         </div>
         <div>
             <label class="fp-label" for="f-sort">Urutkan berdasarkan</label>
-            <select name="sort" id="f-sort" class="form-control" data-dd onchange="this.form.submit()">
+            <select name="sort" id="f-sort" class="form-control" data-dd data-auto-submit>
                 <?php foreach ($sortOptions as $val => $label): ?>
                 <option value="<?= e($val) ?>" <?= $sort === $val ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
@@ -353,7 +353,7 @@ $csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
 <?php endif; ?>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 /* Dropdown custom: menggantikan <select data-dd>, selalu terbuka ke bawah */
 (function () {
     var CHEV  = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';

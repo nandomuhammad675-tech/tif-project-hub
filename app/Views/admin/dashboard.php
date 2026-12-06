@@ -475,7 +475,7 @@ $semLabel = function (string $name): string {
     </section>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var $ = function (id) { return document.getElementById(id); };
 

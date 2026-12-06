@@ -35,7 +35,7 @@ $ico = [
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/animations.css') ?>">
-    <script>(function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;if(!r&&'IntersectionObserver'in window){var d=document.documentElement;d.classList.add('anim');window.addEventListener('pagereveal',function(e){if(e&&e.viewTransition){d.classList.add('vt-active');e.viewTransition.finished.finally(function(){d.classList.remove('vt-active');});}});setTimeout(function(){if(!window.__tifAnimBooted)d.classList.remove('anim');},3000);try{if(sessionStorage.getItem('tif_adm_chrome'))d.classList.add('chrome-ready');else sessionStorage.setItem('tif_adm_chrome','1');if(sessionStorage.getItem('tif_pt')){d.classList.add('pt-in');sessionStorage.removeItem('tif_pt');}}catch(e){}}})();</script>
+    <script nonce="<?= e(csp_nonce()) ?>">(function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;if(!r&&'IntersectionObserver'in window){var d=document.documentElement;d.classList.add('anim');window.addEventListener('pagereveal',function(e){if(e&&e.viewTransition){d.classList.add('vt-active');e.viewTransition.finished.finally(function(){d.classList.remove('vt-active');});}});setTimeout(function(){if(!window.__tifAnimBooted)d.classList.remove('anim');},3000);try{if(sessionStorage.getItem('tif_adm_chrome'))d.classList.add('chrome-ready');else sessionStorage.setItem('tif_adm_chrome','1');if(sessionStorage.getItem('tif_pt')){d.classList.add('pt-in');sessionStorage.removeItem('tif_pt');}}catch(e){}}})();</script>
     <style>
         /* ===== Shared Admin Visual & Animation System ===== */
         .sidebar {
@@ -1060,7 +1060,7 @@ $ico = [
 </div>
 <?php include __DIR__ . '/../partials/logout_modal.php'; ?>
 <?php include __DIR__ . '/../partials/confirm_modal.php'; ?>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 /* Shared Admin micro-interactions: cursor spotlight & one-click copy */
 (function () {
     var fine = !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);

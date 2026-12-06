@@ -10,6 +10,21 @@ function e(?string $value): string
 }
 
 /**
+ * Ambil CSP nonce unik untuk request saat ini (dipakai pada setiap <script nonce="...">).
+ */
+function csp_nonce(): string
+{
+    if (defined('CSP_NONCE')) {
+        return (string) CSP_NONCE;
+    }
+    static $fallback = null;
+    if ($fallback === null) {
+        $fallback = base64_encode(random_bytes(16));
+    }
+    return $fallback;
+}
+
+/**
  * Validasi tautan eksternal: hanya izinkan skema http:// atau https:// dengan host valid
  * untuk mencegah Stored XSS melalui skema berbahaya (seperti javascript: atau data:).
  */

@@ -118,7 +118,13 @@ class Controller
     protected function validateCsrf(): bool
     {
         $token = $_POST['_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-        return is_string($token) && Session::validateCsrfToken($token);
+        $valid = is_string($token) && Session::validateCsrfToken($token);
+        if (!$valid) {
+            \App\Helpers\SecurityLogger::log('security.csrf_failed', [
+                'has_token' => is_string($token) && $token !== '',
+            ], 'warn');
+        }
+        return $valid;
     }
 
     protected function input(string $key, mixed $default = null): mixed

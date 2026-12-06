@@ -1049,7 +1049,7 @@ $success  = \App\Core\Session::flash('success');
     </footer>
 
     <script src="<?= asset('js/i18n.js') ?>"></script>
-    <script>
+    <script nonce="<?= e(csp_nonce()) ?>">
     (function () {
         'use strict';
 

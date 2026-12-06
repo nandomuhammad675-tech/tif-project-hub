@@ -332,7 +332,7 @@ foreach ($wishlists as $w) {
 </div>
 <p class="wl-filter-empty" id="wl-filter-empty" hidden>Tidak ada proyek pada kategori ini.</p>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var chips = document.querySelectorAll('.wl-chip');
     var cards = document.querySelectorAll('.wl-card');

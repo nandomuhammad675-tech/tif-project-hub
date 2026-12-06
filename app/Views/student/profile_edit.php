@@ -664,7 +664,7 @@ $has = function (string $key) use ($errors) {
 </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var $ = function (id) { return document.getElementById(id); };
 

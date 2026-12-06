@@ -376,7 +376,7 @@ foreach ($violations as $item) {
         <p>Ubah kata kunci pencarian untuk melihat data pelanggaran lainnya.</p>
     </div>
 
-    <script>
+    <script nonce="<?= e(csp_nonce()) ?>">
     (function () {
         var q = document.getElementById('vl-q');
         var clear = document.getElementById('vl-clear');

@@ -544,7 +544,7 @@ $imgCount  = count($imageUrls);
     <span class="lb-counter"></span>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var root = document.getElementById('pd');
     if (!root) return;

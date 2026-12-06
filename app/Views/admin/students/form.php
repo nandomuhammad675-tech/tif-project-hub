@@ -143,7 +143,7 @@ $fieldError = static fn(string $name): string => (string) (($errors[$name] ?? ''
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var admissionYear = document.getElementById('admission_year');
     var entryTerm = document.getElementById('entry_term');

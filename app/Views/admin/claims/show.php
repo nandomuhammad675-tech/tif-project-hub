@@ -120,7 +120,7 @@ $techs   = array_filter(array_map('trim', explode(',', (string) ($claim['technol
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var btn = document.getElementById('cd-copy'), code = document.getElementById('cd-code');
     if (!btn || !code) return;

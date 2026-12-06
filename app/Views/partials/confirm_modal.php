@@ -63,7 +63,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var modal = document.getElementById('cf-modal');
     if (!modal) return;
