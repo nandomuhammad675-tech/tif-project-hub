@@ -16,7 +16,11 @@ class Controller
      */
     protected function view(string $view, array $data = [], ?string $layout = null): void
     {
-        extract($data);
+        if (str_contains($view, '..') || !preg_match('/^[A-Za-z0-9_\/-]+$/', $view)) {
+            http_response_code(404);
+            echo 'View not found.';
+            return;
+        }
 
         $viewPath = __DIR__ . '/../Views/' . $view . '.php';
 
@@ -36,6 +40,14 @@ class Controller
                 $layout = 'student';
             }
         }
+
+        if ($layout !== null && !in_array($layout, ['student', 'admin'], true)) {
+            http_response_code(500);
+            echo 'Invalid layout.';
+            return;
+        }
+
+        extract($data, EXTR_SKIP);
 
         if ($layout) {
             ob_start();
@@ -93,8 +105,13 @@ class Controller
     protected function json(array $data, int $statusCode = 200): void
     {
         http_response_code($statusCode);
-        header('Content-Type: application/json');
-        echo json_encode($data);
+        header('Content-Type: application/json; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        echo json_encode(
+            $data,
+            JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        );
         exit;
     }
 
@@ -109,9 +126,39 @@ class Controller
         return $_POST[$key] ?? $default;
     }
 
+    protected function inputString(string $key, string $default = ''): string
+    {
+        $value = $_POST[$key] ?? $default;
+        return is_scalar($value) ? trim((string) $value) : $default;
+    }
+
+    protected function inputRawString(string $key, string $default = ''): string
+    {
+        $value = $_POST[$key] ?? $default;
+        return is_string($value) ? $value : $default;
+    }
+
+    protected function inputInt(string $key, int $default = 0): int
+    {
+        $value = $_POST[$key] ?? $default;
+        return is_scalar($value) ? (int) $value : $default;
+    }
+
     protected function query(string $key, mixed $default = null): mixed
     {
         return $_GET[$key] ?? $default;
+    }
+
+    protected function queryString(string $key, string $default = ''): string
+    {
+        $value = $_GET[$key] ?? $default;
+        return is_scalar($value) ? trim((string) $value) : $default;
+    }
+
+    protected function queryInt(string $key, int $default = 0): int
+    {
+        $value = $_GET[$key] ?? $default;
+        return is_scalar($value) ? (int) $value : $default;
     }
 
     protected function backWithError(string $message): void

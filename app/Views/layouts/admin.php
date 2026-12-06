@@ -970,8 +970,7 @@ $ico = [
         <nav class="side-nav">
             <a href="/admin" class="<?= $is('/admin', true) ? 'active' : '' ?>"><?= $ico['dash'] ?> Dashboard</a>
             <a href="/admin/projects" class="<?= $is('/admin/projects') ? 'active' : '' ?>"><?= $ico['projects'] ?> Proyek</a>
-            <a href="/admin/students" class="<?= $is('/admin/students') ? 'active' : '' ?>"><?= $ico['users'] ?> Mahasiswa</a>
-            <a href="/admin/academic-settings" class="<?= $is('/admin/academic-settings') ? 'active' : '' ?>"><?= icon('calendar') ?> Pengaturan Akademik</a>
+            <a href="/admin/students" class="<?= ($is('/admin/students') || $is('/admin/academic-settings')) ? 'active' : '' ?>"><?= $ico['users'] ?> Mahasiswa</a>
             <a href="/admin/war" class="<?= $is('/admin/war') ? 'active' : '' ?>"><?= $ico['war'] ?> Project War</a>
             <a href="/admin/claims" class="<?= $is('/admin/claims') ? 'active' : '' ?>"><?= $ico['ticket'] ?> Tiket Klaim</a>
             <a href="/admin/violations" class="<?= $is('/admin/violations') ? 'active' : '' ?>"><?= $ico['alert'] ?> Pelanggaran</a>

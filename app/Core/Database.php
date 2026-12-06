@@ -39,8 +39,12 @@ class Database
                     $config['options']
                 );
             } catch (PDOException $e) {
+                error_log('[TIF Hub DB] ' . $e->getMessage());
+                if (!headers_sent()) {
+                    http_response_code(500);
+                }
                 if (getenv('APP_DEBUG') === 'true') {
-                    die('Database Connection Error: ' . $e->getMessage());
+                    die('Database Connection Error: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
                 }
                 die('Database connection failed. Please try again later.');
             }

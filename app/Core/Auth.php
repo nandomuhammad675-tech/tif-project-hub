@@ -98,6 +98,16 @@ class Auth
         return self::hasRole('mahasiswa');
     }
 
+    public static function passwordSignature(?string $passwordHash): string
+    {
+        return hash('sha256', (string) ($passwordHash ?? ''));
+    }
+
+    public static function refreshPasswordSignature(?string $passwordHash): void
+    {
+        Session::set('_pw_sig', self::passwordSignature($passwordHash));
+    }
+
     /**
      * Login user (simpan ke session)
      */
@@ -113,6 +123,7 @@ class Auth
         Session::remove('user_semester');
         Session::remove('user_avatar');
         Session::remove('must_change_password');
+        Session::remove('_pw_sig');
         Session::set('user_id', $user['id']);
         if (($user['role'] ?? '') === 'mahasiswa' && !empty($user['group_id'])) {
             Session::set('group_id', (int) $user['group_id']);
@@ -124,6 +135,9 @@ class Auth
         Session::set('user_class', $user['class'] ?? null);
         Session::set('user_semester', $user['semester'] ?? null);
         Session::set('must_change_password', !empty($user['must_change_password']));
+        if (array_key_exists('password', $user)) {
+            Session::set('_pw_sig', self::passwordSignature((string) $user['password']));
+        }
 
         // Regenerasi session ID & rotasi token CSRF untuk mencegah session fixation / CSRF replay
         session_regenerate_id(true);
@@ -163,11 +177,17 @@ class Auth
         }
 
         $user = (new \App\Models\User())->find((int) Session::get('user_id'));
-        if (!$user || ($user['role'] ?? '') !== 'admin' || ($user['status'] ?? 'active') !== 'active') {
+        $storedSig = Session::get('_pw_sig');
+        $currentSig = $user ? self::passwordSignature((string) ($user['password'] ?? '')) : '';
+        $sigMismatch = is_string($storedSig) && $storedSig !== '' && !hash_equals($storedSig, $currentSig);
+        if (!$user || ($user['role'] ?? '') !== 'admin' || ($user['status'] ?? 'active') !== 'active' || $sigMismatch) {
             self::logout();
             Session::flash('error', 'Sesi akun administrator tidak lagi valid. Silakan login kembali.');
             header('Location: /login');
             exit;
+        }
+        if (!is_string($storedSig) || $storedSig === '') {
+            Session::set('_pw_sig', $currentSig);
         }
 
         if (!headers_sent()) {
@@ -189,11 +209,17 @@ class Auth
         }
 
         $user = (new \App\Models\User())->find((int) Session::get('user_id'));
-        if (!$user || ($user['role'] ?? '') !== 'mahasiswa' || ($user['status'] ?? '') !== 'active') {
+        $storedSig = Session::get('_pw_sig');
+        $currentSig = $user ? self::passwordSignature((string) ($user['password'] ?? '')) : '';
+        $sigMismatch = is_string($storedSig) && $storedSig !== '' && !hash_equals($storedSig, $currentSig);
+        if (!$user || ($user['role'] ?? '') !== 'mahasiswa' || ($user['status'] ?? '') !== 'active' || $sigMismatch) {
             self::logout();
             Session::flash('error', 'Sesi akun tidak lagi valid. Silakan login kembali.');
             header('Location: /login');
             exit;
+        }
+        if (!is_string($storedSig) || $storedSig === '') {
+            Session::set('_pw_sig', $currentSig);
         }
 
         $mustChange = !empty($user['must_change_password']);

@@ -69,7 +69,7 @@ class AdminController extends Controller
         $old = Session::flash('old');
         $errors = Session::flash('field_errors');
         $flashTab = Session::flash('tab');
-        $queryTab = (string) $this->query('tab', '');
+        $queryTab = $this->queryString('tab', '');
         $tab = is_string($flashTab) && $flashTab !== '' ? $flashTab : $queryTab;
         if (!in_array($tab, ['profile', 'security', 'avatar'], true)) {
             $tab = 'profile';
@@ -95,8 +95,8 @@ class AdminController extends Controller
 
         $userId = (int) Auth::id();
         $userModel = new User();
-        $name = trim((string) $this->input('name', ''));
-        $email = strtolower(trim((string) $this->input('email', '')));
+        $name = $this->inputString('name', '');
+        $email = strtolower($this->inputString('email', ''));
         $errors = [];
 
         if ($name === '') {
@@ -160,13 +160,15 @@ class AdminController extends Controller
             $this->profileError('Akun administrator tidak ditemukan.', '/admin/profile/password');
         }
 
-        $currentPassword = (string) $this->input('current_password', '');
-        $newPassword = (string) $this->input('new_password', '');
-        $confirmPassword = (string) $this->input('new_password_confirmation', '');
+        $currentPassword = $this->inputRawString('current_password', '');
+        $newPassword = $this->inputRawString('new_password', '');
+        $confirmPassword = $this->inputRawString('new_password_confirmation', '');
         $errors = [];
 
-        if ($currentPassword === '') {
-            $errors['current_password'] = 'Kata sandi saat ini wajib diisi.';
+        if ($currentPassword === '' || strlen($currentPassword) > 255) {
+            $errors['current_password'] = $currentPassword === ''
+                ? 'Kata sandi saat ini wajib diisi.'
+                : 'Kata sandi saat ini tidak cocok.';
         } elseif (!$userModel->verifyPassword($currentPassword, $row['password'] ?? '')) {
             RateLimiter::hit($pwRateKey, $pwWindow);
             $errors['current_password'] = 'Kata sandi saat ini tidak cocok.';
@@ -176,7 +178,7 @@ class AdminController extends Controller
             $errors['new_password'] = 'Kata sandi baru wajib diisi.';
         } elseif (mb_strlen($newPassword) < 8) {
             $errors['new_password'] = 'Kata sandi baru minimal 8 karakter.';
-        } elseif (mb_strlen($newPassword) > 255) {
+        } elseif (strlen($newPassword) > 255) {
             $errors['new_password'] = 'Kata sandi baru terlalu panjang.';
         } elseif ($currentPassword !== '' && hash_equals($currentPassword, $newPassword)) {
             $errors['new_password'] = 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
@@ -196,13 +198,15 @@ class AdminController extends Controller
         }
 
         RateLimiter::clear($pwRateKey);
+        $newHash = $userModel->hashPassword($newPassword);
         $userModel->update($userId, [
-            'password' => $userModel->hashPassword($newPassword),
+            'password' => $newHash,
             'must_change_password' => 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
         session_regenerate_id(true);
         Session::generateCsrfToken();
+        Auth::refreshPasswordSignature($newHash);
         Session::set('must_change_password', false);
 
         $this->redirectWithSuccess('/admin/profile', 'Kata sandi administrator berhasil diperbarui.');
@@ -352,11 +356,11 @@ class AdminController extends Controller
             static fn(array $student): bool => empty($student['admission_year'])
         ));
         $filters = [
-            'q' => trim((string) $this->query('q', '')),
-            'admission_year' => trim((string) $this->query('admission_year', '')),
-            'semester' => trim((string) $this->query('semester', '')),
-            'academic_status' => trim((string) $this->query('academic_status', '')),
-            'account_status' => trim((string) $this->query('account_status', '')),
+            'q' => $this->queryString('q', ''),
+            'admission_year' => $this->queryString('admission_year', ''),
+            'semester' => $this->queryString('semester', ''),
+            'academic_status' => $this->queryString('academic_status', ''),
+            'account_status' => $this->queryString('account_status', ''),
         ];
         $allAdmissionYears = [];
         foreach ($allStudents as $student) {
@@ -407,11 +411,11 @@ class AdminController extends Controller
             return true;
         }));
 
-        $perPageRaw = (string) $this->query('per_page', '10');
+        $perPageRaw = $this->queryString('per_page', '10');
         $perPage = in_array($perPageRaw, ['10', '50', '100', 'all'], true) ? $perPageRaw : '10';
         $total = count($allStudents);
         $limit = $perPage === 'all' ? $total : (int) $perPage;
-        $page = max(1, (int) $this->query('page', 1));
+        $page = max(1, $this->queryInt('page', 1));
         $totalPages = $limit > 0 ? max(1, (int) ceil($total / $limit)) : 1;
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $limit;
@@ -807,7 +811,7 @@ class AdminController extends Controller
     {
         Auth::requireAdmin();
         $academicPeriodModel = new AcademicPeriod();
-        $editCalendarId = max(0, (int) $this->query('calendar_id', 0));
+        $editCalendarId = max(0, $this->queryInt('calendar_id', 0));
         $this->view('admin/academic_settings', [
             'title' => 'Pengaturan Akademik - TIF Hub',
             'user' => Auth::user(),
@@ -830,11 +834,11 @@ class AdminController extends Controller
         }
 
         $data = [
-            'calendar_id' => trim((string) $this->input('calendar_id', '')),
-            'academic_year' => trim((string) $this->input('academic_year', '')),
-            'term' => trim((string) $this->input('term', '')),
-            'starts_on' => trim((string) $this->input('starts_on', '')),
-            'ends_on' => trim((string) $this->input('ends_on', '')),
+            'calendar_id' => $this->inputString('calendar_id', ''),
+            'academic_year' => $this->inputString('academic_year', ''),
+            'term' => $this->inputString('term', ''),
+            'starts_on' => $this->inputString('starts_on', ''),
+            'ends_on' => $this->inputString('ends_on', ''),
         ];
         $errors = [];
         if (!preg_match('/^(\d{4})\/(\d{4})$/', $data['academic_year'], $yearParts)
@@ -900,17 +904,17 @@ class AdminController extends Controller
 
     private function studentFormData(): array
     {
-        $status = (string) $this->input('status', 'active');
-        $academicStatus = (string) $this->input('academic_status', 'aktif');
+        $status = $this->inputString('status', 'active');
+        $academicStatus = $this->inputString('academic_status', 'aktif');
         return [
-            'nim' => trim((string) $this->input('nim', '')),
-            'name' => trim((string) $this->input('name', '')),
-            'email' => strtolower(trim((string) $this->input('email', ''))),
-            'class' => trim((string) $this->input('class', '')),
-            'golongan' => trim((string) $this->input('golongan', '')),
-            'admission_year' => trim((string) $this->input('admission_year', '')),
-            'entry_term' => trim((string) $this->input('entry_term', 'Ganjil')),
-            'program' => trim((string) $this->input('program', '')),
+            'nim' => $this->inputString('nim', ''),
+            'name' => $this->inputString('name', ''),
+            'email' => strtolower($this->inputString('email', '')),
+            'class' => $this->inputString('class', ''),
+            'golongan' => $this->inputString('golongan', ''),
+            'admission_year' => $this->inputString('admission_year', ''),
+            'entry_term' => $this->inputString('entry_term', 'Ganjil'),
+            'program' => $this->inputString('program', ''),
             'status' => in_array($status, ['active', 'inactive'], true) ? $status : '',
             'academic_status' => in_array($academicStatus, ['aktif', 'tidak_aktif', 'mengundurkan_diri', 'belum_membayar_ukt'], true)
                 ? $academicStatus
@@ -1509,7 +1513,7 @@ class AdminController extends Controller
     public function claims(): void
     {
         Auth::requireAdmin();
-        $semesterId = $this->query('semester_id', '');
+        $semesterId = $this->queryString('semester_id', '');
         $claimModel = new ProjectClaim();
 
         $this->view('admin/claims/index', [
@@ -1542,7 +1546,7 @@ class AdminController extends Controller
     public function violations(): void
     {
         Auth::requireAdmin();
-        $statusRaw = trim((string) $this->query('status', ''));
+        $statusRaw = $this->queryString('status', '');
         $status = in_array($statusRaw, ['pending', 'approved', 'rejected'], true) ? $statusRaw : '';
         $model = new ClaimViolation();
 
@@ -1563,9 +1567,9 @@ class AdminController extends Controller
             return;
         }
 
-        $status = trim((string) $this->input('status', ''));
-        $note = trim((string) $this->input('admin_note', ''));
-        $penalty = trim((string) $this->input('penalty_points', ''));
+        $status = $this->inputString('status', '');
+        $note = $this->inputString('admin_note', '');
+        $penalty = $this->inputString('penalty_points', '');
         if (!in_array($status, ['approved', 'rejected'], true)) {
             Session::flash('error', 'Keputusan tinjauan tidak valid.');
             $this->redirect('/admin/violations');

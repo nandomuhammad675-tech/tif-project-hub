@@ -268,7 +268,7 @@
     sel.addEventListener('change', function () {
         var f = sel.form, h = document.documentElement;
         h.classList.add('leaving');
-        setTimeout(function () { f.submit(); }, 220);
+        setTimeout(function () { f.submit(); }, 140);
         setTimeout(function () { h.classList.remove('leaving'); }, 2500);
     });
 })();

@@ -27,16 +27,20 @@ body { overflow-x: clip; }
 /* Konten admin dipotong di batasnya sendiri → sidebar sticky tidak pernah "ketarik" */
 .admin-main { overflow: clip; }
 
-/* ---------- Transisi antar halaman (GPU-composited, tanpa flash & tanpa patah) ---------- */
+/* ---------- Transisi antar halaman (GPU-composited, modern & mulus di Admin + Mahasiswa) ---------- */
 .navbar { view-transition-name: tif-navbar; }
 .sidebar { view-transition-name: tif-sidebar; }
 .adm-desk-bar { view-transition-name: tif-admbar; }
 .topbar { view-transition-name: tif-topbar; }
+.side-nav a.active { view-transition-name: tif-nav-active; }
+.nav-links a.active { view-transition-name: tif-stu-active; }
 main.container,
 main.admin-content { view-transition-name: tif-page; }
 
 @media (max-width: 900px) {
-    .sidebar { view-transition-name: none; }
+    .sidebar,
+    .side-nav a.active,
+    .nav-links a.active { view-transition-name: none; }
 }
 
 ::view-transition-group(tif-navbar),
@@ -44,6 +48,20 @@ main.admin-content { view-transition-name: tif-page; }
 ::view-transition-group(tif-admbar),
 ::view-transition-group(tif-topbar) {
     animation-duration: 0s;
+    z-index: 10;
+}
+::view-transition-group(tif-nav-active),
+::view-transition-group(tif-stu-active) {
+    animation-duration: .3s;
+    animation-timing-function: var(--ease);
+    z-index: 20;
+}
+::view-transition-old(tif-nav-active),
+::view-transition-new(tif-nav-active),
+::view-transition-old(tif-stu-active),
+::view-transition-new(tif-stu-active) {
+    height: 100%;
+    mix-blend-mode: normal;
 }
 ::view-transition-old(tif-navbar),
 ::view-transition-new(tif-navbar),
@@ -58,30 +76,40 @@ main.admin-content { view-transition-name: tif-page; }
 }
 
 @keyframes vtPageOut {
-    from { opacity: 1; transform: translate3d(0, 0, 0); }
-    to   { opacity: 0; transform: translate3d(0, -6px, 0); }
+    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to   { opacity: 0; transform: translate3d(0, -8px, 0) scale(.993); }
 }
 @keyframes vtPageIn {
-    from { opacity: 0; transform: translate3d(0, 10px, 0); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.992); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 ::view-transition-old(tif-page) {
-    animation: vtPageOut .16s var(--ease-exit) both;
+    animation: vtPageOut .17s var(--ease-exit) both;
 }
 ::view-transition-new(tif-page) {
-    animation: vtPageIn .28s var(--ease) both;
+    animation: vtPageIn .32s var(--ease) both;
 }
 ::view-transition-old(root) {
     animation: vtPageOut .16s var(--ease-exit) both;
 }
 ::view-transition-new(root) {
-    animation: vtPageIn .24s var(--ease) both;
+    animation: vtPageIn .28s var(--ease) both;
 }
 
-/* Fallback transisi halus untuk semua browser (hanya menganimasikan konten <main>, chrome tetap diam) */
+/* Pastikan snapshot View Transition tidak menangkap kartu kosong opacity:0 */
+html.vt-active [data-reveal]:not(.is-in),
+html.vt-active .hero:not(.is-in) [data-h] {
+    opacity: 1 !important;
+}
+html.anim [data-reveal].no-rv {
+    opacity: 1 !important;
+    animation: none !important;
+}
+
+/* Fallback transisi halus untuk iframe preview, Firefox, & semua browser (hanya <main>, chrome tetap diam) */
 @keyframes mainEnter {
-    from { opacity: 0; transform: translate3d(0, 10px, 0); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.992); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 html.anim:not(.vt-active) main.container,
 html.anim:not(.vt-active) main.admin-content {
@@ -90,7 +118,7 @@ html.anim:not(.vt-active) main.admin-content {
 html.leaving main.container,
 html.leaving main.admin-content {
     opacity: 0;
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -8px, 0) scale(.993);
     transition: opacity .15s var(--ease-exit), transform .15s var(--ease-exit);
     pointer-events: none;
     will-change: opacity, transform;
@@ -105,22 +133,22 @@ html.leaving main.admin-content {
     height: 3px;
     z-index: 10000;
     pointer-events: none;
-    background: linear-gradient(90deg, #024c5d, #037992 40%, #2cb5d0 80%, #7ee3f5);
-    box-shadow: 0 0 12px rgba(44, 181, 208, .75);
+    background: linear-gradient(90deg, #024c5d, #037992 38%, #2cb5d0 78%, #7ee3f5);
+    box-shadow: 0 0 14px rgba(44, 181, 208, .8);
     transform-origin: 0 50%;
     transform: scaleX(0);
     opacity: 0;
-    transition: transform .35s var(--ease), opacity .2s ease;
+    transition: transform .36s var(--ease), opacity .2s ease;
     will-change: transform, opacity;
 }
 .route-loader.is-active {
     opacity: 1;
-    transform: scaleX(.76);
+    transform: scaleX(.78);
 }
 .route-loader.is-done {
     opacity: 0;
     transform: scaleX(1);
-    transition: transform .16s ease-out, opacity .2s ease .12s;
+    transition: transform .18s ease-out, opacity .24s ease .12s;
 }
 
 /* ---------- Scroll progress bar ---------- */

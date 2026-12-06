@@ -133,7 +133,7 @@ class ImageUploader
             }
 
             $filename = bin2hex(random_bytes(12)) . '.' . self::ALLOWED[$mime];
-            if (!move_uploaded_file($tmp, $dir . '/' . $filename)) {
+            if (!self::storeSanitizedImage($tmp, $dir . '/' . $filename, $mime)) {
                 $errors[] = "\"{$name}\" gagal disimpan.";
                 continue;
             }
@@ -158,7 +158,7 @@ class ImageUploader
             return null;
         }
         $safe = basename($filename);
-        if ($safe === '' || !is_file(self::avatarDir() . '/' . $safe)) {
+        if ($safe === '' || !self::resolveInside(self::avatarDir(), $safe)) {
             return null;
         }
         return '/uploads/avatars/' . rawurlencode($safe);
@@ -220,11 +220,65 @@ class ImageUploader
         }
 
         $filename = 'u' . bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
-        if (!move_uploaded_file($tmp, $dir . '/' . $filename)) {
+        if (!self::storeSanitizedImage($tmp, $dir . '/' . $filename, $mime)) {
             return ['filename' => null, 'error' => 'Foto gagal disimpan.'];
         }
 
         return ['filename' => $filename, 'error' => null];
+    }
+
+    /**
+     * Re-encode JPEG/PNG/WEBP melalui GD untuk membuang metadata EXIF/GPS
+     * serta mencegah payload polyglot di dalam file gambar. GIF dipindah langsung
+     * agar animasi tetap terjaga.
+     */
+    private static function storeSanitizedImage(string $tmp, string $dest, string $mime): bool
+    {
+        if ($mime !== 'image/gif' && extension_loaded('gd')) {
+            $img = match ($mime) {
+                'image/jpeg' => function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($tmp) : false,
+                'image/png'  => function_exists('imagecreatefrompng')  ? @imagecreatefrompng($tmp)  : false,
+                'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false,
+                default      => false,
+            };
+            if ($img !== false) {
+                if ($mime === 'image/png' || $mime === 'image/webp') {
+                    imagealphablending($img, false);
+                    imagesavealpha($img, true);
+                }
+                $ok = match ($mime) {
+                    'image/jpeg' => @imagejpeg($img, $dest, 90),
+                    'image/png'  => @imagepng($img, $dest, 6),
+                    'image/webp' => function_exists('imagewebp') ? @imagewebp($img, $dest, 90) : false,
+                    default      => false,
+                };
+                imagedestroy($img);
+                if ($ok && is_file($dest)) {
+                    @chmod($dest, 0644);
+                    return true;
+                }
+                @unlink($dest);
+            }
+        }
+
+        if (!move_uploaded_file($tmp, $dest)) {
+            return false;
+        }
+        @chmod($dest, 0644);
+        return true;
+    }
+
+    private static function resolveInside(string $dir, string $filename): ?string
+    {
+        $base = realpath($dir);
+        $path = realpath($dir . DIRECTORY_SEPARATOR . basename($filename));
+        if ($base === false || $path === false || !is_file($path)) {
+            return null;
+        }
+        if (!str_starts_with($path, $base . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+        return $path;
     }
 
     public static function deleteAvatar(?string $filename): void
@@ -232,8 +286,8 @@ class ImageUploader
         if (!$filename) {
             return;
         }
-        $path = self::avatarDir() . '/' . basename($filename);
-        if (is_file($path)) {
+        $path = self::resolveInside(self::avatarDir(), $filename);
+        if ($path !== null) {
             @unlink($path);
         }
     }
@@ -243,9 +297,8 @@ class ImageUploader
         if (!$filename) {
             return;
         }
-        // basename() mencegah path traversal
-        $path = self::dir() . '/' . basename($filename);
-        if (is_file($path)) {
+        $path = self::resolveInside(self::dir(), $filename);
+        if ($path !== null) {
             @unlink($path);
         }
     }

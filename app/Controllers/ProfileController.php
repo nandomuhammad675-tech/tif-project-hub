@@ -16,6 +16,14 @@ use App\Models\IntegrityDocument;
 
 class ProfileController extends Controller
 {
+    private function activeGroupId(): int
+    {
+        $group = (new ProjectGroup())->resolveLoginGroup((int) Auth::id());
+        $groupId = (int) ($group['id'] ?? 0);
+        Session::set('group_id', $groupId > 0 ? $groupId : null);
+        return $groupId;
+    }
+
     public function redirectPasswordChange(): void
     {
         Auth::requireStudent();
@@ -329,9 +337,10 @@ class ProfileController extends Controller
             throw new \RuntimeException('Verifikasi password baru gagal setelah disimpan.');
         }
 
-        // Ganti ID session & rotasi token CSRF setelah perubahan kredensial
+        // Ganti ID session, rotasi token CSRF, & perbarui signature sesi setelah ganti password
         session_regenerate_id(true);
         Session::generateCsrfToken();
+        Auth::refreshPasswordSignature((string) $fresh['password']);
         Session::set('must_change_password', false);
 
         $this->redirectWithSuccess('/profile/edit#security', 'Password berhasil diganti.');
@@ -362,7 +371,7 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $name = trim((string) $this->input('name', ''));
+        $name = $this->inputString('name', '');
         $result = (new ProjectGroup())->createForUser((int) Auth::id(), $name);
         if ($result['success'] && !empty($result['group_id'])) {
             Session::set('group_id', (int) $result['group_id']);
@@ -397,16 +406,16 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         if ($groupId <= 0) {
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $name = $this->input('name', '');
+        $name = $this->inputString('name', '');
         $res = (new ProjectGroup())->renameGroup(
             $groupId,
             (int) Auth::id(),
-            is_string($name) ? $name : ''
+            $name
         );
         $this->teamResult($res['success'], $res['message']);
     }
@@ -418,7 +427,7 @@ class ProfileController extends Controller
     {
         Auth::requireStudent();
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         $group = (new ProjectGroup())->findActive($groupId);
         if (!$group || !(new ProjectGroup())->canManage($groupId, (int) Auth::id())) {
             $this->json(['results' => []], 403);
@@ -480,9 +489,9 @@ class ProfileController extends Controller
         if (!$this->validateCsrf()) {
             $this->teamResult(false, 'Token keamanan tidak valid.');
         }
-        $inviteeId = (int) $this->input('user_id', 0);
+        $inviteeId = $this->inputInt('user_id', 0);
         $res = (new ProjectGroup())->sendInvitation(
-            (int) Auth::groupId(),
+            $this->activeGroupId(),
             (int) Auth::id(),
             $inviteeId
         );
@@ -532,10 +541,10 @@ class ProfileController extends Controller
         if (!$this->validateCsrf()) {
             $this->teamResult(false, 'Token keamanan tidak valid.');
         }
-        $leader = trim((string) $this->input('leader_user_id', ''));
+        $leader = $this->inputString('leader_user_id', '');
         $leaderId = $leader === '' ? null : (int) $leader;
         $res = (new ProjectGroup())->setLeader(
-            (int) Auth::groupId(),
+            $this->activeGroupId(),
             (int) Auth::id(),
             $leaderId
         );
@@ -549,7 +558,7 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         if ($groupId <= 0) {
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
@@ -557,7 +566,7 @@ class ProfileController extends Controller
         $res = (new ProjectGroup())->sendInvitation(
             $groupId,
             (int) Auth::id(),
-            (int) $this->input('user_id', 0)
+            $this->inputInt('user_id', 0)
         );
         $this->teamResult($res['success'], $res['message']);
     }
@@ -569,7 +578,7 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         if ($groupId <= 0) {
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
@@ -584,7 +593,7 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         if ($groupId <= 0) {
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
@@ -592,7 +601,7 @@ class ProfileController extends Controller
         $res = (new ProjectGroup())->removeMember(
             $groupId,
             (int) Auth::id(),
-            (int) $this->input('membership_id', 0)
+            $this->inputInt('membership_id', 0)
         );
         $this->teamResult($res['success'], $res['message']);
     }
@@ -604,18 +613,18 @@ class ProfileController extends Controller
             $this->teamResult(false, 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.');
         }
 
-        $groupId = (int) Auth::groupId();
+        $groupId = $this->activeGroupId();
         if ($groupId <= 0) {
             $this->teamResult(false, 'Profil kelompok tidak tersedia.');
         }
 
-        $name = (string) $this->input('member_name', '');
-        $nim = (string) $this->input('member_nim', '');
-        $class = (string) $this->input('member_class', '');
+        $name = $this->inputString('member_name', '');
+        $nim = $this->inputString('member_nim', '');
+        $class = $this->inputString('member_class', '');
         $res = (new ProjectGroup())->updateMemberDetails(
             $groupId,
             (int) Auth::id(),
-            (int) $this->input('membership_id', 0),
+            $this->inputInt('membership_id', 0),
             $name,
             $nim,
             $class
@@ -652,7 +661,7 @@ class ProfileController extends Controller
     private function teamResult(bool $ok, string $message): void
     {
         Session::flash($ok ? 'success' : 'error', $message);
-        $from = (string) $this->input('_from', '');
+        $from = $this->inputString('_from', '');
         $this->redirect($from === 'settings' ? '/profile/edit#members' : '/profile#kelompok');
     }
 

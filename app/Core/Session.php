@@ -10,13 +10,23 @@ namespace App\Core;
 class Session
 {
     /**
-     * Deteksi apakah request datang melalui HTTPS
+     * Deteksi apakah request datang melalui HTTPS.
+     * Header X-Forwarded-Proto hanya dipercaya jika berasal dari reverse proxy privat/lokal
+     * atau TRUST_PROXY=true di .env (mencegah spoofing header over plain HTTP).
      */
     public static function isHttps(): bool
     {
-        return (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
-            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        if ((!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)) {
+            return true;
+        }
+
+        $remoteAddr = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $trustProxy = getenv('TRUST_PROXY') === 'true'
+            || ($remoteAddr !== '' && filter_var($remoteAddr, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false);
+
+        return $trustProxy
+            && strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     }
 
     /**

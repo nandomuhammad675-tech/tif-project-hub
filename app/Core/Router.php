@@ -47,9 +47,10 @@ class Router
      */
     public function dispatch(): void
     {
-        $method = $_SERVER['REQUEST_METHOD'];
-        $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-        $uri = rtrim($uri, '/') ?: '/';
+        $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        $rawUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        $parsedPath = parse_url($rawUri, PHP_URL_PATH);
+        $uri = rtrim(is_string($parsedPath) ? $parsedPath : '/', '/') ?: '/';
 
         foreach ($this->routes as $route) {
             if ($route['method'] !== $method) {
@@ -74,11 +75,19 @@ class Router
             }
         }
 
-        // 404 Not Found
+        // 404 Not Found (tanpa memantulkan URI mentah)
         http_response_code(404);
-        echo '<h1>404 - Halaman Tidak Ditemukan</h1>';
-        echo '<p>URI: ' . htmlspecialchars($uri, ENT_QUOTES, 'UTF-8') . '</p>';
-        echo '<a href="/">Kembali ke Beranda</a>';
+        echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>404 - Halaman Tidak Ditemukan - TIF Hub</title>'
+            . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            . '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">'
+            . '<style>body{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,-apple-system,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;display:grid;place-items:center;min-height:100vh;padding:1rem}'
+            . '.box{background:#fff;border-radius:18px;padding:2rem;max-width:460px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(2,37,51,.08)}'
+            . 'h1{margin:0 0 .5rem;font-size:1.5rem;font-weight:800}p{color:#475569;line-height:1.6;margin:0 0 1.25rem}'
+            . 'a{display:inline-block;padding:.65rem 1.25rem;border-radius:12px;background:#037992;color:#fff;font-weight:700;text-decoration:none}</style></head>'
+            . '<body><div class="box"><h1>404 · Halaman Tidak Ditemukan</h1>'
+            . '<p>Halaman yang Anda cari tidak tersedia atau telah dipindahkan.</p>'
+            . '<a href="/">Kembali ke Beranda</a></div></body></html>';
     }
 
     /**

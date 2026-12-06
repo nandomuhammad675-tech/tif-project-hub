@@ -21,7 +21,7 @@ class NotificationController extends Controller
         Auth::requireStudent();
         $userId = (int) Auth::id();
         $this->notificationModel->syncWarNotificationForStudent($userId);
-        $page = max(1, (int) $this->query('page', 1));
+        $page = max(1, $this->queryInt('page', 1));
         $perPage = 15;
         $offset = ($page - 1) * $perPage;
 

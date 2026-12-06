@@ -52,18 +52,6 @@ class ProjectController extends Controller
         );
     }
 
-    private function inputString(string $key): string
-    {
-        $value = $this->input($key, '');
-        return is_string($value) ? trim($value) : '';
-    }
-
-    private function queryString(string $key, string $default = ''): string
-    {
-        $value = $this->query($key, $default);
-        return is_string($value) ? trim($value) : $default;
-    }
-
     private function isValidUrl(string $url): bool
     {
         return $url === '' || safe_external_url($url) !== null;

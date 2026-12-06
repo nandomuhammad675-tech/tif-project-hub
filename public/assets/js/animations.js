@@ -259,13 +259,22 @@
         }, { threshold: 0, rootMargin: '0px 0px -50px 0px' });
 
         // Yang sudah terlihat saat halaman dibuka → langsung diputar berurutan
+        // Bila sedang View Transition aktif, hindari animasi ganda agar tidak patah
+        var isVt = html.classList.contains('vt-active');
         var vh = window.innerHeight, first = [];
         queue.forEach(function (el) {
             var r = el.getBoundingClientRect();
             if (r.top < vh - 40) first.push({ el: el, top: r.top, left: r.left });
             else io.observe(el);
         });
-        first.sort(byPosition).forEach(function (o, i) { reveal(o.el, i); });
+        first.sort(byPosition).forEach(function (o, i) {
+            if (isVt) {
+                o.el.classList.add('is-in', 'no-rv');
+                o.el.removeAttribute('data-reveal');
+            } else {
+                reveal(o.el, i);
+            }
+        });
 
         // Pengaman: apa pun yang sudah di layar tapi masih tersembunyi akan dimunculkan
         setTimeout(revealVisibleNow, 500);
@@ -454,7 +463,8 @@
         routeLoader.setAttribute('aria-hidden', 'true');
         doc.body.appendChild(routeLoader);
 
-        var nativeVT = !!(window.CSS && CSS.supports && CSS.supports('view-transition-name', 'x') && ('onpagereveal' in window));
+        var isTopLevel = (function () { try { return window.self === window.top; } catch (e) { return false; } })();
+        var nativeVT = isTopLevel && !!(window.CSS && CSS.supports && CSS.supports('view-transition-name', 'x') && ('onpagereveal' in window));
         var leaveTimer = 0;
 
         function startRouteLoader() {
@@ -462,15 +472,41 @@
             void routeLoader.offsetWidth;
             routeLoader.classList.add('is-active');
         }
+        function finishRouteLoader() {
+            routeLoader.classList.remove('is-active');
+            routeLoader.classList.add('is-done');
+            setTimeout(function () { routeLoader.classList.remove('is-done'); }, 340);
+        }
         function resetRouteState() {
             clearTimeout(leaveTimer);
             html.classList.remove('leaving', 'vt-active');
-            routeLoader.classList.remove('is-active');
-            routeLoader.classList.add('is-done');
-            setTimeout(function () { routeLoader.classList.remove('is-done'); }, 320);
+            finishRouteLoader();
         }
         function isDownloadOrBypassPath(pathname) {
             return /\/(logout|download|template|report)$|\/pakta\/(view|download)/i.test(pathname);
+        }
+        function closeMobileDrawers() {
+            var sb = doc.getElementById('sidebar');
+            var ov = doc.getElementById('sidebarOverlay');
+            if (sb && sb.classList.contains('open')) sb.classList.remove('open');
+            if (ov && ov.classList.contains('open')) ov.classList.remove('open');
+            var nm = doc.getElementById('nav-menu');
+            var nb = doc.getElementById('nav-backdrop');
+            if (nm && nm.classList.contains('open')) nm.classList.remove('open');
+            if (nb && nb.classList.contains('open')) nb.classList.remove('open');
+            doc.body.classList.remove('nav-open');
+        }
+
+        // Selesaikan kilau route-loader secara halus saat halaman baru selesai masuk
+        if (html.classList.contains('pt-in')) {
+            routeLoader.style.transform = 'scaleX(.78)';
+            routeLoader.style.opacity = '1';
+            requestAnimationFrame(function () {
+                routeLoader.style.transform = '';
+                routeLoader.style.opacity = '';
+                finishRouteLoader();
+            });
+            setTimeout(function () { html.classList.remove('pt-in'); }, 400);
         }
 
         doc.addEventListener('click', function (e) {
@@ -485,17 +521,18 @@
             if (u.pathname === location.pathname && u.search === location.search) return;
             if (isDownloadOrBypassPath(u.pathname)) return;
 
+            closeMobileDrawers();
             startRouteLoader();
             try { sessionStorage.setItem('tif_pt', '1'); } catch (err) {}
 
-            // Browser modern dengan @view-transition: biarkan navigasi native langsung tanpa delay buatan
+            // Browser modern top-level dengan @view-transition: navigasi native GPU tanpa delay buatan
             if (nativeVT) return;
 
-            // Fallback mulus (Firefox / browser lama): animasi keluar hanya konten <main> 135ms
+            // Fallback mulus (iframe preview / Firefox / browser lain): animasi keluar hanya konten <main> 145ms
             e.preventDefault();
             html.classList.add('leaving');
             clearTimeout(leaveTimer);
-            leaveTimer = setTimeout(function () { location.href = a.href; }, 135);
+            leaveTimer = setTimeout(function () { location.href = a.href; }, 145);
             setTimeout(resetRouteState, 2500);
         });
 
@@ -503,7 +540,16 @@
             if (e.defaultPrevented) return;
             var f = e.target;
             if (!f || f.tagName !== 'FORM' || (f.target && f.target !== '_self')) return;
+            try {
+                var act = new URL(f.getAttribute('action') || location.href, location.href);
+                if (isDownloadOrBypassPath(act.pathname)) return;
+            } catch (err) {}
             startRouteLoader();
+            try { sessionStorage.setItem('tif_pt', '1'); } catch (err) {}
+            if (!nativeVT) {
+                html.classList.add('leaving');
+                setTimeout(resetRouteState, 3500);
+            }
         });
 
         window.addEventListener('pageshow', function (e) {
