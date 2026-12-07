@@ -1005,7 +1005,7 @@ $success  = \App\Core\Session::flash('success');
                                 <svg class="lead" id="idIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg>
                                 <input type="text" id="email" name="email" value="<?= e($oldEmail) ?>"
                                        placeholder="nama@email.com atau NIM" autocomplete="username"
-                                       autocapitalize="none" autocorrect="off" spellcheck="false" required>
+                                       inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
                             </div>
                         </div>
 
@@ -1121,13 +1121,16 @@ $success  = \App\Core\Session::flash('success');
         var curMode = '';
         function paintMode(force) {
             var v = email.value.trim();
-            var m = v === '' ? '' : (v.indexOf('@') > -1 ? 'email' : 'nim');
+            var m = v === ''
+                ? ''
+                : (v.indexOf('@') > -1
+                    ? 'email'
+                    : (/^[a-zA-Z]?\d{3,}[a-zA-Z0-9-]*$/.test(v) ? 'nim' : ''));
             if (!force && m === curMode) return;
             curMode = m;
             idIcon.innerHTML = (m === 'nim') ? ICON_NIM : ICON_MAIL;
             idMode.textContent = m === 'nim' ? tr('Masuk menggunakan NIM') : (m === 'email' ? tr('Masuk menggunakan email') : '');
             idMode.classList.toggle('show', m !== '');
-            email.setAttribute('inputmode', m === 'nim' ? 'numeric' : 'email');
         }
         email.addEventListener('input', function () { paintMode(false); });
         paintMode(true);
