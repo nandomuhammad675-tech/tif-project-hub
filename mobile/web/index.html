@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="TIF Hub — Portal Project Mahasiswa & Project War Jurusan Teknologi Informasi Politeknik Negeri Jember.">
+  <meta name="theme-color" content="#023246">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TIF Hub">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>TIF Hub Mobile</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(148deg, #011320 0%, #023246 34%, #036a82 72%, #0e9bb7 100%);
+      font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    #tif-pre-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: #ffffff;
+      background:
+        radial-gradient(280px 280px at 88% 8%, rgba(126, 227, 245, 0.28), transparent 65%),
+        radial-gradient(280px 280px at 12% 92%, rgba(56, 189, 248, 0.22), transparent 65%),
+        linear-gradient(148deg, #011320 0%, #023246 34%, #036a82 72%, #0e9bb7 100%);
+      transition: opacity 0.28s ease-out;
+    }
+    #tif-pre-splash.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .tif-splash-icon-wrap {
+      padding: 8px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 14px 32px rgba(1, 18, 29, 0.36);
+      margin-bottom: 20px;
+    }
+    .tif-splash-icon {
+      display: block;
+      width: 86px;
+      height: 86px;
+      border-radius: 20px;
+      object-fit: cover;
+    }
+    .tif-splash-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      margin: 0;
+    }
+    .tif-splash-sub {
+      margin: 8px 0 24px;
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.78);
+      letter-spacing: 0.3px;
+    }
+    .tif-splash-track {
+      width: 148px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+    }
+    .tif-splash-bar {
+      width: 48%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #7ee3f5);
+      animation: tifSlide 1.15s ease-in-out infinite;
+    }
+    @keyframes tifSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+    @media (min-width: 520px) {
+      html, body {
+        background: #161719;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #tif-pre-splash {
+        position: relative;
+        inset: auto;
+        width: min(390px, calc(100vw - 48px));
+        height: min(844px, calc(100vh - 48px));
+        border-radius: 40px;
+        border: 11px solid #0b0c0e;
+        outline: 3.5px solid #8395a5;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="tif-pre-splash" aria-label="Memuat TIF Hub">
+    <div class="tif-splash-icon-wrap">
+      <img src="icons/Icon-192.png" alt="TIF Hub" class="tif-splash-icon" />
+    </div>
+    <h1 class="tif-splash-title">TIF Hub</h1>
+    <p class="tif-splash-sub">Jurusan Teknologi Informasi · Polije</p>
+    <div class="tif-splash-track"><div class="tif-splash-bar"></div></div>
+  </div>
+  <script>
+    (function () {
+      function hidePreSplash() {
+        var el = document.getElementById('tif-pre-splash');
+        if (!el || el.classList.contains('is-hidden')) return;
+        el.classList.add('is-hidden');
+        setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 320);
+      }
+      window.addEventListener('flutter-first-frame', hidePreSplash, { once: true });
+      setTimeout(hidePreSplash, 8000);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

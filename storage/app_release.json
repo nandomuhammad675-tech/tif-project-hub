@@ -1,0 +1,10 @@
+{
+  "android": {
+    "latest_version": "1.0.0",
+    "latest_build": 1,
+    "min_supported_build": 1,
+    "force_update": false,
+    "download_url": "/downloads/tif-hub-v1.0.0.apk",
+    "release_notes": "Rilis perdana TIF Hub Mobile (Project War, Katalog Project, Wishlist, Notifikasi & Profil)."
+  }
+}

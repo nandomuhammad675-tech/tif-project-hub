@@ -232,16 +232,6 @@ class Auth
 
         $mustChange = !empty($user['must_change_password']);
         Session::set('must_change_password', $mustChange);
-        if ($mustChange) {
-            $path = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
-            $allowedPaths = ['/profile/edit', '/profile/password', '/change-password', '/logout', '/notifications/fetch'];
-            if (!in_array($path, $allowedPaths, true)) {
-                Session::flash('error', 'Demi keamanan akun, wajib ganti password awal (NIM) terlebih dahulu sebelum melanjutkan.');
-                Session::flash('tab', 'security');
-                header('Location: /profile/edit#security');
-                exit;
-            }
-        }
         (new \App\Models\AcademicPeriod())->current();
         if (!headers_sent()) {
             header('Cache-Control: private, no-store, max-age=0');
