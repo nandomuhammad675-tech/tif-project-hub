@@ -760,41 +760,6 @@ $success  = \App\Core\Session::flash('success');
         }
         .btn.loading .spinner { display: inline-block; }
 
-        /* ---------- Keterangan Peran Akun (Pill Rapi) ---------- */
-        .card-foot-note {
-            margin-top: 1.25rem;
-            padding-top: 1rem;
-            border-top: 1px dashed #d5e6ee;
-            text-align: center;
-        }
-        .card-foot-label {
-            display: block;
-            font-size: .74rem;
-            font-weight: 600;
-            color: var(--muted);
-            margin-bottom: .55rem;
-        }
-        .role-badges {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: .45rem;
-        }
-        .role-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: .34rem;
-            padding: .3rem .68rem;
-            border-radius: 999px;
-            background: #f1f8fb;
-            border: 1px solid #d7e8f0;
-            font-size: .72rem;
-            font-weight: 700;
-            color: var(--primary-dark);
-        }
-        .role-badge svg { width: 13px; height: 13px; color: var(--primary); }
-
         /* ---------- Footer Copyright ---------- */
         .page-foot {
             position: relative;
@@ -960,7 +925,7 @@ $success  = \App\Core\Session::flash('success');
                 <div class="brand-trust" aria-hidden="true">
                     <span class="trust-pill"><?= icon('zap') ?> Project War Real-time</span>
                     <span class="trust-pill"><?= icon('ticket') ?> Tiket Klaim Digital</span>
-                    <span class="trust-pill"><?= icon('shield') ?> Terintegrasi Akun Kampus</span>
+                    <span class="trust-pill"><?= icon('bookmark') ?> Wishlist Proyek Favorit</span>
                 </div>
             </section>
 
@@ -1005,7 +970,7 @@ $success  = \App\Core\Session::flash('success');
                                 <svg class="lead" id="idIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg>
                                 <input type="text" id="email" name="email" value="<?= e($oldEmail) ?>"
                                        placeholder="nama@email.com atau NIM" autocomplete="username"
-                                       autocapitalize="none" autocorrect="off" spellcheck="false" required>
+                                       inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
                             </div>
                         </div>
 
@@ -1031,14 +996,6 @@ $success  = \App\Core\Session::flash('success');
                             <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </button>
                     </form>
-
-                    <div class="card-foot-note">
-                        <span class="card-foot-label">Mendukung akses akun resmi</span>
-                        <div class="role-badges">
-                            <span class="role-badge"><?= icon('user') ?> Mahasiswa (Email / NIM)</span>
-                            <span class="role-badge"><?= icon('shield') ?> Administrator</span>
-                        </div>
-                    </div>
                 </section>
             </div>
         </main>
@@ -1052,6 +1009,12 @@ $success  = \App\Core\Session::flash('success');
     <script nonce="<?= e(csp_nonce()) ?>">
     (function () {
         'use strict';
+
+        // Jika halaman ini dipulihkan dari back-forward cache (tombol Back),
+        // paksa muat ulang agar server memeriksa status login.
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) window.location.reload();
+        });
 
         function tr(idText) {
             return (window.TifI18n && window.TifI18n.translateString)
@@ -1127,7 +1090,6 @@ $success  = \App\Core\Session::flash('success');
             idIcon.innerHTML = (m === 'nim') ? ICON_NIM : ICON_MAIL;
             idMode.textContent = m === 'nim' ? tr('Masuk menggunakan NIM') : (m === 'email' ? tr('Masuk menggunakan email') : '');
             idMode.classList.toggle('show', m !== '');
-            email.setAttribute('inputmode', m === 'nim' ? 'numeric' : 'email');
         }
         email.addEventListener('input', function () { paintMode(false); });
         paintMode(true);

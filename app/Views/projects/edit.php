@@ -92,8 +92,8 @@ foreach ($images as $im) {
                     <input type="url" name="github_url" class="form-control" maxlength="500" value="<?= e($project['github_url'] ?? '') ?>" placeholder="https://github.com/...">
                 </div>
                 <div class="form-group">
-                    <label>Link Demo</label>
-                    <input type="url" name="demo_url" class="form-control" maxlength="500" value="<?= e($project['demo_url'] ?? '') ?>" placeholder="https://...">
+                    <label>Demo / Hosting URL</label>
+                    <input type="url" name="demo_url" class="form-control" maxlength="500" value="<?= e($project['demo_url'] ?? '') ?>" placeholder="https://demo.domain.com atau https://proyek.hosting.com">
                 </div>
             </div>
         </div>

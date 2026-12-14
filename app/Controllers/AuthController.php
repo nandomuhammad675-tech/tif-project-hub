@@ -16,12 +16,16 @@ use App\Models\ProjectGroup;
  */
 class AuthController extends Controller
 {
-    private User $userModel;
+    private ?User $userModel = null;
     private const DUMMY_HASH = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
 
-    public function __construct()
+    /**
+     * Model user dibuat hanya saat benar-benar dibutuhkan (proses login).
+     * Halaman login & logout tidak boleh bergantung pada koneksi database.
+     */
+    private function users(): User
     {
-        $this->userModel = new User();
+        return $this->userModel ??= new User();
     }
 
     /**
@@ -31,6 +35,15 @@ class AuthController extends Controller
     {
         if (Auth::check()) {
             Auth::redirectByRole();
+        }
+
+        // Halaman login tidak boleh disimpan di cache / bfcache browser.
+        // Tanpa ini, tombol Back bisa menampilkan form login lama
+        // padahal pengguna masih login (tidak ada request ke server).
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+            header('Pragma: no-cache');
+            header('Expires: 0');
         }
 
         $this->view('auth/login', [
@@ -84,12 +97,12 @@ class AuthController extends Controller
         }
 
         $user = strpos($email, '@') !== false
-            ? $this->userModel->findByEmail($email)
-            : $this->userModel->findByNim($email);
+            ? $this->users()->findByEmail($email)
+            : $this->users()->findByNim($email);
 
         // Verifikasi password sebelum cek status akun & jalankan dummy verify agar waktu respons seragam
         $hash = $user ? (string) ($user['password'] ?? self::DUMMY_HASH) : self::DUMMY_HASH;
-        $passwordOk = $this->userModel->verifyPassword($password, $hash);
+        $passwordOk = $this->users()->verifyPassword($password, $hash);
 
         if (!$user || !$passwordOk) {
             RateLimiter::hit($idKey, $window);
@@ -135,20 +148,36 @@ class AuthController extends Controller
      */
     public function logout(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !$this->validateCsrf()) {
-            SecurityLogger::log('auth.logout_rejected', [
-                'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
-            ], 'warn');
-            Session::flash('error', 'Gunakan tombol Keluar pada aplikasi untuk mengakhiri sesi.');
-            Auth::redirectByRole();
+        try {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !$this->validateCsrf()) {
+                SecurityLogger::log('auth.logout_rejected', [
+                    'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                ], 'warn');
+                Session::flash('error', 'Gunakan tombol Keluar pada aplikasi untuk mengakhiri sesi.');
+                Auth::redirectByRole(); // selalu exit
+            }
+
+            SecurityLogger::log('auth.logout', [
+                'user_id' => Auth::id(),
+                'role'    => Session::get('user_role'),
+            ], 'info');
+            Auth::logout();
+            Session::flash('success', 'Anda berhasil logout.');
+        } catch (\Throwable $e) {
+            // Logout tidak boleh berhenti karena error tak terduga:
+            // catat, bersihkan sesi, lalu tetap arahkan ke halaman login.
+            SecurityLogger::log('auth.logout_error', [
+                'error' => $e->getMessage(),
+            ], 'alert');
+            try {
+                Auth::logout();
+            } catch (\Throwable $ignored) {
+            }
+            if (!headers_sent()) {
+                http_response_code(302);
+            }
         }
 
-        SecurityLogger::log('auth.logout', [
-            'user_id' => Auth::id(),
-            'role'    => Session::get('user_role'),
-        ], 'info');
-        Auth::logout();
-        Session::flash('success', 'Anda berhasil logout.');
         $this->redirect('/login');
     }
 }

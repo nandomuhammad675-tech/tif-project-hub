@@ -100,33 +100,6 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
     .mp-none { padding: 1.2rem 1rem; }
     .mp-none svg { width: 28px; height: 28px; }
     .mp-foot { align-items: center; }
-    /* ---- Dropdown kustom (senada dengan halaman Project War) ---- */
-    .dd { position: relative; }
-    .dd-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
-    .dd-btn { width: 100%; display: flex; align-items: center; gap: .6rem; text-align: left; font: inherit; font-size: .92rem; padding: .75rem .9rem; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; color: var(--text); font-weight: 600; transition: border-color .15s, box-shadow .15s; }
-    .dd-btn:hover, .dd.open .dd-btn { border-color: var(--primary); }
-    .dd.open .dd-btn, .dd-btn:focus-visible { box-shadow: 0 0 0 3px rgba(3,121,146,.15); outline: none; }
-    .dd.is-empty .dd-btn { color: var(--muted); font-weight: 500; }
-    .dd-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dd-text small { font-weight: 500; color: var(--muted); font-size: .8rem; margin-left: .4rem; }
-    .dd-chev { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform .2s ease; }
-    .dd.open .dd-chev { transform: rotate(180deg); color: var(--primary); }
-    .dd-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: .38rem; list-style: none; max-height: 280px; overflow-y: auto; background: rgba(255,255,255,.98); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(3,121,146,.16); border-radius: 16px; box-shadow: 0 22px 52px rgba(2,37,51,.2); animation: ddPopDown .18s cubic-bezier(.22,1,.36,1); }
-    .dd-pop.up { top: auto; bottom: calc(100% + 8px); animation-name: ddPopUp; }
-    .dd-pop[hidden] { display: none; }
-    @keyframes ddPopDown { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
-    @keyframes ddPopUp { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
-    .dd-opt { display: flex; align-items: center; gap: .6rem; padding: .58rem .76rem; border-radius: 11px; font-size: .88rem; font-weight: 600; cursor: pointer; color: var(--text); transition: background .14s ease, color .14s ease; }
-    .dd-opt + .dd-opt { margin-top: 2px; }
-    .dd-opt .ck { width: 16px; height: 16px; flex: none; opacity: 0; transform: scale(.65); transition: opacity .16s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
-    .dd-opt .t { flex: 1; min-width: 0; }
-    .dd-opt .t small { display: block; font-size: .76rem; font-weight: 500; color: var(--muted); margin-top: .05rem; }
-    .dd-opt.is-ph { color: var(--muted); font-weight: 500; }
-    .dd-opt.act { background: #edf7fa; color: var(--primary-dark); }
-    .dd-opt.sel { background: linear-gradient(135deg, rgba(3,121,146,.11), rgba(44,181,208,.13)); font-weight: 800; color: var(--primary-dark); }
-    .dd-opt.sel .ck { opacity: 1; transform: scale(1); color: var(--primary); }
-    @media (max-width: 640px) { .dd-opt { min-height: 42px; padding: .62rem .8rem; font-size: .9rem; } }
-
     /* Step navigator & form polish */
     .pf-steps {
         display: flex;
@@ -295,8 +268,8 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
             <h3><span class="step">3</span> Kategori &amp; Akademik</h3>
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Kategori</label>
-                    <select name="category_id" class="form-control" data-dd>
+                    <label for="project-category">Kategori</label>
+                    <select id="project-category" name="category_id" class="form-control">
                         <option value="">Pilih kategori</option>
                         <?php foreach ($categories as $c): ?>
                         <option value="<?= (int) $c['id'] ?>" <?= ($project['category_id'] ?? '') == $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
@@ -305,7 +278,7 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
                 </div>
                 <div class="form-group">
                     <label for="project-semester">Semester Proyek</label>
-                    <select id="project-semester" name="semester_id" class="form-control" data-dd required>
+                    <select id="project-semester" name="semester_id" class="form-control" required>
                         <option value="">Pilih semester proyek</option>
                         <?php foreach ($semesters as $s): ?>
                         <option value="<?= (int) $s['id'] ?>" <?= (string) $selectedSemester === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
@@ -330,11 +303,12 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
             <div class="form-grid">
                 <div class="form-group">
                     <label>GitHub URL</label>
-                    <input type="url" name="github_url" class="form-control" value="<?= e($project['github_url'] ?? '') ?>" placeholder="https://github.com/...">
+                    <input type="url" name="github_url" class="form-control" maxlength="500" value="<?= e($project['github_url'] ?? '') ?>" placeholder="https://github.com/...">
                 </div>
                 <div class="form-group">
-                    <label>Demo URL</label>
-                    <input type="url" name="demo_url" class="form-control" value="<?= e($project['demo_url'] ?? '') ?>" placeholder="https://...">
+                    <label>Demo / Hosting URL</label>
+                    <input type="url" name="demo_url" class="form-control" maxlength="500" value="<?= e($project['demo_url'] ?? '') ?>" placeholder="https://demo.domain.com atau https://proyek.hosting.com">
+                    <span class="form-hint">Opsional. Isi link demo atau hasil hosting yang bisa dibuka publik.</span>
                 </div>
             </div>
         </div>
@@ -343,8 +317,8 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
             <h3><span class="step">5</span> Publikasi</h3>
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Status Publikasi</label>
-                    <select name="is_published" class="form-control" data-dd>
+                    <label for="project-published">Status Publikasi</label>
+                    <select id="project-published" name="is_published" class="form-control">
                         <option value="1" <?= ($project['is_published'] ?? 1) == 1 ? 'selected' : '' ?>>Published — tampil di katalog</option>
                         <option value="0" <?= ($project['is_published'] ?? 1) == 0 ? 'selected' : '' ?>>Draft — disembunyikan</option>
                     </select>
@@ -548,77 +522,5 @@ foreach ($images as $im) { if ((int) $im['is_cover'] === 1) { $hasCover = true; 
     qEl.addEventListener('input', renderList);
     qEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
     render();
-})();
-</script>
-
-<script nonce="<?= e(csp_nonce()) ?>">
-(function () {
-    var CK = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-    var CHEV = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-    var all = [];
-    function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
-    function parts(t) { var p = t.replace(/\s+/g, ' ').trim().split(' — '); return { name: p[0], desc: p[1] || '' }; }
-
-    function build(sel) {
-        var root = document.createElement('div'); root.className = 'dd';
-        sel.parentNode.insertBefore(root, sel);
-        root.appendChild(sel);
-        sel.classList.remove('form-control'); sel.classList.add('dd-native');
-        sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
-
-        var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn';
-        btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
-        btn.innerHTML = '<span class="dd-text"></span>' + CHEV;
-        var text = btn.querySelector('.dd-text');
-        var pop = document.createElement('ul'); pop.className = 'dd-pop'; pop.setAttribute('role', 'listbox'); pop.hidden = true;
-        root.appendChild(btn); root.appendChild(pop);
-
-        var items = [], act = -1;
-        Array.prototype.forEach.call(sel.options, function (o) {
-            var t = parts(o.text), li = document.createElement('li');
-            li.className = 'dd-opt' + (o.value === '' ? ' is-ph' : '');
-            li.setAttribute('role', 'option'); li.dataset.v = o.value;
-            li.innerHTML = CK + '<span class="t">' + esc(t.name) + (t.desc ? '<small>' + esc(t.desc) + '</small>' : '') + '</span>';
-            pop.appendChild(li); items.push(li);
-        });
-
-        function paint() {
-            var o = sel.options[sel.selectedIndex], t = parts(o ? o.text : '');
-            text.innerHTML = esc(t.name) + (t.desc && sel.value !== '' ? '<small>' + esc(t.desc) + '</small>' : '');
-            root.classList.toggle('is-empty', sel.value === '');
-            items.forEach(function (li) { var on = li.dataset.v === sel.value; li.classList.toggle('sel', on); li.setAttribute('aria-selected', on ? 'true' : 'false'); });
-        }
-        function setAct(i) {
-            act = (i + items.length) % items.length;
-            items.forEach(function (li, k) { li.classList.toggle('act', k === act); });
-            items[act].scrollIntoView({ block: 'nearest' });
-        }
-        function close() { pop.hidden = true; root.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
-        function open() {
-            all.forEach(function (d) { if (d.root !== root) d.close(); });
-            pop.classList.remove('up'); pop.hidden = false; root.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
-            var r = pop.getBoundingClientRect(), f = root.getBoundingClientRect(), vh = window.innerHeight;
-            if (r.bottom > vh - 12 && f.top > vh - f.bottom) pop.classList.add('up');
-            setAct(Math.max(0, items.findIndex(function (li) { return li.dataset.v === sel.value; })));
-        }
-        function pick(li) {
-            if (sel.value !== li.dataset.v) { sel.value = li.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-            paint(); close(); btn.focus();
-        }
-        btn.addEventListener('click', function () { pop.hidden ? open() : close(); });
-        btn.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (pop.hidden) open(); else setAct(act + (e.key === 'ArrowDown' ? 1 : -1)); }
-            else if ((e.key === 'Enter' || e.key === ' ') && !pop.hidden) { e.preventDefault(); pick(items[act]); }
-            else if (e.key === 'Escape' || e.key === 'Tab') close();
-        });
-        pop.addEventListener('click', function (e) { var li = e.target.closest('.dd-opt'); if (li) pick(li); });
-        pop.addEventListener('mousemove', function (e) { var li = e.target.closest('.dd-opt'); if (li) setAct(items.indexOf(li)); });
-        sel.addEventListener('change', paint);
-        paint();
-        all.push({ root: root, close: close });
-    }
-
-    Array.prototype.forEach.call(document.querySelectorAll('select[data-dd]'), build);
-    document.addEventListener('mousedown', function (e) { all.forEach(function (d) { if (!d.root.contains(e.target)) d.close(); }); });
 })();
 </script>

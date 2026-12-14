@@ -136,44 +136,6 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
     .result-bar strong { color: var(--text); }
 
 
-    /* ---------- Dropdown custom (selalu membuka ke bawah) ---------- */
-    .dd { position: relative; }
-    .dd.open { z-index: 40; }
-    .dd-btn {
-        width: 100%; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-        padding: 0 .9rem 0 1rem; font: inherit; font-size: .92rem; color: var(--text); text-align: left;
-        background: #fff; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
-        transition: border-color .15s ease, box-shadow .15s ease;
-    }
-    .dd-btn:hover { border-color: rgba(3,121,146,.45); }
-    .dd-btn:focus-visible, .dd.open .dd-btn { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(3,121,146,.14); }
-    .dd-btn .dd-val { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dd-btn .dd-chev { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .2s ease; }
-    .dd.open .dd-chev { transform: rotate(180deg); color: var(--primary); }
-    .dd-menu {
-        position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 41;
-        margin: 0; padding: .38rem; list-style: none; max-height: 280px; overflow-y: auto;
-        background: rgba(255,255,255,.98); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(3,121,146,.16); border-radius: 16px;
-        box-shadow: 0 22px 52px rgba(2,37,51,.2); overscroll-behavior: contain;
-        opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.985); transform-origin: top center;
-        transition: opacity .18s cubic-bezier(.22,1,.36,1), transform .22s cubic-bezier(.22,1,.36,1), visibility .18s;
-    }
-    .dd.open .dd-menu { opacity: 1; visibility: visible; transform: none; }
-    .dd-opt {
-        display: flex; align-items: center; justify-content: space-between; gap: .6rem;
-        padding: .58rem .76rem; border-radius: 11px; font-size: .88rem; font-weight: 600; color: var(--text); cursor: pointer;
-        transition: background .14s ease, color .14s ease;
-    }
-    .dd-opt + .dd-opt { margin-top: 2px; }
-    .dd-opt.is-focus { background: #edf7fa; color: var(--primary-dark); }
-    .dd-opt[aria-selected="true"] { background: linear-gradient(135deg, rgba(3,121,146,.11), rgba(44,181,208,.13)); color: var(--primary-dark); font-weight: 800; }
-    .dd-opt svg { width: 16px; height: 16px; flex: none; opacity: 0; color: var(--primary); transform: scale(.65); transition: opacity .16s ease, transform .2s cubic-bezier(.34,1.56,.64,1); }
-    .dd-opt[aria-selected="true"] svg { opacity: 1; transform: scale(1); }
-    @media (max-width: 640px) { .dd-opt { min-height: 42px; padding: .62rem .8rem; font-size: .9rem; } }
-    .dd-native { display: none !important; }
-    @media (prefers-reduced-motion: reduce) { .dd-menu, .dd-chev { transition: none; } }
-
     /* ---------- Tombol wishlist di kartu proyek ---------- */
     .project-card .actions { display: grid; gap: .48rem; }
     .pc-wish-form { margin: 0; }
@@ -272,7 +234,7 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
         </div>
         <div>
             <label class="fp-label" for="f-semester">Semester</label>
-            <select name="semester_id" id="f-semester" class="form-control" data-dd data-auto-submit>
+            <select name="semester_id" id="f-semester" class="form-control" data-auto-submit>
                 <option value="">Semua semester</option>
                 <?php foreach ($semesters as $s): ?>
                 <option value="<?= (int) $s['id'] ?>" <?= (string) $filters['semester_id'] === (string) $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
@@ -281,7 +243,7 @@ $iconX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="cu
         </div>
         <div>
             <label class="fp-label" for="f-sort">Urutkan berdasarkan</label>
-            <select name="sort" id="f-sort" class="form-control" data-dd data-auto-submit>
+            <select name="sort" id="f-sort" class="form-control" data-auto-submit>
                 <?php foreach ($sortOptions as $val => $label): ?>
                 <option value="<?= e($val) ?>" <?= $sort === $val ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
@@ -354,117 +316,6 @@ $csrfToken   = $csrf ?? \App\Core\Session::getCsrfToken();
 <?php endif; ?>
 
 <script nonce="<?= e(csp_nonce()) ?>">
-/* Dropdown custom: menggantikan <select data-dd>, selalu terbuka ke bawah */
-(function () {
-    var CHEV  = '<svg class="dd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-    var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-    var openDd = null;
-
-    function closeAll(except) {
-        document.querySelectorAll('.dd.open').forEach(function (d) { if (d !== except) d._close(); });
-    }
-
-    function build(sel) {
-        var wrap = document.createElement('div');
-        wrap.className = 'dd';
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'dd-btn';
-        btn.setAttribute('aria-haspopup', 'listbox');
-        btn.setAttribute('aria-expanded', 'false');
-        var lab = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
-        if (sel.id) btn.id = sel.id + '-btn';
-        var menu = document.createElement('ul');
-        menu.className = 'dd-menu';
-        menu.setAttribute('role', 'listbox');
-        if (lab) { if (!lab.id) lab.id = sel.id + '-lbl'; btn.setAttribute('aria-labelledby', lab.id + ' ' + btn.id); menu.setAttribute('aria-labelledby', lab.id); }
-
-        var opts = [].slice.call(sel.options), items = [], idx = Math.max(0, sel.selectedIndex), focusI = idx;
-
-        opts.forEach(function (o, i) {
-            var li = document.createElement('li');
-            li.className = 'dd-opt';
-            li.setAttribute('role', 'option');
-            li.innerHTML = '<span></span>' + CHECK;
-            li.firstChild.textContent = o.textContent;
-            li.addEventListener('mousedown', function (e) { e.preventDefault(); });
-            li.addEventListener('click', function () { choose(i); });
-            li.addEventListener('mousemove', function () { setFocus(i, false); });
-            menu.appendChild(li);
-            items.push(li);
-        });
-
-        function paint() {
-            btn.innerHTML = '<span class="dd-val"></span>' + CHEV;
-            btn.firstChild.textContent = opts[idx] ? opts[idx].textContent : '';
-            items.forEach(function (li, i) { li.setAttribute('aria-selected', i === idx ? 'true' : 'false'); });
-        }
-        function setFocus(i, scroll) {
-            focusI = Math.max(0, Math.min(items.length - 1, i));
-            items.forEach(function (li, n) { li.classList.toggle('is-focus', n === focusI); });
-            if (scroll !== false) {
-                var li = items[focusI];
-                if (li.offsetTop < menu.scrollTop) menu.scrollTop = li.offsetTop - 4;
-                else if (li.offsetTop + li.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = li.offsetTop + li.offsetHeight - menu.clientHeight + 4;
-            }
-        }
-        function open() {
-            closeAll(wrap);
-            wrap.classList.add('open');
-            btn.setAttribute('aria-expanded', 'true');
-            setFocus(idx);
-            // Pastikan menu terlihat penuh: scroll halaman ke bawah bila terpotong
-            requestAnimationFrame(function () {
-                var r = menu.getBoundingClientRect();
-                var over = r.bottom - window.innerHeight + 16;
-                if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
-            });
-        }
-        function close() {
-            wrap.classList.remove('open');
-            btn.setAttribute('aria-expanded', 'false');
-        }
-        function choose(i) {
-            var changed = i !== idx;
-            idx = i; paint(); close(); btn.focus();
-            if (changed) {
-                sel.selectedIndex = i;
-                sel.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        }
-        wrap._close = close;
-
-        btn.addEventListener('click', function () { wrap.classList.contains('open') ? close() : open(); });
-        btn.addEventListener('keydown', function (e) {
-            var isOpen = wrap.classList.contains('open');
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (!isOpen) open(); else setFocus(focusI + (e.key === 'ArrowDown' ? 1 : -1));
-            } else if (e.key === 'Home' && isOpen) { e.preventDefault(); setFocus(0); }
-            else if (e.key === 'End' && isOpen) { e.preventDefault(); setFocus(items.length - 1); }
-            else if ((e.key === 'Enter' || e.key === ' ') && isOpen) { e.preventDefault(); choose(focusI); }
-            else if (e.key === 'Escape' && isOpen) { e.preventDefault(); close(); }
-            else if (e.key === 'Tab' && isOpen) { close(); }
-        });
-
-        if (lab) lab.addEventListener('click', function (e) { e.preventDefault(); btn.focus(); });
-
-        sel.classList.add('dd-native');
-        sel.setAttribute('tabindex', '-1');
-        sel.setAttribute('aria-hidden', 'true');
-        sel.parentNode.insertBefore(wrap, sel);
-        wrap.appendChild(btn);
-        wrap.appendChild(menu);
-        wrap.appendChild(sel);
-        paint();
-    }
-
-    document.querySelectorAll('select[data-dd]').forEach(build);
-    document.addEventListener('mousedown', function (e) { if (!e.target.closest('.dd')) closeAll(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-    window.addEventListener('pageshow', function () { closeAll(); });
-})();
-
 /* Pertahankan posisi scroll saat toggle wishlist dari katalog */
 (function () {
     var KEY = 'tif_catalog_scroll';
