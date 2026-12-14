@@ -8,7 +8,8 @@ use App\Core\Router;
 
 /** @var Router $router */
 
-// Auth
+// Auth & Unduh Aplikasi Android
+$router->get('/download-app', 'AppDownloadController@download');
 $router->get('/login',     'AuthController@showLogin',    ['guest']);
 $router->post('/login',    'AuthController@login',        ['guest']);
 $router->post('/logout',   'AuthController@logout',       ['auth']);

@@ -12,6 +12,13 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Teruskan header Authorization Bearer ke PHP (dibutuhkan API mobile pada mode CGI/FastCGI)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Endpoint API mobile (/api/... -> api.php)
+    RewriteRule ^api(/.*)?$ api.php [QSA,L]
+
     # File/folder yang benar-benar ada (css, js, gambar, upload) dilayani langsung
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

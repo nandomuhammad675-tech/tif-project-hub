@@ -19,6 +19,8 @@
 /logs/
 /storage/logs/*
 !/storage/logs/.htaccess
+/storage/tokens/*
+!/storage/tokens/.htaccess
 
 # Backup database & upload sebelum pembersihan data
 /database/backups/

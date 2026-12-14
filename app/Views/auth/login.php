@@ -523,42 +523,95 @@ $success  = \App\Core\Session::flash('success');
         .logo-lockup {
             display: inline-flex;
             align-items: center;
-            gap: .82rem;
-            padding: .5rem .95rem;
+            justify-content: center;
+            padding: .55rem .95rem;
             border-radius: 16px;
-            background: rgba(227, 243, 247, .55);
-            border: 1px solid rgba(3, 121, 146, .12);
+            background: rgba(255, 255, 255, .94);
+            border: 1px solid rgba(3, 121, 146, .14);
+            box-shadow: 0 6px 18px rgba(2, 55, 72, .08);
             max-width: 100%;
-            transition: transform .3s var(--spring), background .25s ease, border-color .25s ease;
+            transition: transform .3s var(--spring), background .25s ease, border-color .25s ease, box-shadow .25s ease;
         }
         .logo-lockup:hover {
             transform: translateY(-2px);
-            background: rgba(227, 243, 247, .82);
-            border-color: rgba(3, 121, 146, .24);
+            background: #fff;
+            border-color: rgba(3, 121, 146, .26);
+            box-shadow: 0 10px 24px rgba(2, 55, 72, .12);
         }
-        .logo-emblems {
-            flex: none; height: 40px; width: 108px;
-            background: url('/assets/images/logo-jti.png') left center / auto 100% no-repeat;
-            mix-blend-mode: multiply;
-        }
-        .logo-text {
-            border-left: 1.5px solid rgba(3, 121, 146, .22);
-            padding-left: .8rem;
-            text-align: left;
-            font-size: .6rem;
-            font-weight: 800;
-            letter-spacing: .65px;
-            line-height: 1.24;
-            text-transform: uppercase;
-            color: #355264;
-        }
-        .logo-text b {
+        .logo-jti-img {
             display: block;
-            font-size: 1rem;
-            letter-spacing: -.3px;
-            color: var(--primary-dark);
-            line-height: 1;
-            margin-bottom: .18rem;
+            height: auto;
+            max-height: 42px;
+            width: auto;
+            max-width: min(296px, 100%);
+            object-fit: contain;
+        }
+        .login-app-dl {
+            margin-top: 1.05rem;
+            padding: .75rem .88rem;
+            border-radius: 16px;
+            background: linear-gradient(135deg, rgba(227, 243, 247, .75), rgba(240, 249, 252, .95));
+            border: 1px solid rgba(3, 121, 146, .16);
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+        }
+        .login-app-dl img {
+            flex: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            box-shadow: 0 5px 12px rgba(2, 55, 72, .16);
+        }
+        .login-app-dl-txt {
+            flex: 1;
+            min-width: 0;
+        }
+        .login-app-dl-txt strong {
+            display: block;
+            font-size: .8rem;
+            font-weight: 800;
+            color: var(--text);
+            line-height: 1.22;
+        }
+        .login-app-dl-txt small {
+            display: block;
+            font-size: .71rem;
+            color: var(--muted);
+            line-height: 1.3;
+            margin-top: .12rem;
+        }
+        .login-app-dl-btn {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            gap: .36rem;
+            padding: .48rem .82rem;
+            border-radius: 11px;
+            font-size: .75rem;
+            font-weight: 800;
+            text-decoration: none;
+            color: #fff;
+            background: var(--grad);
+            box-shadow: 0 6px 14px rgba(3, 121, 146, .24);
+            transition: transform .2s ease, box-shadow .2s ease;
+            white-space: nowrap;
+        }
+        .login-app-dl-btn:hover {
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 9px 18px rgba(3, 121, 146, .34);
+        }
+        .login-app-dl-btn.is-soon {
+            background: #e2eef3;
+            color: #476574;
+            box-shadow: none;
+            pointer-events: none;
+        }
+        .login-app-dl-btn svg { width: 14px; height: 14px; }
+        @media (max-width: 420px) {
+            .login-app-dl { flex-wrap: wrap; }
+            .login-app-dl-btn { width: 100%; justify-content: center; }
         }
         .logo h1 {
             font-size: 1.72rem;
@@ -968,9 +1021,8 @@ $success  = \App\Core\Session::flash('success');
             <div class="card-frame">
                 <section class="card" aria-labelledby="judul">
                     <div class="logo">
-                        <div class="logo-lockup" role="img" aria-label="Logo Jurusan Teknologi Informasi" data-no-translate>
-                            <span class="logo-emblems" aria-hidden="true"></span>
-                            <span class="logo-text" aria-hidden="true"><b>JTI</b>Jurusan<br>Teknologi<br>Informasi</span>
+                        <div class="logo-lockup" data-no-translate>
+                            <img src="<?= asset('images/logo-jti.png') ?>" alt="Logo Jurusan Teknologi Informasi Politeknik Negeri Jember" class="logo-jti-img">
                         </div>
                         <h1 id="judul">Masuk ke <span>TIF Hub</span></h1>
                         <p>Platform Karya Mahasiswa Teknik Informatika</p>
@@ -1038,6 +1090,23 @@ $success  = \App\Core\Session::flash('success');
                             <span class="role-badge"><?= icon('user') ?> Mahasiswa (Email / NIM)</span>
                             <span class="role-badge"><?= icon('shield') ?> Administrator</span>
                         </div>
+                    </div>
+
+                    <?php $loginMobileApp = \App\Helpers\MobileRelease::info(); ?>
+                    <div class="login-app-dl">
+                        <img src="<?= asset('images/app-icon.png') ?>" alt="TIF Hub Android" width="38" height="38">
+                        <div class="login-app-dl-txt">
+                            <strong>Aplikasi Android TIF Hub</strong>
+                            <small>v<?= e($loginMobileApp['latest_version']) ?><?= !empty($loginMobileApp['file_size_label']) ? ' · ' . e($loginMobileApp['file_size_label']) : ' · Akses praktis di HP' ?></small>
+                        </div>
+                        <?php if (!empty($loginMobileApp['is_available'])): ?>
+                            <a href="<?= e($loginMobileApp['public_download_route']) ?>" class="login-app-dl-btn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                <span>Unduh APK</span>
+                            </a>
+                        <?php else: ?>
+                            <span class="login-app-dl-btn is-soon">Segera Hadir</span>
+                        <?php endif; ?>
                     </div>
                 </section>
             </div>

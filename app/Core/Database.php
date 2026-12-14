@@ -40,6 +40,9 @@ class Database
                 );
             } catch (PDOException $e) {
                 error_log('[TIF Hub DB] ' . $e->getMessage());
+                if (defined('TIF_API_REQUEST')) {
+                    throw $e;
+                }
                 if (!headers_sent()) {
                     http_response_code(500);
                 }

@@ -630,6 +630,257 @@ $statusMap = [
     </div>
 </section>
 
+<?php $mobileApp = \App\Helpers\MobileRelease::info(); ?>
+<style>
+    .app-dl-sec { margin: 2.35rem 0 .85rem; }
+    .app-dl-card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px;
+        padding: 1.55rem 1.7rem;
+        background:
+            radial-gradient(360px circle at 100% 0%, rgba(103, 232, 249, .22), transparent 62%),
+            radial-gradient(280px circle at 0% 100%, rgba(14, 165, 233, .22), transparent 60%),
+            linear-gradient(135deg, #012030 0%, #02435b 52%, #037992 100%);
+        color: #fff;
+        border: 1px solid rgba(127, 214, 232, .26);
+        box-shadow: 0 18px 40px rgba(2, 37, 51, .16);
+    }
+    .app-dl-grid {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.4rem 1.8rem;
+        flex-wrap: wrap;
+    }
+    .app-dl-left {
+        display: flex;
+        align-items: center;
+        gap: 1.15rem;
+        flex: 1 1 340px;
+        min-width: 0;
+    }
+    .app-dl-icon-wrap {
+        flex: none;
+        width: 72px;
+        height: 72px;
+        padding: 4px;
+        border-radius: 22px;
+        background: linear-gradient(145deg, rgba(255, 255, 255, .28), rgba(103, 232, 249, .18));
+        border: 1px solid rgba(255, 255, 255, .32);
+        box-shadow: 0 12px 26px rgba(0, 12, 20, .32);
+    }
+    .app-dl-icon-wrap img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 18px;
+    }
+    .app-dl-badges {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .45rem;
+        margin-bottom: .45rem;
+    }
+    .app-dl-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .24rem .68rem;
+        border-radius: 999px;
+        font-size: .71rem;
+        font-weight: 800;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        background: rgba(103, 232, 249, .18);
+        color: #cffafe;
+        border: 1px solid rgba(103, 232, 249, .34);
+    }
+    .app-dl-pill.is-muted {
+        background: rgba(255, 255, 255, .12);
+        color: rgba(255, 255, 255, .92);
+        border-color: rgba(255, 255, 255, .22);
+    }
+    .app-dl-left h3 {
+        margin: 0 0 .32rem;
+        font-size: 1.24rem;
+        font-weight: 800;
+        letter-spacing: -.35px;
+        line-height: 1.24;
+        color: #fff;
+    }
+    .app-dl-left p {
+        margin: 0;
+        font-size: .87rem;
+        color: rgba(255, 255, 255, .86);
+        line-height: 1.54;
+        max-width: 520px;
+    }
+    .app-dl-right {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: .55rem;
+        flex: 0 0 auto;
+    }
+    .app-dl-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .58rem;
+        padding: .82rem 1.38rem;
+        border-radius: 15px;
+        font-size: .9rem;
+        font-weight: 800;
+        text-decoration: none;
+        background: linear-gradient(135deg, #38d6f0 0%, #7ce9fb 100%);
+        color: #012433;
+        box-shadow: 0 12px 26px rgba(1, 20, 32, .32);
+        transition: transform .22s ease, box-shadow .22s ease, filter .2s ease;
+        white-space: nowrap;
+    }
+    .app-dl-btn:hover {
+        color: #012433;
+        transform: translateY(-2px);
+        box-shadow: 0 16px 30px rgba(1, 20, 32, .40);
+        filter: brightness(1.04);
+    }
+    .app-dl-btn.is-soon {
+        background: rgba(255, 255, 255, .14);
+        color: rgba(255, 255, 255, .94);
+        border: 1px solid rgba(255, 255, 255, .28);
+        box-shadow: none;
+        cursor: default;
+        pointer-events: none;
+    }
+    .app-dl-btn svg { width: 18px; height: 18px; flex: none; }
+    .app-dl-note {
+        font-size: .74rem;
+        color: rgba(255, 255, 255, .76);
+        text-align: right;
+    }
+    .app-dl-guide {
+        position: relative;
+        z-index: 1;
+        margin-top: 1.15rem;
+        padding-top: .95rem;
+        border-top: 1px solid rgba(255, 255, 255, .14);
+    }
+    .app-dl-guide summary {
+        cursor: pointer;
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: .45rem;
+        font-size: .8rem;
+        font-weight: 700;
+        color: #bae6fd;
+        user-select: none;
+    }
+    .app-dl-guide summary::-webkit-details-marker { display: none; }
+    .app-dl-guide summary .chev {
+        width: 15px;
+        height: 15px;
+        transition: transform .22s ease;
+    }
+    .app-dl-guide[open] summary .chev { transform: rotate(180deg); }
+    .app-dl-steps {
+        margin: .75rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .7rem;
+    }
+    .app-dl-steps li {
+        display: flex;
+        align-items: flex-start;
+        gap: .55rem;
+        padding: .72rem .82rem;
+        border-radius: 13px;
+        background: rgba(255, 255, 255, .09);
+        border: 1px solid rgba(255, 255, 255, .14);
+        font-size: .79rem;
+        line-height: 1.45;
+        color: rgba(255, 255, 255, .9);
+    }
+    .app-dl-steps .st-n {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: .72rem;
+        font-weight: 800;
+        background: rgba(103, 232, 249, .24);
+        color: #e0f2fe;
+    }
+    @media (max-width: 768px) {
+        .app-dl-card { padding: 1.25rem 1.2rem; border-radius: 20px; }
+        .app-dl-left { align-items: flex-start; gap: .9rem; }
+        .app-dl-icon-wrap { width: 58px; height: 58px; border-radius: 18px; }
+        .app-dl-icon-wrap img { border-radius: 14px; }
+        .app-dl-left h3 { font-size: 1.08rem; }
+        .app-dl-right { width: 100%; align-items: stretch; }
+        .app-dl-btn { width: 100%; }
+        .app-dl-note { text-align: center; }
+        .app-dl-steps { grid-template-columns: 1fr; }
+    }
+</style>
+<section class="app-dl-sec" id="download-mobile-app" aria-label="Unduh Aplikasi Android TIF Hub" data-reveal="up">
+    <div class="app-dl-card">
+        <div class="app-dl-grid">
+            <div class="app-dl-left">
+                <div class="app-dl-icon-wrap">
+                    <img src="<?= asset('images/app-icon.png') ?>" alt="Ikon TIF Hub Mobile" width="64" height="64">
+                </div>
+                <div>
+                    <div class="app-dl-badges">
+                        <span class="app-dl-pill">Android App</span>
+                        <span class="app-dl-pill is-muted">v<?= e($mobileApp['latest_version']) ?></span>
+                        <?php if (!empty($mobileApp['file_size_label'])): ?>
+                            <span class="app-dl-pill is-muted"><?= e($mobileApp['file_size_label']) ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <h3>Pasang Aplikasi TIF Hub di HP Android</h3>
+                    <p>Pantau jadwal Project War, jelajahi project, simpan wishlist, dan kelola kelompokmu langsung dari HP — tersinkron otomatis dengan website.</p>
+                </div>
+            </div>
+            <div class="app-dl-right">
+                <?php if (!empty($mobileApp['is_available'])): ?>
+                    <a href="<?= e($mobileApp['public_download_route']) ?>" class="app-dl-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span>Unduh Aplikasi (.APK)</span>
+                    </a>
+                    <span class="app-dl-note">Gratis · Resmi TIF Hub Polije · Auto-notifikasi update</span>
+                <?php else: ?>
+                    <span class="app-dl-btn is-soon" aria-disabled="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                        <span>APK Segera Tersedia</span>
+                    </span>
+                    <span class="app-dl-note">File APK rilis sedang disiapkan admin</span>
+                <?php endif; ?>
+            </div>
+        </div>
+        <details class="app-dl-guide">
+            <summary>
+                <span>Cara pasang &amp; update aplikasi Android (.APK)</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <ol class="app-dl-steps">
+                <li><span class="st-n">1</span><span>Ketuk tombol <strong>Unduh Aplikasi (.APK)</strong> di atas lalu tunggu hingga unduhan selesai.</span></li>
+                <li><span class="st-n">2</span><span>Buka file APK dan aktifkan izin <strong>Install dari sumber ini</strong> jika diminta Android.</span></li>
+                <li><span class="st-n">3</span><span>Login menggunakan <strong>NIM atau Email Polije</strong> yang sama dengan website ini.</span></li>
+            </ol>
+        </details>
+    </div>
+</section>
+
 
 <script nonce="<?= e(csp_nonce()) ?>">
 (function () {

@@ -957,9 +957,8 @@ $ico = [
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top-row">
             <a href="/admin" class="brand">
-                <div class="logo-pill" role="img" aria-label="Logo Jurusan Teknologi Informasi" data-no-translate>
-                    <span class="logo-emblems" aria-hidden="true"></span>
-                    <span class="logo-text" aria-hidden="true"><b>JTI</b>Jurusan<br>Teknologi<br>Informasi</span>
+                <div class="logo-pill" data-no-translate>
+                    <img src="<?= asset('images/logo-jti.png') ?>" alt="Logo Jurusan Teknologi Informasi Politeknik Negeri Jember">
                 </div>
                 <div class="brand-text">TIF Hub <span>Admin</span></div>
             </a>

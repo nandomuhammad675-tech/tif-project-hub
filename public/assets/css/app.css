@@ -192,8 +192,6 @@ img {
   height: 40px;
   width: auto;
   object-fit: contain;
-  mix-blend-mode: multiply;
-  /* latar putih PNG logo melebur dengan navbar */
 }
 
 .navbar .brand-text {
@@ -2202,10 +2200,12 @@ table tbody tr:hover td {
 }
 
 .site-footer img {
-  height: 34px;
+  height: 36px;
   width: auto;
-  margin: 0 auto 0.5rem;
-  opacity: 0.9;
+  max-width: min(260px, 100%);
+  object-fit: contain;
+  margin: 0 auto 0.55rem;
+  opacity: 0.96;
 }
 
 .site-footer p {
@@ -2275,44 +2275,28 @@ table tbody tr:hover td {
   border-radius: 12px;
 }
 
-/* Logo JTI di sidebar: emblem dari PNG + tulisan asli (PNG aslinya berlatar putih, tulisannya abu sangat muda sehingga tak terbaca) */
+/* Logo JTI resmi di sidebar admin pada latar putih bersih agar warna & tulisan tetap tajam */
 .sidebar .brand .logo-pill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.65rem;
+  justify-content: center;
   background: #fff;
-  padding: 7px 12px 7px 10px;
-  border-radius: 12px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  width: 100%;
   max-width: 100%;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
 
-.sidebar .brand .logo-emblems {
-  flex: none;
-  height: 34px;
-  width: 94px;
-  background: url("/assets/images/logo-jti.png") left center / auto 100% no-repeat;
-}
-
-.sidebar .brand .logo-text {
-  border-left: 2px solid #dbe8ee;
-  padding-left: 0.65rem;
-  font-size: 0.54rem;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  line-height: 1.25;
-  text-transform: uppercase;
-  color: #334155;
-  -webkit-text-fill-color: #334155;
-}
-
-.sidebar .brand .logo-text b {
+.sidebar .brand .logo-pill img {
   display: block;
-  font-size: 0.95rem;
-  letter-spacing: -0.2px;
-  color: #025a70;
-  -webkit-text-fill-color: #025a70;
-  line-height: 1;
-  margin-bottom: 0.15rem;
+  width: 100%;
+  height: auto;
+  max-height: 34px;
+  object-fit: contain;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
 }
 
 .sidebar .brand-text {
