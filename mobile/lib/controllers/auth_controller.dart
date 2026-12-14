@@ -11,6 +11,7 @@ class AuthController extends ChangeNotifier {
   UserProfile? _user;
   WarSummary? _war;
   int? _activeClaimId;
+  int? _activeClaimProjectId;
   String? _activeTicketCode;
   String? _activeClaimTitle;
   bool _isInitialized = false;
@@ -21,6 +22,7 @@ class AuthController extends ChangeNotifier {
   UserProfile? get user => _user;
   WarSummary? get war => _war;
   int? get activeClaimId => _activeClaimId;
+  int? get activeClaimProjectId => _activeClaimProjectId;
   String? get activeTicketCode => _activeTicketCode;
   String? get activeClaimTitle => _activeClaimTitle;
   bool get isInitialized => _isInitialized;
@@ -275,10 +277,12 @@ class AuthController extends ChangeNotifier {
     final rawClaim = res['active_claim'];
     if (rawClaim is Map<String, dynamic>) {
       _activeClaimId = (rawClaim['id'] as num?)?.toInt();
+      _activeClaimProjectId = (rawClaim['project_id'] as num?)?.toInt();
       _activeTicketCode = rawClaim['ticket_code']?.toString();
       _activeClaimTitle = rawClaim['project_title']?.toString();
     } else {
       _activeClaimId = null;
+      _activeClaimProjectId = null;
       _activeTicketCode = null;
       _activeClaimTitle = null;
     }
@@ -288,6 +292,7 @@ class AuthController extends ChangeNotifier {
     _user = null;
     _war = null;
     _activeClaimId = null;
+    _activeClaimProjectId = null;
     _activeTicketCode = null;
     _activeClaimTitle = null;
   }

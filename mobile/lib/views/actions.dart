@@ -17,6 +17,7 @@ import '../services/api.dart';
 import '../services/app_locale.dart';
 import '../services/app_update_service.dart';
 import '../theme/app_theme.dart';
+import 'claimed_project_detail_page.dart';
 import 'detail_page.dart';
 import 'edit_profile_page.dart';
 import 'notifications_page.dart';
@@ -62,8 +63,12 @@ void openProjectDetail(
         previewProject: project,
         authController: authController,
         projectController: projectController,
-        onRequirePasswordChange: () =>
-            showChangePasswordSheet(context, authController),
+        onRequirePasswordChange: () => openEditProfilePage(
+          context,
+          authController: authController,
+          projectController: projectController,
+          initialTab: 1,
+        ),
       ),
     ),
   );
@@ -102,6 +107,22 @@ void openEditProfilePage(
         authController: authController,
         projectController: projectController,
         initialTab: initialTab,
+      ),
+    ),
+  );
+}
+
+/// Membuka halaman Detail Tiket & Project Terklaim milik akun/kelompok aktif.
+void openClaimedProjectDetail(
+  BuildContext context, {
+  required AuthController authController,
+  required ProjectController projectController,
+}) {
+  Navigator.of(context).push(
+    buildSmoothRoute<void>(
+      ClaimedProjectDetailPage(
+        authController: authController,
+        projectController: projectController,
       ),
     ),
   );
@@ -328,6 +349,7 @@ class _AvatarCropDialogState extends State<AvatarCropDialog> {
   Future<Uint8List?> _renderCroppedPng(int outputSize) async {
     final img = _image;
     if (img == null) return null;
+    _clampPosition(_stageSize);
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);

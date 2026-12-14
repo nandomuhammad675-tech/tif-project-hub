@@ -88,26 +88,51 @@ class _HomePageState extends State<HomePage> {
     return DateTime.tryParse(raw.trim().replaceFirst(' ', 'T'));
   }
 
-  String _shortDate(String? raw) {
-    final dt = _parseServerDate(raw);
-    if (dt == null) return '-';
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
+  String _fullMonthName(int month) {
+    final months = AppLocale.instance.isEn
+        ? const [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
+          ]
+        : const [
+            'Januari',
+            'Februari',
+            'Maret',
+            'April',
+            'Mei',
+            'Juni',
+            'Juli',
+            'Agustus',
+            'September',
+            'Oktober',
+            'November',
+            'Desember',
+          ];
+    return months[(month - 1).clamp(0, 11)];
+  }
+
+  String _formatTime(DateTime dt) {
     final hh = dt.hour.toString().padLeft(2, '0');
     final mm = dt.minute.toString().padLeft(2, '0');
-    return '${dt.day} ${months[dt.month - 1]}, $hh:$mm';
+    return '$hh:$mm';
+  }
+
+  String _fullDateTimeLabel(DateTime dt) {
+    return '${dt.day} ${_fullMonthName(dt.month)} ${dt.year}, ${_formatTime(dt)} WIB';
+  }
+
+  bool _isSameCalendarDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   String _fullIndonesianDate(DateTime dt) {
@@ -221,13 +246,6 @@ class _HomePageState extends State<HomePage> {
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    if (user?.mustChangePassword == true)
-                      SliverToBoxAdapter(
-                        child: RevealSlideFade(
-                          delayMs: 80,
-                          child: _buildPasswordAlert(context),
-                        ),
-                      ),
                     if (war != null)
                       SliverToBoxAdapter(
                         child: Padding(
@@ -732,56 +750,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildPasswordAlert(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(18, 10, 18, 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        gradient: AppGradients.warmGlow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.warnBorder),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              gradient: AppGradients.leaderAmber,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.shield_outlined,
-              size: 16,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'Ganti password default NIM agar bisa klaim project.',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.warnText,
-              ),
-            ),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 30),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: () =>
-                showChangePasswordSheet(context, widget.authController),
-            child: const Text('Ganti', style: TextStyle(fontSize: 12.5)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildWarPassCard(
     BuildContext context,
     WarSummary war,
@@ -826,15 +794,18 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
+    final startsAt = _parseServerDate(war.startsAt);
+    final endsAt = _parseServerDate(war.endsAt);
+
     DateTime? countdownTarget;
     String? countdownTag;
     if (!hasTicket) {
       if (war.status == 'scheduled') {
-        countdownTarget = _parseServerDate(war.startsAt);
-        countdownTag = 'Mulai dalam';
+        countdownTarget = startsAt;
+        countdownTag = tr('Mulai dalam', 'Starts in');
       } else if (war.status == 'active') {
-        countdownTarget = _parseServerDate(war.endsAt);
-        countdownTag = 'Berakhir dalam';
+        countdownTarget = endsAt;
+        countdownTag = tr('Berakhir dalam', 'Ends in');
       }
     }
 
@@ -898,7 +869,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -906,14 +877,14 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 3.5,
+                        horizontal: 9.5,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
+                          color: Colors.white.withValues(alpha: 0.20),
                         ),
                       ),
                       child: Row(
@@ -937,7 +908,7 @@ class _HomePageState extends State<HomePage> {
                                         : AppColors.accentGlow),
                               ),
                             ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 5.5),
                           Text(
                             hasTicket
                                 ? tr('Tiket Aktif', 'Active Ticket')
@@ -952,46 +923,28 @@ class _HomePageState extends State<HomePage> {
                               color: Colors.white,
                               fontSize: 10.6,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: 0.1,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Spacer(),
-                    if ((war.startsAt ?? '').isNotEmpty && !hasTicket)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          _shortDate(war.startsAt),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.88),
-                            fontSize: 10.4,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
                 Text(
                   headline,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 16,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
+                    height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subline,
                   maxLines: 2,
@@ -999,22 +952,38 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.84),
                     fontSize: 11.8,
-                    height: 1.32,
+                    height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (hasTicket)
+                if (hasTicket) ...[
+                  const SizedBox(height: 12),
                   DigitalTicketPass(
                     ticketCode: ticketCode!,
                     projectTitle: widget.authController.activeClaimTitle,
                     compact: true,
-                  )
-                else if (countdownTarget != null && countdownTag != null) ...[
-                  _buildInlineCountdown(countdownTag, countdownTarget),
-                  const SizedBox(height: 9),
+                    onTap: () => openClaimedProjectDetail(
+                      context,
+                      authController: widget.authController,
+                      projectController: widget.projectController,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _buildClaimedWarActionRow(context),
+                ] else ...[
+                  if (startsAt != null ||
+                      endsAt != null ||
+                      (countdownTarget != null && countdownTag != null)) ...[
+                    const SizedBox(height: 12),
+                    _buildWarInfoPanel(
+                      startsAt: startsAt,
+                      endsAt: endsAt,
+                      countdownTag: countdownTag,
+                      countdownTarget: countdownTarget,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   _buildWarActionRow(context, active),
-                ] else
-                  _buildWarActionRow(context, active),
+                ],
               ],
             ),
           ),
@@ -1023,60 +992,322 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Panel kaca gelap terpadu yang menyatukan jadwal Project War (sejajar rapi)
+  /// dan hitung mundur simetris 3 kolom (Hari · Jam · Menit tanpa detik).
+  Widget _buildWarInfoPanel({
+    required DateTime? startsAt,
+    required DateTime? endsAt,
+    required String? countdownTag,
+    required DateTime? countdownTarget,
+  }) {
+    final hasSchedule = startsAt != null || endsAt != null;
+    final hasCountdown = countdownTag != null && countdownTarget != null;
+    final sameDay = startsAt != null &&
+        endsAt != null &&
+        _isSameCalendarDay(startsAt, endsAt);
+
+    Widget scheduleRow(Color dotColor, String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.only(top: 5),
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.76),
+                fontSize: 11.4,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                softWrap: true,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.6,
+                  fontWeight: FontWeight.w800,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasSchedule)
+            Column(
+              key: const ValueKey('home_war_schedule_strip'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_month_rounded,
+                      size: 14,
+                      color: AppColors.accentGlow,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('JADWAL PROJECT WAR', 'PROJECT WAR SCHEDULE'),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.76),
+                        fontSize: 10.2,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                if (sameDay)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '${startsAt.day} ${_fullMonthName(startsAt.month)} ${startsAt.year} · ${_formatTime(startsAt)} – ${_formatTime(endsAt)} WIB',
+                      softWrap: true,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        height: 1.35,
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (startsAt != null)
+                    scheduleRow(
+                      const Color(0xFF34D399),
+                      tr('Mulai', 'Starts'),
+                      _fullDateTimeLabel(startsAt),
+                    ),
+                  if (endsAt != null)
+                    scheduleRow(
+                      const Color(0xFFFBBF24),
+                      tr('Berakhir', 'Ends'),
+                      _fullDateTimeLabel(endsAt),
+                    ),
+                ],
+              ],
+            ),
+          if (hasSchedule && hasCountdown)
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              color: Colors.white.withValues(alpha: 0.12),
+            ),
+          if (hasCountdown)
+            _buildInlineCountdown(countdownTag, countdownTarget),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInlineCountdown(String tag, DateTime target) {
     return RepaintBoundary(
+      key: const ValueKey('home_war_countdown'),
       child: ValueListenableBuilder<DateTime>(
         valueListenable: _clockNotifier,
         builder: (_, now, _) {
           final diff = target.difference(now);
-          final secs = diff.isNegative ? 0 : diff.inSeconds;
-          final d = (secs ~/ 86400).toString().padLeft(2, '0');
-          final h = ((secs % 86400) ~/ 3600).toString().padLeft(2, '0');
-          final m = ((secs % 3600) ~/ 60).toString().padLeft(2, '0');
-          final s = (secs % 60).toString().padLeft(2, '0');
+          final totalMinutes =
+              diff.isNegative ? 0 : (diff.inSeconds / 60).ceil();
+          final d = (totalMinutes ~/ 1440).toString().padLeft(2, '0');
+          final h = ((totalMinutes % 1440) ~/ 60).toString().padLeft(2, '0');
+          final m = (totalMinutes % 60).toString().padLeft(2, '0');
 
-          Widget unit(String v, String l) => Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF011B29).withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(10),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                ),
-                child: Text(
-                  '$v$l',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
+          Widget unitBox(String value, String label) => Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF011B29).withValues(alpha: 0.48),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        value,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.05,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 2.5),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          fontSize: 9.6,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          height: 1.05,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
 
-          return Row(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                tag,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 13.5,
+                    color: AppColors.accentGlow,
+                  ),
+                  const SizedBox(width: 5.5),
+                  Expanded(
+                    child: Text(
+                      tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.84),
+                        fontSize: 11.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const Spacer(),
-              unit(d, 'h'),
-              const SizedBox(width: 5),
-              unit(h, 'j'),
-              const SizedBox(width: 5),
-              unit(m, 'm'),
-              const SizedBox(width: 5),
-              unit(s, 'd'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  unitBox(d, tr('HARI', 'DAYS')),
+                  const SizedBox(width: 8),
+                  unitBox(h, tr('JAM', 'HRS')),
+                  const SizedBox(width: 8),
+                  unitBox(m, tr('MENIT', 'MIN')),
+                ],
+              ),
             ],
           );
         },
       ),
+    );
+  }
+
+  Widget _buildClaimedWarActionRow(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TapScale(
+            onTap: () => openClaimedProjectDetail(
+              context,
+              authController: widget.authController,
+              projectController: widget.projectController,
+            ),
+            child: Container(
+              key: const ValueKey('home_claimed_detail_btn'),
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF34D399), Color(0xFF22D3EE)],
+                ),
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF22D3EE).withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.assignment_turned_in_rounded,
+                    size: 16,
+                    color: Color(0xFF042231),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr('Detail Project Saya', 'My Claimed Project'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12.8,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF042231),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        TapScale(
+          onTap: () => showWarGuideSheet(context),
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: Text(
+              tr('Aturan', 'Rules'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.4,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1087,7 +1318,8 @@ class _HomePageState extends State<HomePage> {
           child: TapScale(
             onTap: widget.onSeeAllProjects,
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 gradient: active
                     ? const LinearGradient(
@@ -1117,14 +1349,21 @@ class _HomePageState extends State<HomePage> {
                     color: const Color(0xFF042231),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    active
-                        ? tr('Klaim Sekarang', 'Claim Now')
-                        : tr('Jelajahi Project', 'Explore Projects'),
-                    style: const TextStyle(
-                      fontSize: 12.8,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF042231),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        active
+                            ? tr('Klaim Sekarang', 'Claim Now')
+                            : tr('Jelajahi Project', 'Explore Projects'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12.8,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF042231),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1136,7 +1375,9 @@ class _HomePageState extends State<HomePage> {
         TapScale(
           onTap: () => showWarGuideSheet(context),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(13),

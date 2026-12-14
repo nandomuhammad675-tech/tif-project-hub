@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Core\Model;
+use PDO;
 use PDOException;
+use Throwable;
 
 class ProjectClaim extends Model
 {
@@ -712,32 +714,32 @@ class ProjectClaim extends Model
             // Notifikasi klaim dikirim kepada pengklaim dan seluruh anggota akun
             // dalam kelompok setelah transaksi klaim berhasil di-commit.
             $recipients = [$userId];
-            if ($groupId > 0) {
-                $memberStmt = $this->db->prepare(
-                    'SELECT DISTINCT student_user_id FROM project_group_members WHERE group_id = ? AND student_user_id IS NOT NULL'
-                );
-                $memberStmt->execute([$groupId]);
-                foreach ($memberStmt->fetchAll(PDO::FETCH_COLUMN) as $memberUserId) {
-                    $memberUserId = (int) $memberUserId;
-                    if ($memberUserId > 0 && !in_array($memberUserId, $recipients, true)) {
-                        $recipients[] = $memberUserId;
+            try {
+                if ($groupId > 0) {
+                    $memberStmt = $this->db->prepare(
+                        'SELECT DISTINCT student_user_id FROM project_group_members WHERE group_id = ? AND student_user_id IS NOT NULL'
+                    );
+                    $memberStmt->execute([$groupId]);
+                    foreach ($memberStmt->fetchAll(PDO::FETCH_COLUMN) as $memberUserId) {
+                        $memberUserId = (int) $memberUserId;
+                        if ($memberUserId > 0 && !in_array($memberUserId, $recipients, true)) {
+                            $recipients[] = $memberUserId;
+                        }
                     }
                 }
-            }
-            $notificationModel = new \App\Models\Notification();
-            foreach ($recipients as $recipientId) {
-                $notificationModel->createNotification(
-                    $recipientId,
-                    'claim_success',
-                    'Proyek Berhasil Diklaim',
-                    'Proyek "' . $project['title'] . '" dengan nomor tiket ' . $ticketCode . ' berhasil diklaim.',
-                    (string) $claimId,
-                    '/claims/' . $claimId
-                );
-            }
+                $notificationModel = new \App\Models\Notification();
+                foreach ($recipients as $recipientId) {
+                    $notificationModel->createNotification(
+                        $recipientId,
+                        'claim_success',
+                        'Proyek Berhasil Diklaim',
+                        'Proyek "' . $project['title'] . '" dengan nomor tiket ' . $ticketCode . ' berhasil diklaim.',
+                        (string) $claimId,
+                        '/claims/' . $claimId
+                    );
+                }
 
-            // Kabari mahasiswa lain yang menyimpan proyek ini di wishlist agar segera memilih alternatif
-            try {
+                // Kabari mahasiswa lain yang menyimpan proyek ini di wishlist agar segera memilih alternatif
                 $wlStmt = $this->db->prepare(
                     "SELECT DISTINCT u.id
                      FROM wishlists w
@@ -761,8 +763,8 @@ class ProjectClaim extends Model
                         );
                     }
                 }
-            } catch (PDOException $wlErr) {
-                error_log('[ProjectClaim::notifyWishlist] ' . $wlErr->getMessage());
+            } catch (Throwable $wlErr) {
+                error_log('[ProjectClaim::notifyAfterClaim] ' . $wlErr->getMessage());
             }
 
             return [

@@ -255,11 +255,6 @@ class ProjectController extends ApiController
         if (($user['role'] ?? '') !== 'mahasiswa') {
             $this->error('Klaim proyek hanya tersedia untuk akun mahasiswa.', 403);
         }
-        if (!empty($user['must_change_password'])) {
-            $this->error('Demi keamanan akun, ganti password awal (NIM) terlebih dahulu sebelum mengklaim proyek.', 403, [
-                'must_change_password' => true,
-            ]);
-        }
 
         if (!ctype_digit($id)) {
             $this->error('Proyek tidak valid.', 422);
@@ -347,6 +342,88 @@ class ProjectController extends ApiController
             'project_id'    => $projectId,
             'is_wishlisted' => $wishlisted,
         ], $message);
+    }
+
+    /**
+     * GET /api.php/claims/mine
+     * Mengembalikan detail lengkap tiket digital & project yang diklaim akun/kelompok ini.
+     */
+    public function myClaim(): never
+    {
+        $user = $this->requireAuth();
+        if (($user['role'] ?? '') !== 'mahasiswa') {
+            $this->ok(['claim' => null, 'project' => null], 'Khusus akun mahasiswa.');
+        }
+
+        $userId = (int) $user['id'];
+        $studentSemester = $this->semesterModel()->forStudent($userId);
+        $studentSemesterId = (int) ($studentSemester['id'] ?? 0);
+        $group = (new ProjectGroup())->resolveLoginGroup($userId);
+        $groupId = (int) ($group['id'] ?? 0);
+
+        $claimModel = new ProjectClaim();
+        $claimRow = $claimModel->findForStudentAndSemester($userId, $groupId, $studentSemesterId);
+        if (!$claimRow) {
+            $this->ok(['claim' => null, 'project' => null], 'Belum ada klaim project aktif.');
+        }
+
+        $ticketCode = (string) ($claimRow['ticket_code'] ?? '');
+        $detail = $ticketCode !== '' ? ($claimModel->findByCode($ticketCode) ?: $claimRow) : $claimRow;
+        $claimGroupId = !empty($detail['group_id']) ? (int) $detail['group_id'] : $groupId;
+        $projectId = (int) ($detail['project_id'] ?? $claimRow['project_id'] ?? 0);
+
+        $membersRaw = $claimGroupId > 0 ? $claimModel->getGroupMembers($claimGroupId) : [];
+        $members = array_map(static fn(array $m): array => [
+            'id'              => isset($m['user_id']) ? (int) $m['user_id'] : null,
+            'name'            => (string) ($m['name'] ?? ''),
+            'nim'             => isset($m['nim']) && $m['nim'] !== '' ? (string) $m['nim'] : null,
+            'class'           => isset($m['class']) && $m['class'] !== '' ? (string) $m['class'] : null,
+            'role_in_project' => (string) ($m['role_in_project'] ?? 'Anggota'),
+        ], $membersRaw);
+
+        $formattedProject = null;
+        if ($projectId > 0) {
+            $projectRow = $this->findPublishedById($projectId, $studentSemesterId)
+                ?: $this->projectModel()->find($projectId);
+            if ($projectRow) {
+                $images = array_map(static fn(array $im): array => [
+                    'id'         => (int) $im['id'],
+                    'filename'   => (string) $im['filename'],
+                    'url'        => ImageUploader::url((string) $im['filename']),
+                    'is_cover'   => !empty($im['is_cover']),
+                    'sort_order' => (int) ($im['sort_order'] ?? 0),
+                ], $this->projectModel()->getImages($projectId));
+
+                $formattedProject = $this->formatProject($projectRow, [
+                    'is_taken'   => true,
+                    'can_claim'  => false,
+                    'images'     => $images,
+                    'members'    => $members,
+                ]);
+            }
+        }
+
+        $this->ok([
+            'claim' => [
+                'id'            => (int) ($detail['id'] ?? $claimRow['id']),
+                'project_id'    => $projectId,
+                'ticket_code'   => $ticketCode,
+                'status'        => (string) ($detail['status'] ?? 'claimed'),
+                'claimed_at'    => $detail['claimed_at'] ?? null,
+                'project_title' => (string) ($detail['project_title'] ?? $claimRow['project_title'] ?? ''),
+                'category_name' => $detail['category_name'] ?? ($formattedProject['category_name'] ?? null),
+                'course_name'   => $detail['course_name'] ?? ($formattedProject['course_name'] ?? null),
+                'semester_name' => $detail['semester_name'] ?? ($claimRow['semester_name'] ?? null),
+                'academic_year' => $detail['academic_year'] ?? ($detail['claimed_academic_year'] ?? null),
+                'claimed_term'  => $detail['claimed_term'] ?? null,
+                'student_name'  => $detail['student_name'] ?? ($user['name'] ?? null),
+                'student_nim'   => $detail['student_nim'] ?? ($user['nim'] ?? null),
+                'group_id'      => $claimGroupId > 0 ? $claimGroupId : null,
+                'group_name'    => $detail['group_name'] ?? ($group['name'] ?? null),
+                'members'       => $members,
+            ],
+            'project' => $formattedProject,
+        ], 'Detail klaim project dimuat.');
     }
 
     private function findPublishedById(int $id, int $scopeSemesterId): ?array

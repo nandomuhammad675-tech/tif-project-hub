@@ -142,7 +142,7 @@ class _DetailPageState extends State<DetailPage> {
     if (result.success) {
       await widget.authController.refreshProfile();
       if (!mounted) return;
-      await showDialog<void>(
+      final openTicket = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: Colors.white,
@@ -151,10 +151,10 @@ class _DetailPageState extends State<DetailPage> {
             borderRadius: BorderRadius.circular(24),
           ),
           icon: const AppDialogBrandBadge(),
-          title: const Text(
-            'Klaim Berhasil!',
+          title: Text(
+            tr('Klaim Berhasil!', 'Claim Successful!'),
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 19,
               color: AppColors.ink,
@@ -180,7 +180,7 @@ class _DetailPageState extends State<DetailPage> {
                   child: Column(
                     children: [
                       Text(
-                        'KODE TIKET KLAIM',
+                        tr('KODE TIKET KLAIM', 'CLAIM TICKET CODE'),
                         style: TextStyle(
                           fontSize: 10,
                           letterSpacing: 0.9,
@@ -206,19 +206,63 @@ class _DetailPageState extends State<DetailPage> {
           ),
           actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
           actions: [
-            OceanGradientButton(
-              label: 'Selesai',
-              height: 46,
-              compact: true,
-              onPressed: () => Navigator.of(ctx).pop(),
+            Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr('Tutup', 'Close'),
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  flex: 6,
+                  child: OceanGradientButton(
+                    label: tr('Detail Tiket', 'View Ticket'),
+                    height: 44,
+                    compact: true,
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       );
+      if (openTicket == true && mounted) {
+        openClaimedProjectDetail(
+          context,
+          authController: widget.authController,
+          projectController: widget.projectController,
+        );
+      }
       return;
     }
 
     showAppToast(context, result.message, type: AppToastType.error);
+    // Sinkronkan ulang detail, beranda, dan profil agar status tombol langsung akurat
+    // (mis. jika project baru saja diklaim oleh tim/perangkat lain atau klaim aktif sudah ada).
+    await Future.wait([
+      widget.projectController.loadDetail(project.id, preview: project),
+      widget.projectController.loadHome(),
+      widget.authController.refreshProfile(),
+    ]);
+    if (!mounted) return;
     if (result.requiresPasswordChange &&
         widget.onRequirePasswordChange != null) {
       widget.onRequirePasswordChange!();
@@ -1033,6 +1077,11 @@ class _DetailPageState extends State<DetailPage> {
           DigitalTicketPass(
             ticketCode: claim.ticketCode,
             projectTitle: project.title,
+            onTap: () => openClaimedProjectDetail(
+              context,
+              authController: widget.authController,
+              projectController: widget.projectController,
+            ),
           ),
         ],
         if (project.members.isNotEmpty) ...[
@@ -1278,6 +1327,60 @@ class _DetailPageState extends State<DetailPage> {
                   loading: claiming,
                   onPressed: claiming ? null : () => _confirmClaim(project),
                 )
+              else if (mine)
+                TapScale(
+                  onTap: () => openClaimedProjectDetail(
+                    context,
+                    authController: widget.authController,
+                    projectController: widget.projectController,
+                  ),
+                  child: Container(
+                    key: const ValueKey('detail_war_status_banner'),
+                    constraints: const BoxConstraints(minHeight: 46),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.successBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.successBorder),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 18,
+                          color: AppColors.successDark,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            tr(
+                              'Project Terklaim · Lihat Tiket & Detail',
+                              'Project Claimed · View Ticket & Details',
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12.8,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.successDark,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 13,
+                          color: AppColors.successDark,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               else
                 Container(
                   key: const ValueKey('detail_war_status_banner'),
@@ -1287,21 +1390,17 @@ class _DetailPageState extends State<DetailPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: mine ? AppColors.successBg : AppColors.surfaceSoft,
+                    color: AppColors.surfaceSoft,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: mine ? AppColors.successBorder : AppColors.border,
-                    ),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        mine
-                            ? Icons.verified_rounded
-                            : Icons.info_outline_rounded,
+                      const Icon(
+                        Icons.info_outline_rounded,
                         size: 17,
-                        color: mine ? AppColors.successDark : AppColors.muted,
+                        color: AppColors.muted,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -1310,11 +1409,10 @@ class _DetailPageState extends State<DetailPage> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12.6,
                             fontWeight: FontWeight.w700,
-                            color:
-                                mine ? AppColors.successDark : AppColors.body,
+                            color: AppColors.body,
                           ),
                         ),
                       ),

@@ -72,10 +72,6 @@ class ProfilePage extends StatelessWidget {
                               hasTicket,
                             ),
                           ),
-                          if (user?.mustChangePassword == true) ...[
-                            const SizedBox(height: 12),
-                            _buildPasswordAlert(context),
-                          ],
                           if (user?.isStudent == true) ...[
                             const SizedBox(height: 16),
                             _GroupLabel(tr('TIKET PROJECT', 'PROJECT TICKET')),
@@ -84,6 +80,11 @@ class ProfilePage extends StatelessWidget {
                               DigitalTicketPass(
                                 ticketCode: ticket!,
                                 projectTitle: auth.activeClaimTitle,
+                                onTap: () => openClaimedProjectDetail(
+                                  context,
+                                  authController: authController,
+                                  projectController: projectController,
+                                ),
                               )
                             else
                               Container(
@@ -695,47 +696,6 @@ class ProfilePage extends StatelessWidget {
                   ],
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPasswordAlert(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: AppGradients.warmGlow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.warnBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.shield_outlined,
-            size: 18,
-            color: AppColors.warnDark,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              tr(
-                'Segera ganti password awal NIM untuk keamanan & klaim project.',
-                'Please change your default Student ID password to stay secure & claim projects.',
-              ),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.warnText,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => showChangePasswordSheet(context, authController),
-            child: Text(
-              tr('Ganti', 'Change'),
-              style: const TextStyle(fontSize: 12.5),
             ),
           ),
         ],

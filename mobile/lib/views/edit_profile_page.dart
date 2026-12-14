@@ -1072,11 +1072,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
           ],
           const SizedBox(height: 14),
+          Text(
+            tr('Password Saat Ini', 'Current Password'),
+            style: const TextStyle(
+              fontSize: 12.6,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
           TextField(
             controller: _curPwCtrl,
             obscureText: _obscureCur,
             decoration: InputDecoration(
-              labelText: 'Password Saat Ini',
+              hintText: tr('Ketik di sini', 'Type here'),
               prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
               suffixIcon: IconButton(
                 icon: Icon(
@@ -1089,13 +1098,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 13),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                tr('Password Baru', 'New Password'),
+                style: const TextStyle(
+                  fontSize: 12.6,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              Text(
+                tr('(min. 8 karakter)', '(min. 8 characters)'),
+                style: const TextStyle(
+                  fontSize: 11.4,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           TextField(
             controller: _newPwCtrl,
             obscureText: _obscureNew,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'Password Baru (min. 8 karakter)',
+              hintText: tr('Ketik di sini', 'Type here'),
               prefixIcon: const Icon(Icons.lock_reset_rounded, size: 19),
               suffixIcon: IconButton(
                 icon: Icon(
@@ -1130,16 +1163,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           const SizedBox(height: 4),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Kekuatan password',
-                style: TextStyle(
-                  fontSize: 11.2,
-                  color: AppColors.muted,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  tr('Kekuatan password', 'Password strength'),
+                  style: const TextStyle(
+                    fontSize: 11.2,
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 strengthInfo.$1,
                 style: TextStyle(
@@ -1150,13 +1185,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 13),
+          Text(
+            tr('Ulangi Password Baru', 'Confirm New Password'),
+            style: const TextStyle(
+              fontSize: 12.6,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
           TextField(
             controller: _confirmPwCtrl,
             obscureText: _obscureConfirm,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'Ulangi Password Baru',
+              hintText: tr('Ketik di sini', 'Type here'),
               prefixIcon: const Icon(Icons.verified_outlined, size: 19),
               suffixIcon: IconButton(
                 icon: Icon(

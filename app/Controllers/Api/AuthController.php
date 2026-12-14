@@ -207,6 +207,8 @@ class AuthController extends ApiController
                     'project_title' => (string) ($claimRow['project_title'] ?? ''),
                     'ticket_code'   => (string) ($claimRow['ticket_code'] ?? ''),
                     'semester_name' => (string) ($claimRow['semester_name'] ?? ''),
+                    'claimed_at'    => $claimRow['claimed_at'] ?? null,
+                    'status'        => (string) ($claimRow['status'] ?? 'claimed'),
                 ];
             }
         }

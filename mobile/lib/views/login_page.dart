@@ -22,7 +22,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  static const Duration _errorDuration = Duration(seconds: 4);
+  static const Duration _errorDuration = Duration(seconds: 5);
 
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();

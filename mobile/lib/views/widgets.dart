@@ -590,51 +590,48 @@ class UserAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initials = user?.initials ?? '?';
-    final core = Container(
-      width: radius * 2,
-      height: radius * 2,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: AppGradients.ocean,
-        border: showGradientRing
-            ? Border.all(color: Colors.white, width: 2.5)
-            : null,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: imageUrl.isNotEmpty
-          ? Image.network(
-              imageUrl,
-              key: ValueKey<String>(imageUrl),
-              fit: BoxFit.cover,
-              width: radius * 2,
-              height: radius * 2,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => Center(
-                child: Text(
-                  initials,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: radius * 0.72,
-                  ),
-                ),
-              ),
-            )
-          : Center(
-              child: Text(
-                initials,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: radius * 0.72,
-                ),
-              ),
+    final diameter = radius * 2;
+
+    Widget fallbackInitials() => Container(
+          width: diameter,
+          height: diameter,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: AppGradients.ocean,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            initials,
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: radius * 0.72,
             ),
+          ),
+        );
+
+    final core = SizedBox(
+      width: diameter,
+      height: diameter,
+      child: ClipOval(
+        child: imageUrl.isNotEmpty
+            ? Image.network(
+                imageUrl,
+                key: ValueKey<String>(imageUrl),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                width: diameter,
+                height: diameter,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => fallbackInitials(),
+              )
+            : fallbackInitials(),
+      ),
     );
 
     if (!showGradientRing) return core;
     return Container(
-      padding: const EdgeInsets.all(2.3),
+      padding: const EdgeInsets.all(2.2),
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: SweepGradient(
@@ -753,15 +750,17 @@ class DigitalTicketPass extends StatelessWidget {
     required this.ticketCode,
     this.projectTitle,
     this.compact = false,
+    this.onTap,
   });
 
   final String ticketCode;
   final String? projectTitle;
   final bool compact;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: EdgeInsets.symmetric(
         horizontal: 14,
         vertical: compact ? 11 : 14,
@@ -831,9 +830,9 @@ class DigitalTicketPass extends StatelessWidget {
                         color: const Color(0xFF34D399),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text(
-                        'Aktif',
-                        style: TextStyle(
+                      child: Text(
+                        tr('Aktif', 'Active'),
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF022C22),
@@ -855,11 +854,40 @@ class DigitalTicketPass extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (onTap != null) ...[
+                  const SizedBox(height: 5),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          tr(
+                            'Lihat detail project & tiket',
+                            'View project & ticket details',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.accentGlow,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 13,
+                        color: AppColors.accentGlow,
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
           IconButton(
-            tooltip: 'Salin kode tiket',
+            tooltip: tr('Salin kode tiket', 'Copy ticket code'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(
               Icons.copy_rounded,
@@ -870,7 +898,7 @@ class DigitalTicketPass extends StatelessWidget {
               Clipboard.setData(ClipboardData(text: ticketCode));
               showAppToast(
                 context,
-                'Kode tiket disalin.',
+                tr('Kode tiket disalin.', 'Ticket code copied.'),
                 type: AppToastType.success,
               );
             },
@@ -878,6 +906,9 @@ class DigitalTicketPass extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTap == null) return card;
+    return TapScale(onTap: onTap, child: card);
   }
 }
 
@@ -2031,7 +2062,7 @@ void showAppToast(
   String message, {
   AppToastType? type,
   String? title,
-  Duration duration = const Duration(milliseconds: 2800),
+  Duration duration = const Duration(milliseconds: 4800),
 }) {
   final trimmed = message.trim();
   if (trimmed.isEmpty) return;

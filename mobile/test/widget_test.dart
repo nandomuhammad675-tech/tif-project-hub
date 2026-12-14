@@ -16,6 +16,7 @@ import 'package:mobile/services/app_locale.dart';
 import 'package:mobile/services/app_update_service.dart';
 import 'package:mobile/theme/app_theme.dart';
 import 'package:mobile/views/actions.dart';
+import 'package:mobile/views/claimed_project_detail_page.dart';
 import 'package:mobile/views/detail_page.dart';
 import 'package:mobile/views/edit_profile_page.dart';
 import 'package:mobile/views/home_page.dart';
@@ -153,7 +154,7 @@ void main() {
     expect(find.byKey(const ValueKey('login_error_banner')), findsOneWidget);
     expect(find.text('Email atau NIM wajib diisi.'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 4200));
+    await tester.pump(const Duration(milliseconds: 5200));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('login_error_banner')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -500,6 +501,12 @@ void main() {
     expect(find.byIcon(Icons.search_rounded), findsNothing);
     expect(find.byKey(const ValueKey('home_notification_button')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_guide_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_war_schedule_strip')), findsOneWidget);
+    expect(
+      find.text('30 November 2026 · 10:00 – 20:00 WIB'),
+      findsOneWidget,
+    );
+    expect(find.text('30 Nov, 10:00'), findsNothing);
     expect(find.text('2'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -905,9 +912,9 @@ void main() {
     expect(find.text('English'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
 
-    // Tunggu auto-dismiss toast selesai agar tidak ada timer tersisa.
-    await tester.pump(const Duration(milliseconds: 3200));
-    await tester.pump(const Duration(milliseconds: 250));
+    // Tunggu auto-dismiss toast selesai (4,8 detik) agar tidak ada timer tersisa.
+    await tester.pump(const Duration(milliseconds: 5100));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
 
     auth.dispose();
@@ -1148,6 +1155,271 @@ void main() {
     expect(find.text('Update Aplikasi Tersedia'), findsNothing);
     expect(await AppUpdateService.shouldAutoPrompt(info), isFalse);
   });
+
+  testWidgets(
+    'Countdown War tampil tanpa detik dan tidak ada banner paksaan ganti password NIM',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final api = _FakeActiveWarPasswordApiService();
+      final auth = AuthController(api);
+      await tester.runAsync(() => auth.login('E41252273', 'E41252273'));
+      final pc = ProjectController(api);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: HomePage(
+              authController: auth,
+              projectController: pc,
+              onSearchTap: () {},
+              onSeeAllProjects: () {},
+              onCategoryTap: (_) {},
+              onProfileTap: () {},
+              onRefresh: () async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Countdown hanya menampilkan 3 unit simetris (HARI, JAM, MENIT) tanpa detik.
+      expect(find.byKey(const ValueKey('home_war_countdown')), findsOneWidget);
+      final countdownTexts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byKey(const ValueKey('home_war_countdown')),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data ?? '')
+          .toList();
+      // 1 label ("Berakhir dalam") + 3 angka + 3 satuan (HARI, JAM, MENIT) = 7 Text.
+      expect(countdownTexts.length, 7);
+      expect(countdownTexts, containsAll(<String>['HARI', 'JAM', 'MENIT']));
+      expect(
+        countdownTexts.any((s) => s.toUpperCase().contains('DETIK') || s.toUpperCase().contains('SEC')),
+        isFalse,
+      );
+      expect(countdownTexts.any((s) => RegExp(r'^\d{2}d$').hasMatch(s)), isFalse);
+
+      // Tidak menampilkan banner paksaan ganti password awal NIM walau must_change_password true.
+      expect(find.byKey(const ValueKey('home_password_alert')), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      auth.dispose();
+      pc.dispose();
+    },
+  );
+
+  testWidgets(
+    'Tap tiket pada HomePage membuka ClaimedProjectDetailPage lengkap tanpa overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final api = _FakeClaimedProjectApiService();
+      final auth = AuthController(api);
+      await tester.runAsync(() => auth.login('E41241244', 'E41241244'));
+      final pc = ProjectController(api);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: HomePage(
+              authController: auth,
+              projectController: pc,
+              onSearchTap: () {},
+              onSeeAllProjects: () {},
+              onCategoryTap: (_) {},
+              onProfileTap: () {},
+              onRefresh: () async {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(DigitalTicketPass), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_claimed_detail_btn')), findsOneWidget);
+      expect(find.text('WAR-2026-XYZ9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Tap tombol Detail Project Saya untuk membuka ClaimedProjectDetailPage.
+      await tester.tap(find.byKey(const ValueKey('home_claimed_detail_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ClaimedProjectDetailPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('claimed_ticket_hero_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('claimed_ticket_code')), findsOneWidget);
+      expect(find.byKey(const ValueKey('claimed_project_summary_card')), findsOneWidget);
+      expect(find.text('WAR-2026-XYZ9'), findsOneWidget);
+      expect(find.text('Smart Campus Attendance'), findsWidgets);
+
+      // Scroll ke bawah untuk memeriksa tombol detail penuh, kartu tim, & langkah selanjutnya.
+      final listFinder = find.descendant(
+        of: find.byType(ClaimedProjectDetailPage),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('claimed_open_full_project_btn')),
+        220,
+        scrollable: listFinder.first,
+      );
+      expect(
+        find.byKey(const ValueKey('claimed_open_full_project_btn')),
+        findsOneWidget,
+      );
+      expect(find.text('Workshop Mobile Applications'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('claimed_team_card')),
+        240,
+        scrollable: listFinder.first,
+      );
+      expect(find.byKey(const ValueKey('claimed_team_card')), findsOneWidget);
+      expect(find.text('Kelompok 3B'), findsOneWidget);
+      expect(find.text('SINDY SILVIA SARI'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Langkah Selanjutnya'),
+        240,
+        scrollable: listFinder.first,
+      );
+      expect(find.text('Langkah Selanjutnya'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      auth.dispose();
+      pc.dispose();
+    },
+  );
+}
+
+class _FakeClaimedProjectApiService extends _FakeStudentApiService {
+  @override
+  Future<Map<String, dynamic>> post(
+    String endpoint, [
+    Map<String, dynamic>? body,
+  ]) async {
+    return {
+      'token': 'fake-token',
+      'user': {
+        'id': 9,
+        'nim': 'E41241244',
+        'name': 'SINDY SILVIA SARI',
+        'email': 'e41241244@student.polije.ac.id',
+        'role': 'mahasiswa',
+        'semester_label': 'Semester 5',
+        'must_change_password': false,
+      },
+      'war': {
+        'is_active': true,
+        'status': 'active',
+        'starts_at': '2026-12-14 08:00:00',
+        'ends_at': '2026-12-15 20:00:00',
+      },
+      'active_claim': {
+        'ticket_code': 'WAR-2026-XYZ9',
+        'project_id': 77,
+        'project_title': 'Smart Campus Attendance',
+        'claimed_at': '2026-12-14 09:10:00',
+        'status': 'claimed',
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> get(
+    String endpoint, {
+    Map<String, String>? query,
+  }) async {
+    if (endpoint == '/claims/mine') {
+      return {
+        'claim': {
+          'ticket_code': 'WAR-2026-XYZ9',
+          'status': 'claimed',
+          'claimed_at': '2026-12-14 09:10:00',
+          'project_id': 77,
+          'project_title': 'Smart Campus Attendance',
+          'category_name': 'Mobile App',
+          'semester_name': 'Semester 5',
+          'academic_year': '2026/2027',
+          'claimed_term': 'Ganjil',
+          'course_name': 'Workshop Mobile Applications',
+          'student_name': 'SINDY SILVIA SARI',
+          'student_nim': 'E41241244',
+          'group_id': 12,
+          'group_name': 'Kelompok 3B',
+          'members': [
+            {
+              'name': 'SINDY SILVIA SARI',
+              'nim': 'E41241244',
+              'role_in_project': 'Ketua',
+            },
+            {
+              'name': 'Rizky Ramadhan',
+              'nim': 'E41241250',
+              'role_in_project': 'Anggota',
+            },
+          ],
+        },
+        'project': {
+          'id': 77,
+          'title': 'Smart Campus Attendance',
+          'slug': 'smart-campus-attendance',
+          'short_desc': 'Presensi mahasiswa berbasis QR dinamis dan geofencing.',
+          'description': 'Aplikasi presensi kampus realtime untuk mahasiswa JTI.',
+          'category_name': 'Mobile App',
+          'semester_name': 'Semester 5',
+          'course_name': 'Workshop Mobile Applications',
+          'technologies': ['Flutter', 'PHP', 'MySQL'],
+          'is_taken': true,
+          'is_claimable': false,
+          'war_active': true,
+          'can_claim': false,
+          'is_wishlisted': false,
+        },
+      };
+    }
+    return super.get(endpoint, query: query);
+  }
+}
+
+class _FakeActiveWarPasswordApiService extends _FakeStudentApiService {
+  @override
+  Future<Map<String, dynamic>> post(
+    String endpoint, [
+    Map<String, dynamic>? body,
+  ]) async {
+    final now = DateTime.now();
+    final end = now.add(const Duration(hours: 5, minutes: 30));
+    String fmt(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:00';
+    return {
+      'token': 'fake-token',
+      'user': {
+        'id': 7,
+        'nim': 'E41252273',
+        'name': 'Muhammad Vernando Susanto',
+        'email': 'e41252273@student.polije.ac.id',
+        'role': 'mahasiswa',
+        'semester_label': 'Semester 3',
+        'must_change_password': true,
+      },
+      'war': {
+        'is_active': true,
+        'status': 'active',
+        'starts_at': fmt(now.subtract(const Duration(hours: 1))),
+        'ends_at': fmt(end),
+      },
+    };
+  }
 }
 
 class _FakeDetailLinksApiService extends _FakeStudentApiService {
@@ -1331,6 +1603,12 @@ class _FakeStudentApiService extends ApiService {
         'role': 'mahasiswa',
         'semester_label': 'Semester 3',
         'must_change_password': false,
+      },
+      'war': {
+        'is_active': false,
+        'status': 'ended',
+        'starts_at': '2026-11-30 10:00:00',
+        'ends_at': '2026-11-30 20:00:00',
       },
     };
   }

@@ -77,8 +77,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
               projectId: projectId,
               authController: widget.authController,
               projectController: widget.projectController,
-              onRequirePasswordChange: () =>
-                  showChangePasswordSheet(context, widget.authController),
+              onRequirePasswordChange: () => openEditProfilePage(
+                context,
+                authController: widget.authController,
+                projectController: widget.projectController,
+                initialTab: 1,
+              ),
             ),
           ),
         );

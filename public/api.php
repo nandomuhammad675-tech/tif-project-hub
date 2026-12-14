@@ -172,6 +172,7 @@ $routes = [
     ['POST', '/auth/logout',          'AuthController',    'logout'],
     ['POST', '/logout',               'AuthController',    'logout'],
     ['GET',  '/projects',             'ProjectController', 'index'],
+    ['GET',  '/claims/mine',          'ProjectController', 'myClaim'],
     ['POST', '/projects/{id}/claim',  'ProjectController', 'claim'],
     ['GET',  '/projects/{id}',        'ProjectController', 'show'],
     ['POST', '/wishlists/{id}/toggle','ProjectController', 'toggleWishlist'],
